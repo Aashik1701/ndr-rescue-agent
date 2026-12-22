@@ -5,7 +5,6 @@ import re
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
-from weakref import WeakValueDictionary
 
 from cryptography.fernet import Fernet
 from sqlalchemy import func, select, update
@@ -46,10 +45,9 @@ class Conversations:
         self.tms.trace = self.trace
         self.cipher = Fernet(secret)
         self.contact_key = hmac.digest(secret.encode(), b"contact", "sha256")
-        self.locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
 
     def lock(self, contact: str) -> asyncio.Lock:
-        return self.locks.setdefault(contact, asyncio.Lock())
+        return self.outbox.contact_lock(contact)
 
     async def already_sent(
         self, conn, chat: UUID, role: str, submission: UUID | None
@@ -96,6 +94,18 @@ class Conversations:
     async def suppress(self, conn: AsyncConnection, contact: str):
         await conn.execute(
             insert(stops).values(contact=contact).on_conflict_do_nothing()
+        )
+        # STOP supersedes pending writes across every shipment for this contact.
+        await conn.execute(
+            update(operations)
+            .where(
+                operations.c.status == "pending",
+                operations.c.action != "opt-out",
+                operations.c.tenant == chats.c.tenant,
+                operations.c.ndr == chats.c.ndr,
+                chats.c.contact == contact,
+            )
+            .values(status="rejected", error="CONTACT_OPTED_OUT")
         )
         affected = (
             await conn.execute(

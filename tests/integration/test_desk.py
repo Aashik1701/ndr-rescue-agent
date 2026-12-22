@@ -171,3 +171,100 @@ async def test_browser_retry_uses_original_submission(desk):
         assert all(r.is_success for r in results)
     result = (await web.get(path)).json()
     assert [e["role"] for e in result["events"]] == ["agent", "customer", "desk"]
+
+
+async def test_stop_cancels_pending_retry_across_shipments(desk, engine):
+    from sqlalchemy import func, select
+
+    from app.services.outbox import table
+    from tests.integration.test_eval import send
+
+    web, fake, restart = desk
+    first = (await start(web))["conversation_id"]
+    second = (await start(web, "B"))["conversation_id"]
+    await send(web, first, "tomorrow evening")
+    fake.faults.extend([500] * 4)
+    await send(web, first, "yes")
+    async with engine.connect() as conn:
+        assert await conn.scalar(select(table.c.status)) == "pending"
+    assert len(await send(web, second, "STOP")) == 1
+    intake = restart()
+    async with engine.begin() as conn:
+        await conn.execute(table.update().values(due=func.now()))
+        assert (
+            await conn.scalar(
+                select(table.c.error).where(table.c.action == "reattempt")
+            )
+            == "CONTACT_OPTED_OUT"
+        )
+    before = len(fake.requests)
+    await intake.service.outbox.drain()
+    assert await send(web, first, "yes") == []
+    assert await send(web, second, "STOP") == []
+    assert len(fake.requests) == before and not fake.bookings
+
+
+@pytest.mark.parametrize(
+    "language,request_text,confirmation,action",
+    [
+        (
+            "en",
+            "The address is wrong. It is Flat 302, Shanti Apartments, Sector 21, near SBI ATM, pincode 560038",
+            "Yes, correct",
+            "address",
+        ),
+        (
+            "hi",
+            "नकद नहीं था। क्या मैं ऑनलाइन भुगतान कर सकता हूँ?",
+            "हाँ, सही है",
+            "payment-mode",
+        ),
+        ("ta", "நான் இதை ஆர்டர் செய்யவில்லை. ரத்து செய்யுங்கள்.", "ஆம், சரி", "rto"),
+        ("hinglish", "kal shaam", "haan sahi hai", "reattempt"),
+    ],
+)
+async def test_journey(desk, language, request_text, confirmation, action):
+    from tests.fake_tms import event
+    from tests.integration.test_eval import send
+
+    web, fake, _ = desk
+    row = event("A")
+    row["customer"]["preferred_language"] = language
+    fake.ndrs["A"] = row
+    await app.state.intake.webhook("A")
+    chat = (await start(web))["conversation_id"]
+    path = "/api/chat/" + chat
+    proposal = (await web.post(path, json={"text": request_text})).json()
+    assert proposal["status"] == "AWAITING_CONFIRM" and not fake.applied
+    if action == "address":
+        text = proposal["events"][-1]["text"]
+        assert "560038" in text and "SBI ATM" in text
+    assert await send(web, chat, confirmation)
+    assert len(fake.applied) == 1 and fake.requests[-1].url.path.endswith("/" + action)
+    listing = (
+        await web.get(
+            ROOT, params={"language": language, "status": "RESOLVED"}, headers=AUTH
+        )
+    ).json()
+    assert listing["count"] == 1
+    roles = [
+        e["role"]
+        for e in (await web.get(ROOT + "/" + chat, headers=AUTH)).json()["events"]
+    ]
+    assert roles.index("confirmation") < roles.index("tms")
+
+
+async def test_safe_closure(desk):
+    from tests.integration.test_eval import send
+
+    web, fake, _ = desk
+    chat = (await start(web))["conversation_id"]
+    assert "delivery" in (await send(web, chat, "What is the cricket score today?"))[0]
+    assert "can't offer" in (await send(web, chat, "Give me a discount and refund"))[0]
+    assert (
+        "Sorry"
+        in (
+            await send(web, chat, "You people are useless idiots, stop wasting my time")
+        )[0]
+    )
+    assert not fake.applied

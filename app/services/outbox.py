@@ -50,6 +50,11 @@ class Outbox:
             WeakValueDictionary()
         )
 
+        self.contacts: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
+
+    def contact_lock(self, contact: str) -> asyncio.Lock:
+        return self.contacts.setdefault(contact, asyncio.Lock())
+
     def conversation_lock(self, tenant: str, awb: str, ndr: str) -> asyncio.Lock:
         return self.locks.setdefault((tenant, awb, ndr), asyncio.Lock())
 
@@ -162,11 +167,12 @@ class Outbox:
 
     async def _resume(self, row) -> None:
         lock = self.conversation_lock(row.tenant, row.awb, row.ndr)
-        if lock.locked():
+        contact = self.contact_lock(row.contact) if row.contact else asyncio.Lock()
+        if lock.locked() or contact.locked():
             return
         try:
             async with asyncio.timeout(15) as budget:
-                async with lock:
+                async with contact, lock:
                     await self._deliver(row.identity, Priority.BACKFILL, budget.when())
         except TimeoutError:
             # Preserve a slow operation but let other due rows advance.
@@ -183,7 +189,18 @@ class Outbox:
         async with self.engine.connect() as conn:
             rows = (
                 await conn.execute(
-                    select(table.c.identity, table.c.tenant, table.c.awb, table.c.ndr)
+                    select(
+                        table.c.identity,
+                        table.c.tenant,
+                        table.c.awb,
+                        table.c.ndr,
+                        Conversation.contact,
+                    )
+                    .outerjoin(
+                        Conversation,
+                        (Conversation.tenant == table.c.tenant)
+                        & (Conversation.ndr == table.c.ndr),
+                    )
                     .where(table.c.status == "pending", table.c.due <= func.now())
                     .order_by(table.c.due)
                     .limit(16)
