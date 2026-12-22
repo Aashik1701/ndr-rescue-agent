@@ -35,3 +35,30 @@
 - Reject extra JSON fields, inconsistent schedule fields, out-of-range confidence and invented dates. The 0.85 threshold is a pilot assumption, not a calibrated probability. Provider failures follow the same clarification and handoff path as an unparsed turn. Token totals and estimated cost are stored in the encrypted session.
 - During the app lifespan, redact application, transport and database log content and exception traces before handlers format them. Keep the log level and source location for fault triage. Conversation events stay encrypted in PostgreSQL.
 - The local evaluation exercises actual conversation persistence and write dispatch with one simulated tenant per case. It uses the known preference for English, Hindi and Tamil and null for Hinglish to reflect the available shipment fields. Strict language failures remain in the report. No-reply tests call the interval transition directly. They do not exercise worker scheduling or prove delivery of a reminder.
+
+## Milestone 6
+
+- No approved brand exceptions were supplied. Keep the pilot defaults and load exact-name overrides once per process. The first permitted language is the fallback. Preserve the bilingual greeting when English is first, Hindi is allowed and the shipment has no preference. Friendly tone adds a localized greeting. Restricted policies replace broad offers with localized lists of permitted actions. Human-authored desk messages still require operator judgment.
+- Reapply policy from the stored brand on incoming messages and scheduler ticks. Recheck before outbox dispatch, including after restart. If an earlier write lost its response and a policy change blocks retry, check the TMS manually before taking further action. Policy changes cannot undo a prior remote write.
+- Cost uses all tenant model spend, including failed rescues, divided by distinct delivered AWBs. The same AWB may have multiple NDRs. Keep the existing case-based rescue percentage separate. The fee estimate depends on configured token pricing. No end-to-end operating cost or improvement over baseline has been established.
+- On 22 December 2026 IST, macOS with Docker PostgreSQL 16, local FastAPI and a fresh hosted sandbox tenant, ran `.venv/bin/python -m scripts.sandbox_check --confirm-booking`. No model or background polling. Observed output
+
+```text
+Created disposable sandbox shipment
+Both local eval routes returned 200, no operation before consent
+Outbox action, status, attempts: reattempt confirmed 1
+Verified next attempt: 2026-12-23 evening REATTEMPT_SCHEDULED
+```
+
+This covers one English reschedule through the local evaluation API. The remote shipment read-back establishes a scheduled attempt only. Brand restrictions and delivered-cost calculations use controlled test data.
+
+Additional local checks on 22 December 2026 IST
+
+| Command | Result |
+| --- | --- |
+| `.venv/bin/pytest -q` | 141 passed in 35.95s with disposable PostgreSQL and fake TMS |
+| `.venv/bin/ruff check app scripts tests` | All checks passed |
+| `.venv/bin/ruff format --check app scripts tests` | 53 files already formatted |
+| `npm --prefix web run build` | TypeScript and Vite passed |
+| `docker compose build app` | Image built without restarting the running service |
+| `.venv/bin/python scripts/eval.py` | Exit 1 with fake TMS. 300/300 outcomes, 294/300 strict, six known Hinglish mismatches. 64/64 paraphrases passed. See [evaluation](evaluation.md). |

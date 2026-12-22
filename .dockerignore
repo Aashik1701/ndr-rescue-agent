@@ -10,3 +10,6 @@
 !web/*.json
 !web/index.html
 **/__pycache__
+
+!config/
+!config/brands.yaml

@@ -7,7 +7,8 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, Field
 
-from app.agent.templates import say
+from app.agent.templates import menu, say
+from app.config.brands import DEFAULT, Policy
 from app.nlu import rules
 from app.nlu.model import Model
 from app.tms.contracts import Serviceability
@@ -37,6 +38,7 @@ class State(StrEnum):
 
 
 class Session(BaseModel):
+    policy: Policy = Field(default=DEFAULT, exclude=True)
     key: str = Field(repr=False)
     city: str
     lang: str
@@ -55,7 +57,21 @@ class Session(BaseModel):
     identity: str | None = None
 
     def text(self, key: str) -> str:
+        if not self.policy.unrestricted and key in ("redirect", "finance", "reminder"):
+            return menu(
+                self.lang, self.policy.allowed_actions, finance=key == "finance"
+            )
         return say(self.lang, key)
+
+    def restrict(self, policy: Policy):
+        self.policy = policy
+        self.lang = policy.language(self.lang)
+
+    def unavailable(self) -> str:
+        self.select(None)
+        self.awaiting_interest = False
+        self.state = State.AWAITING_INTENT
+        return self.text("redirect") if self.policy.allowed_actions else self.handoff()
 
     def select(self, action: str | None):
         if self.action != action:
@@ -109,6 +125,8 @@ class Session(BaseModel):
         confirm=False,
         invalid=False,
     ) -> str | None:
+        if not self.policy.permits("reattempt"):
+            return self.unavailable()
         self.select("reattempt")
         self.state = State.AWAITING_DATE_SLOT
         if day:
@@ -148,6 +166,8 @@ class Session(BaseModel):
     async def address(
         self, raw: str, check: Callable[[str], Awaitable[Serviceability]]
     ) -> str:
+        if not self.policy.permits("address"):
+            return self.unavailable()
         self.select("address")
         self.state = State.AWAITING_ADDRESS
         parts = rules.address_parts(raw)
@@ -199,16 +219,23 @@ class Session(BaseModel):
         parsed = usage.prediction
         if not parsed or parsed.intent == "unknown":
             return None
-        self.lang = parsed.language
+        self.lang = self.policy.language(parsed.language)
         if parsed.intent == "handoff":
             return self.handoff()
         if parsed.intent == "reattempt":
             day, _ = rules.schedule(parsed.date_expression or "", now.date())
             return self.schedule(now, day, parsed.slot)
-        self.select("payment-mode" if parsed.intent == "prepaid" else "rto")
+        return self.simple_proposal(
+            "payment-mode" if parsed.intent == "prepaid" else "rto"
+        )
+
+    def simple_proposal(self, action: str) -> str:
+        if not self.policy.permits(action):
+            return self.unavailable()
+        self.select(action)
         self.fields = (
             {"mode": "prepaid"}
-            if parsed.intent == "prepaid"
+            if action == "payment-mode"
             else {"reason": "Customer confirmed refusal"}
         )
         return self.proposal()
@@ -222,7 +249,7 @@ class Session(BaseModel):
     ) -> str | None:
         self.replied = True
         t = raw.lower().replace("’", "'").strip()
-        self.lang = rules.language(t, self.lang)
+        self.lang = self.policy.language(rules.language(t, self.lang))
         if self.state == State.OPTED_OUT:
             return None
         if rules.STOP.search(t):
@@ -237,6 +264,8 @@ class Session(BaseModel):
             return self.text("pending")
         now = now.astimezone(IST)
         if self.state == State.AWAITING_CONFIRM:
+            if not self.action or not self.policy.permits(self.action):
+                return self.unavailable()
             if rules.YES.fullmatch(t):
                 if self.action == "reattempt":
                     return self.schedule(now, None, None, confirm=True)
@@ -266,13 +295,9 @@ class Session(BaseModel):
         declined = self.awaiting_interest and rules.NO.fullmatch(t)
         self.awaiting_interest = False
         if rules.REFUSAL.search(t) or declined:
-            self.select("rto")
-            self.fields = {"reason": "Customer confirmed refusal"}
-            return self.proposal()
+            return self.simple_proposal("rto")
         if rules.PAY.search(t):
-            self.select("payment-mode")
-            self.fields = {"mode": "prepaid"}
-            return self.proposal()
+            return self.simple_proposal("payment-mode")
         if rules.ADDRESS.search(t) or (
             self.action == "address"
             and (t.isdecimal() or re.match(r"^[a-z]?-?\d+[, ]", t))

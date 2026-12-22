@@ -24,6 +24,7 @@ type Inbox = {
     median: number | null;
     handoffs: number;
     cost: number;
+    cost_per_rescue: number | null;
   };
 };
 function Metrics({ metrics: m }: { metrics: Inbox["metrics"] }) {
@@ -40,6 +41,9 @@ function Metrics({ metrics: m }: { metrics: Inbox["metrics"] }) {
           ? Math.round(m.median) + "s"
           : Math.round(m.median / 60) + "m",
     Handoffs: m.handoffs,
+    "Model cost per rescue": m.cost_per_rescue === null
+      ? "Not yet known"
+      : "₹" + m.cost_per_rescue.toFixed(2),
     "Model cost": "₹" + m.cost.toFixed(2),
   };
   return (

@@ -49,6 +49,9 @@ class Desk:
             func.count(chats.c.resolved).label("resolved"),
             func.count(chats.c.handoff).label("handoffs"),
             func.count(chats.c.delivered).label("delivered"),
+            func.count(chats.c.awb.distinct())
+            .filter(chats.c.delivered.is_not(None))
+            .label("delivered_shipments"),
             func.count().filter(chats.c.outcome == "reattempt").label("scheduled"),
             func.sum(chats.c.model_cost).label("cost"),
             func.percentile_cont(0.5).within_group(duration).label("median"),
@@ -56,6 +59,11 @@ class Desk:
         async with self.svc.engine.connect() as conn:
             metrics = dict((await conn.execute(stats)).mappings().one())
             metrics["cost"] = float(metrics["cost"] or 0)
+            metrics["cost_per_rescue"] = (
+                metrics["cost"] / metrics["delivered_shipments"]
+                if metrics["delivered_shipments"]
+                else None
+            )
             metrics["rescued"] = (
                 100 * metrics["delivered"] / metrics["contacted"]
                 if metrics["delivered"] and metrics["contacted"]

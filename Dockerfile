@@ -12,6 +12,7 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 ENV PATH="/srv/.venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1
 COPY --chown=10001:10001 app ./app
+COPY --chown=10001:10001 config/brands.yaml ./config/
 COPY --chown=10001:10001 alembic.ini ./
 COPY --from=web /web/dist ./web/dist
 USER 10001

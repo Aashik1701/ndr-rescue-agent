@@ -12,6 +12,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from app.config.brands import policy_for
+from app.db.conversations import Conversation
 from app.db.outbox import OutboxRow
 from app.tms.client import TmsClient, TmsError, identifier
 from app.tms.contracts import PAYLOADS
@@ -115,14 +117,24 @@ class Outbox:
         async with self.engine.connect() as conn:
             row = (
                 await conn.execute(
-                    select(table, (table.c.due <= func.now()).label("ready")).where(
-                        table.c.identity == identity
+                    select(
+                        table,
+                        Conversation.brand,
+                        (table.c.due <= func.now()).label("ready"),
                     )
+                    .outerjoin(
+                        Conversation,
+                        (Conversation.tenant == table.c.tenant)
+                        & (Conversation.ndr == table.c.ndr),
+                    )
+                    .where(table.c.identity == identity)
                 )
             ).one()
         if row.status != "pending" or not row.ready:
             return Result(row.status, identity, row.error)
         try:
+            if not policy_for(row.brand).permits(row.action):
+                raise TmsError("BRAND_ACTION_DISABLED", retryable=False)
             key, body = json.loads(self.cipher.decrypt(row.sealed))
             await self.client.send_stored(
                 key, row.awb, row.ndr, row.action, body, identity, priority, expires_at

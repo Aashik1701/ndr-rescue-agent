@@ -139,6 +139,11 @@ async def test_timeline_and_metrics(desk, monkeypatch):
     stats = await metrics()
     assert stats["scheduled"] == stats["resolved"] == 1
     assert stats["rescued"] is None and stats["median"] == 1800
+    assert stats["cost_per_rescue"] is None
+    from app.services.conversations import chats
+
+    async with svc.engine.begin() as conn:
+        await conn.execute(chats.update().values(model_cost=2.75))
     from tests.fake_tms import shipment
 
     monkeypatch.setattr(
@@ -146,6 +151,7 @@ async def test_timeline_and_metrics(desk, monkeypatch):
     )
     await app.state.intake.delivery_check()
     assert (await metrics())["rescued"] == 100
+    assert (await metrics())["cost_per_rescue"] == 2.75
 
 
 async def test_browser_retry_uses_original_submission(desk):

@@ -1,6 +1,6 @@
 # Dellivery NDR Rescue
 
-Milestone 5 connects a multilingual customer chat to a live rescue desk. The local pilot uses FastAPI, PostgreSQL, React and a disposable TMS sandbox.
+Milestone 6 adds brand-specific rules and model cost per delivered rescue to multilingual chat and the operations desk. The local pilot uses FastAPI, PostgreSQL, React and a disposable TMS sandbox.
 
 | Directory | Responsibility |
 | --- | --- |
@@ -12,6 +12,18 @@ Milestone 5 connects a multilingual customer chat to a live rescue desk. The loc
 | `tests/` | Fake TMS, client tests and PostgreSQL integration tests |
 | `web/` | React and TypeScript frontend |
 | `scripts/`, `docs/` | Probe, observations and decisions |
+
+```mermaid
+flowchart LR
+  TMS -->|poll or webhook| Intake
+  Intake --> Agent
+  Chat[Chat and evaluation API] <--> Agent
+  Agent -->|confirmed action or STOP| Outbox
+  Outbox -->|idempotent write| TMS
+  Agent <--> PostgreSQL
+  Outbox <--> PostgreSQL
+  Desk[Operations desk] <--> PostgreSQL
+```
 
 ## Local run
 
@@ -93,4 +105,26 @@ uv run ruff check app scripts tests
 The optional `uv run python scripts/probe_tms.py` command creates a new disposable tenant, writes test actions, registers an invalid-domain webhook and replaces [the redacted observations](docs/tms-api.md). It takes at least a minute because of rate limiting. The pilot data goes in the ignored `data/pack/` folder.
 
 See [discovery](docs/discovery.md) and [decisions](docs/decisions.md) for scope and unverified assumptions.
-# ndr-rescue-agent
+## Brand configuration
+
+Edit [config/brands.yaml](config/brands.yaml) and rebuild the app. The shipped defaults preserve all four actions and languages. To restrict a brand, replace the empty `brands` mapping, for example
+
+```yaml
+brands:
+  Example:
+    tone: friendly
+    allowed_actions: [reattempt, address]
+    languages: [hi, en]
+```
+
+Names match the TMS exactly. Omitted fields inherit defaults. Lists replace the entire default list. Choose `neutral` or `friendly` for the opening, and one or more of `en`, `hi`, `hinglish`, `ta` in fallback order. Allowed actions are `reattempt`, `address`, `payment-mode` and `rto`. An empty list routes the case to the desk. STOP is always active. Invalid settings prevent startup.
+
+**Model cost per rescue** divides estimated tenant-wide model spend in INR on all cases by distinct shipment AWBs with TMS-confirmed delivery. Scheduled attempts alone leave the value at “Not yet known”. This excludes staff, hosting and messaging charges. Rules-only inference incurs no model fees.
+
+## Deployment and verification
+
+Compose builds the frontend and serves it from one FastAPI worker. Keep one replica because locks and rate limits are process-local. Keep the database volume and OUTBOX_KEY across restarts. To update, back up PostgreSQL, run `docker compose up -d --build --wait` and check `curl -fsS http://localhost:8000/api/health`. The container runs migrations before serving traffic. Compose binds to loopback. A public deployment needs HTTPS, protected credentials and access controls for evaluation routes. No public URL has been verified.
+
+With Docker running and the PostgreSQL image cached, `uv run python -m scripts.sandbox_check --confirm-booking` creates a fresh sandbox tenant, a test shipment and **one real sandbox booking**. It runs both evaluation routes in-process with temporary PostgreSQL and checks the TMS date and slot. It leaves the remote sandbox booking in place. See [decisions and run evidence](docs/decisions.md).
+
+Remaining gaps include six strict Hinglish failures, external webhook delivery, full backlog testing, individual operator attribution, independent review, restore testing and measured delivery outcomes.

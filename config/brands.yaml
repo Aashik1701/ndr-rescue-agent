@@ -1,0 +1,7 @@
+defaults:
+  tone: neutral
+  allowed_actions: [reattempt, address, payment-mode, rto]
+  languages: [en, hi, hinglish, ta]
+
+# Exact TMS brand names. Overrides inherit omitted fields from defaults.
+brands: {}

@@ -1,3 +1,5 @@
+from app.config.brands import ACTIONS, policy_for
+
 OPENINGS = {
     "CUSTOMER_NOT_REACHABLE": (
         "We couldn't reach you. Which day and slot would suit you for another delivery?",
@@ -146,8 +148,52 @@ def say(lang: str, key: str) -> str:
 
 
 def opening(reason: str, brand: str, preferred: str | None) -> str:
+    policy = policy_for(brand)
+    langs = [policy.language(preferred)]
+    if preferred is None and langs[0] == "en" and "hi" in policy.languages:
+        langs.append("hi")
+    greeting = {"en": "Hello!", "hi": "नमस्ते!", "ta": "வணக்கம்!", "hinglish": "Namaste!"}
     en, roman, hi = OPENINGS[reason]
-    message = {"en": en, "hinglish": roman, "hi": hi, "ta": TAMIL_OPENINGS[reason]}.get(
-        preferred, en + "\n" + hi
-    )
+    messages = {"en": en, "hinglish": roman, "hi": hi, "ta": TAMIL_OPENINGS[reason]}
+
+    def render(lang: str) -> str:
+        prefix = greeting[lang] + " " if policy.tone == "friendly" else ""
+        return prefix + (
+            messages[lang]
+            if policy.unrestricted
+            else menu(lang, policy.allowed_actions)
+        )
+
+    message = "\n".join(map(render, langs))
     return f"Dellivery · {brand}\n{message}"
+
+
+def menu(lang: str, actions: frozenset[str], *, finance: bool = False) -> str:
+    heading = {
+        "en": "Available options",
+        "hi": "उपलब्ध विकल्प",
+        "ta": "கிடைக்கும் விருப்பங்கள்",
+        "hinglish": "Available options",
+    }[lang]
+    if finance:
+        heading = (
+            {
+                "en": "I can't offer refunds, discounts or free delivery.",
+                "hi": "रिफंड, छूट या मुफ्त डिलीवरी नहीं दे सकते।",
+                "ta": "பணம் திரும்ப, தள்ளுபடி அல்லது இலவச டெலிவரி வழங்க முடியாது.",
+                "hinglish": "Refund, discount ya free delivery nahi de sakte.",
+            }[lang]
+            + " "
+            + heading
+        )
+    if not actions:
+        return say(lang, "handoff")
+    return (
+        heading
+        + ": "
+        + " · ".join(
+            say(lang, "change" if action == "address" else action)
+            for action in ACTIONS
+            if action in actions
+        )
+    )

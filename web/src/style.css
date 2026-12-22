@@ -134,7 +134,7 @@ nav button:hover {
   gap: 16px;
 }
 .metrics {
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(8, 1fr);
   background: white;
   border: 1px solid var(--line);
   border-radius: 13px;
@@ -637,11 +637,13 @@ nav small::before {
     font-size: 14px;
   }
 }
-@media (max-width: 940px) {
+@media (max-width: 1150px) {
   .metrics {
     grid-template-columns: repeat(4, 1fr);
     row-gap: 10px;
   }
+}
+@media (max-width: 940px) {
   .workspace {
     grid-template-columns: 310px 1fr;
   }

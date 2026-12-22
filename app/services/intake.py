@@ -6,6 +6,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.agent.machine import Session, State
+from app.config.brands import policy_for
 from app.services.conversations import Conversations, chats, events, operations
 from app.tms.client import TmsError
 from app.tms.identity import tenant_hash
@@ -131,6 +132,7 @@ class Intake:
                 if not row or await svc.suppressed(conn, contact):
                     continue
                 session = Session.model_validate_json(svc.cipher.decrypt(row.sealed))
+                session.restrict(policy_for(row.brand))
                 if session.state == State.EXECUTING:
                     result = (
                         await conn.execute(

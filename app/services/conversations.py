@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.agent.machine import Session, State
 from app.agent.templates import opening
+from app.config.brands import policy_for
 from app.db.conversations import Conversation, Event, Suppression
 from app.nlu.model import Model
 from app.services.outbox import Outbox
@@ -146,11 +147,17 @@ class Conversations:
                 "FUTURE_DELIVERY_REQUESTED": State.AWAITING_DATE_SLOT,
                 "ADDRESS_ISSUE": State.AWAITING_ADDRESS,
             }.get(row.reason_code, State.AWAITING_INTENT)
+            policy = policy_for(row.brand)
+            if not policy.unrestricted:
+                state = (
+                    State.AWAITING_INTENT if policy.allowed_actions else State.HANDOFF
+                )
             session = Session(
-                awaiting_interest=row.reason_code == "CUSTOMER_REFUSED",
+                awaiting_interest=policy.unrestricted
+                and row.reason_code == "CUSTOMER_REFUSED",
                 key=key,
                 city=row.address.city,
-                lang=preferred if preferred in ("hi", "ta", "hinglish") else "en",
+                lang=policy.language(preferred),
                 state=State.OPTED_OUT if blocked else state,
             )
             chat = uuid4()
@@ -169,7 +176,10 @@ class Conversations:
                         received=now,
                         updated=now,
                         contacted=now if text else None,
-                        due=now + self.interval if text else None,
+                        handoff=now if session.state == State.HANDOFF else None,
+                        due=now + self.interval
+                        if text and policy.allowed_actions
+                        else None,
                         tenant=tenant,
                         contact=contact,
                         awb=awb,
@@ -243,6 +253,7 @@ class Conversations:
                     await conn.execute(select(chats).where(chats.c.id == chat))
                 ).one()
                 session = Session.model_validate_json(self.cipher.decrypt(row.sealed))
+                session.restrict(policy_for(row.brand))
                 if session.state == State.EXECUTING:
                     result = (
                         await conn.execute(
