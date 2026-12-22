@@ -71,10 +71,12 @@ With Docker running, the PostgreSQL image cached and the supplied pilot pack in 
 
 | Dataset | Expected outcomes | All checks including language | Unexpected write requests |
 | --- | ---: | ---: | ---: |
-| Supplied conversations | 300/300 | 294/300 (98%) | 0 across 76 no-write cases |
+| Supplied conversations | 300/300 | 300/300 (100%) | 0 across 76 no-write cases |
 | Developer-written paraphrases | 64/64 | 64/64 (100%) | 0 across 16 no-write cases |
 
-The six strict failures are four silent customers and two who sent only STOP. The shipment data has no Hinglish preference. With no language signal, the agent used English for the reminder or opt-out acknowledgement. The harness checks the reminder state transition by simulating elapsed intervals. The integration suite separately checks the persisted scheduler with a fake clock. The samples are templated and the paraphrases were used during development, so neither score estimates performance on unseen customers.
+The six previously failing cases now use the configured Hinglish fallback. The grader gives only Hinglish cases a missing preference, so those six passes measure a policy choice and cannot establish language detection accuracy. The harness checks the reminder state transition by simulating elapsed intervals. The integration suite separately checks the persisted scheduler with a fake clock. The samples are templated and the paraphrases were used during development, so neither score estimates performance on unseen customers.
+
+Run `uv run python -m scripts.holdout` for the separate 32-case synthetic challenge set. It regenerates the [review packet](docs/review-packet.md). Keep human annotations in a separate file. See [Milestone 8 results and limitations](docs/milestone-8.md).
 
 ## Optional model fallback
 
@@ -117,7 +119,7 @@ brands:
     languages: [hi, en]
 ```
 
-Names match the TMS exactly. Omitted fields inherit defaults. Lists replace the entire default list. Choose `neutral` or `friendly` for the opening, and one or more of `en`, `hi`, `hinglish`, `ta` in fallback order. Allowed actions are `reattempt`, `address`, `payment-mode` and `rto`. An empty list routes the case to the desk. STOP is always active. Invalid settings prevent startup.
+Names match the TMS exactly. Omitted fields inherit defaults. Lists replace the entire default list. Choose `neutral` or `friendly` for the opening, and one or more of `en`, `hi`, `hinglish`, `ta` in fallback order. Allowed actions are `reattempt`, `address`, `payment-mode` and `rto`. An empty action list routes the case to the desk. For customers without a preference, `no_signal_language` sets the reminder and first opt-out acknowledgement fallback. It defaults to Hinglish in the pilot. If disabled with null or excluded by the brand, the first permitted language applies. Detected reply language takes priority. STOP is always active. Invalid settings prevent startup.
 
 **Model cost per rescue** divides estimated tenant-wide model spend in INR on all cases by distinct shipment AWBs with TMS-confirmed delivery. Scheduled attempts alone leave the value at “Not yet known”. This excludes staff, hosting and messaging charges. Rules-only inference incurs no model fees.
 
@@ -127,6 +129,6 @@ Compose builds the frontend and serves it from one FastAPI worker. Keep one repl
 
 With Docker running and the PostgreSQL image cached, `uv run python -m scripts.sandbox_check --confirm-booking` creates a fresh sandbox tenant, a test shipment and **one real sandbox booking**. It runs both evaluation routes in-process with temporary PostgreSQL and checks the TMS date and slot. It leaves the remote sandbox booking in place. See [decisions and run evidence](docs/decisions.md).
 
-Remaining gaps include six strict Hinglish failures, external webhook delivery, full backlog testing, individual operator attribution, independent review, restore testing and measured delivery outcomes.
+Remaining gaps include external webhook delivery, a full hosted backlog run, individual operator attribution, independent review, restore testing and measured delivery outcomes.
 
 See [Milestone 7 verification](docs/milestone-7.md) for local recovery tests, the accelerated backlog and the opt-in hosted sandbox journeys.

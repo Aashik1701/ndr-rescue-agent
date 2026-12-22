@@ -12,6 +12,7 @@ ACTIONS = get_args(Action)
 class Policy(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     tone: Literal["neutral", "friendly"]
+    no_signal_language: Language | None = None
     allowed_actions: frozenset[Action]
     languages: tuple[Language, ...] = Field(min_length=1)
 

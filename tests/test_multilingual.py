@@ -125,3 +125,43 @@ async def test_negation_or_offer_never_authorizes(message):
     c = fresh()
     await c.receive(message, NOW, AsyncMock())
     assert not c.action and c.state != State.EXECUTING
+
+
+@pytest.mark.parametrize("lang", ["en", "hi", "ta", "hinglish"])
+async def test_stop_and_silence_respect_preference(lang):
+    c = fresh()
+    c.lang = lang
+    assert c.on_silence() == say(lang, "reminder")
+    await c.receive("STOP", NOW, AsyncMock())
+    assert c.complete("confirmed", None) == say(lang, "stop")
+
+
+async def test_missing_preference_fallback():
+    c = fresh()
+    c.missing_preference = True
+    assert c.on_silence() == say("hinglish", "reminder")
+    await c.receive("Please stop sending messages", NOW, AsyncMock())
+    assert c.lang == "en"
+    c = fresh()
+    c.missing_preference = True
+    c.restrict(c.policy.model_copy(update={"languages": ("ta",)}))
+    assert c.on_silence() == say("ta", "reminder")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Cancel or reschedule",
+        "cancel ya online payment karo",
+        "रद्द या ऑनलाइन",
+        "ரத்து அல்லது ஆன்லைனில்",
+    ],
+)
+async def test_conflicting_request_clears_pending_confirmation(text):
+    c = fresh()
+    await c.receive("tomorrow evening", NOW, AsyncMock())
+    assert c.state == State.AWAITING_CONFIRM
+    await c.receive(text, NOW, AsyncMock())
+    assert c.state == State.AWAITING_INTENT and c.action is None
+    await c.receive("yes", NOW, AsyncMock())
+    assert c.state != State.EXECUTING

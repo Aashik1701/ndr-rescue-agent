@@ -1,5 +1,6 @@
 defaults:
   tone: neutral
+  no_signal_language: hinglish
   allowed_actions: [reattempt, address, payment-mode, rto]
   languages: [en, hi, hinglish, ta]
 

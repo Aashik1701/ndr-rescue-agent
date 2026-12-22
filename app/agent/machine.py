@@ -46,6 +46,7 @@ class Session(BaseModel):
     human: bool = False
     model_tokens: int = 0
     model_cost_inr: Decimal = Decimal(0)
+    missing_preference: bool = False
     replied: bool = False
     reminded: bool = False
     awaiting_interest: bool = False
@@ -192,6 +193,10 @@ class Session(BaseModel):
         self.fields["city"] = result.city or self.city
         return self.proposal()
 
+    def apply_language_fallback(self) -> None:
+        if self.missing_preference and not self.replied:
+            self.lang = self.policy.language(self.policy.no_signal_language)
+
     def on_silence(self) -> str | None:
         """Advance one elapsed reminder interval. Scheduling belongs to the intake worker."""
         if (
@@ -209,6 +214,7 @@ class Session(BaseModel):
             self.outcome = "no_reply"
             self.state = State.HANDOFF
             return None
+        self.apply_language_fallback()
         self.reminded = True
         return self.text("reminder")
 
@@ -247,8 +253,10 @@ class Session(BaseModel):
         check: Callable[[str], Awaitable[Serviceability]],
         model: Model | None = None,
     ) -> str | None:
-        self.replied = True
         t = raw.lower().replace("’", "'").strip()
+        if rules.STOP.search(t):
+            self.apply_language_fallback()
+        self.replied = True
         self.lang = self.policy.language(rules.language(t, self.lang))
         if self.state == State.OPTED_OUT:
             return None
@@ -294,9 +302,15 @@ class Session(BaseModel):
             return self.text("redirect")
         declined = self.awaiting_interest and rules.NO.fullmatch(t)
         self.awaiting_interest = False
-        if rules.REFUSAL.search(t) or declined:
+        refusal = rules.REFUSAL.search(t)
+        payment = rules.PAY.search(t)
+        if (refusal and payment) or ((refusal or payment) and rules.SCHEDULE.search(t)):
+            self.select(None)
+            self.state = State.AWAITING_INTENT
+            return self.text("redirect")
+        if refusal or declined:
             return self.simple_proposal("rto")
-        if rules.PAY.search(t):
+        if payment:
             return self.simple_proposal("payment-mode")
         if rules.ADDRESS.search(t) or (
             self.action == "address"

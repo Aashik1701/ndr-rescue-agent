@@ -163,6 +163,7 @@ class Conversations:
                     State.AWAITING_INTENT if policy.allowed_actions else State.HANDOFF
                 )
             session = Session(
+                missing_preference=preferred is None,
                 awaiting_interest=policy.unrestricted
                 and row.reason_code == "CUSTOMER_REFUSED",
                 key=key,

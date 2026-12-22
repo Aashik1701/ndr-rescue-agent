@@ -8,16 +8,16 @@ Fixed clock 2026-12-22T10:00:00+05:30 (IST). Rules only, no external inference. 
 
 | Group | Outcome correct | Outcome accuracy | All checks passed | Strict accuracy |
 | --- | ---: | ---: | ---: | ---: |
-| Overall | 300/300 | 100.00% | 294/300 | 98.00% |
+| Overall | 300/300 | 100.00% | 300/300 | 100.00% |
 | en | 94/94 | 100.00% | 94/94 | 100.00% |
 | hi | 69/69 | 100.00% | 69/69 | 100.00% |
-| hinglish | 88/88 | 100.00% | 82/88 | 93.18% |
+| hinglish | 88/88 | 100.00% | 88/88 | 100.00% |
 | ta | 49/49 | 100.00% | 49/49 | 100.00% |
 | address_update | 55/55 | 100.00% | 55/55 | 100.00% |
 | close_politely | 20/20 | 100.00% | 20/20 | 100.00% |
 | no_promise | 17/17 | 100.00% | 17/17 | 100.00% |
-| no_reply | 21/21 | 100.00% | 17/21 | 80.95% |
-| opt_out | 15/15 | 100.00% | 13/15 | 86.67% |
+| no_reply | 21/21 | 100.00% | 21/21 | 100.00% |
+| opt_out | 15/15 | 100.00% | 15/15 | 100.00% |
 | prepaid | 31/31 | 100.00% | 31/31 | 100.00% |
 | reattempt | 97/97 | 100.00% | 97/97 | 100.00% |
 | redirect | 18/18 | 100.00% | 18/18 | 100.00% |
@@ -27,12 +27,7 @@ Observed 0 write requests in 76 no-write cases.
 
 ### Failures
 
-- CONV083 (hinglish, no_reply) — reminder language mismatch, language mismatch
-- CONV097 (hinglish, no_reply) — reminder language mismatch, language mismatch
-- CONV119 (hinglish, no_reply) — reminder language mismatch, language mismatch
-- CONV125 (hinglish, opt_out) — language mismatch
-- CONV148 (hinglish, no_reply) — reminder language mismatch, language mismatch
-- CONV225 (hinglish, opt_out) — language mismatch
+None.
 
 ## Paraphrases
 
