@@ -50,9 +50,19 @@ Open [Operations](http://localhost:8000/ops) and enter the local `OPS_TOKEN`. Th
 
 Use a single app worker. Every three minutes after a scan, the worker polls open NDRs for `TMS_API_KEY`. Each new shipment needs a rate-limited opt-out check, so intake is gradual. Without this key automatic intake is disabled. For a webhook, send JSON `{"event":"ndr.created","data":{"awb":"..."}}` to `POST /webhooks/tms` with `X-Webhook-Token` matching `WEBHOOK_TOKEN`. The server re-fetches the NDR. For URL-only senders a token query parameter is supported, but avoid this anywhere URLs may be logged. Local Compose does not register a public webhook.
 
-The scheduler checks PostgreSQL every three seconds. `REMINDER_AFTER_MINUTES` defaults to 30. One more unanswered interval sends the case to the desk. Both screens refresh from PostgreSQL every four seconds. Inbox filters apply to the list. Metrics cover the tenant, counting first contact, first resolution, any handoff and median time from intake to resolution. The delivery check looks for exact TMS status `DELIVERED` on resolved non-return cases. Rescue is confirmed deliveries divided by contacted cases, unknown without delivery evidence. The timeline shows the newest 500 events. Historical cases may lack pre-migration audit detail.
+Polling deduplicates each 50-row page against queued, in-flight and persisted NDRs. When both queues have work, intake handles up to three fresh attempts (within 30 minutes) before one older attempt. The per-tenant limiter reserves a token for live replies and bounds consecutive priority grants so background work progresses. Pending intake is in memory and depends on another open-NDR scan after restart. See [controlled backlog measurements](docs/milestone-7.md#mixed-backlog-and-fair-scheduling).
+
+The scheduler checks PostgreSQL every three seconds. `REMINDER_AFTER_MINUTES` defaults to 30. One more unanswered interval sends the case to the desk. Both screens refresh from PostgreSQL every four seconds. Inbox filters apply to the list. Metrics cover the tenant. Contacted requires a simulated browser receipt. Resolution and handoff are counted once per case, with median resolution time measured from intake. The delivery check looks for exact TMS status `DELIVERED` on resolved non-return cases. Rescue is confirmed shipment deliveries among receipt-confirmed chats divided by receipt-confirmed chats, unknown without delivery evidence. The timeline shows the newest 500 events. Historical cases may lack pre-migration audit detail.
 
 See [local UI verification](docs/milestone-5.md) for browser test commands, evidence and limitations.
+
+### Simulated private inbox
+
+Apply migration `0005_pilot_channel` with `alembic upgrade head` (automatic on Compose startup). In Operations select a shipment, choose **Pilot inbox**, then **Open customer chat** and reply. Expand **Simulated inbox** on the desk for timing. Treat both private URLs as bearer credentials.
+
+The scheduler publishes the stored greeting to `/inbox/{token}` every three seconds in batches of up to 100. A direct customer chat fetch can also trigger publication. The inbox reads `GET /api/chat/{token}/inbox`. The browser acknowledges the opening message via `POST /api/chat/{token}/receipt` with `opening_id` and stage `delivered` or `opened`. Opening requires the message to intersect a visible chat viewport in the pilot UI. A visible opening also confirms receipt. Only a customer chat POST counts as a web reply. Desk inspection alone and evaluation messages do not provide receipt evidence.
+
+This is a simulated pull channel. It does not send a link externally, authenticate a real recipient or prove a human read the text. An operator using the private customer link also produces simulated receipts. STOP blocks further inbox publication, access and receipts. [Measurement method and capacity limits](docs/milestone-7.md#pilot-inbox-and-first-contact) describe the controlled run.
 
 ## Evaluation endpoints
 

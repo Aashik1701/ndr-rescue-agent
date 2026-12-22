@@ -119,3 +119,38 @@ async def test_burst_and_sustained_rate_below_limit():
         clock.now += 2.5
         await bucket.acquire(Priority.LIVE)
     assert clock.now == 60 and bucket.tokens == 0
+
+
+async def test_contended_bucket_guarantees_progress_and_cooldown():
+    clock = Clock()
+    bucket = Bucket(clock)
+    await bucket.cooldown(3)
+    order = []
+
+    async def wait(priority):
+        await bucket.acquire(priority)
+        order.append(priority)
+
+    tasks = [asyncio.create_task(wait(level)) for level in Priority for _ in range(24)]
+    await asyncio.sleep(0)
+    assert not order
+    for i in range(80):
+        clock.now += 2.5
+        await bucket.cooldown(0)
+        await asyncio.sleep(0)
+        if i == 0:
+            assert not order
+    await asyncio.wait_for(asyncio.gather(*tasks), 1)
+    assert order[:5] == [Priority.LIVE] * 4 + [Priority.INTAKE]
+    assert order.index(Priority.BACKFILL) < 20
+    assert len(order) == 72
+
+
+async def test_pagination_rejects_repeated_page():
+    async def repeat(request):
+        assert request.url.params["per_page"] == "50"
+        return httpx.Response(200, json={"data": [], "next_page": 1})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(repeat)) as http:
+        with pytest.raises(TmsError, match="INVALID_PAGE"):
+            _ = [page async for page in TmsClient(http).event_pages("key")]

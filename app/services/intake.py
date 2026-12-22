@@ -1,14 +1,18 @@
 import asyncio
 import json
 import logging
+from collections import deque
+from datetime import timedelta
 
 from sqlalchemy import select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.agent.machine import Session, State
 from app.config.brands import policy_for
+from app.services.channel import dispatch
 from app.services.conversations import Conversations, chats, events, operations
 from app.tms.client import TmsError
+from app.tms.contracts import Ndr
 from app.tms.identity import tenant_hash
 from app.tms.limit import Priority
 
@@ -16,11 +20,19 @@ log = logging.getLogger(__name__)
 
 
 class Intake:
+    fresh_burst = 3
+    contact_window = timedelta(minutes=30)
+    delivery_batch = 50
+
     def __init__(self, service: Conversations, key: str):
         self.service = service
         self.key = key
         self.tenant = tenant_hash(key)
-        self.pending = {}
+        self.pending: dict[str, Ndr] = {}
+        self.fresh: deque[str] = deque()
+        self.older: deque[str] = deque()
+        self.fresh_run = 0
+        self.delivery_cursor = None
         self.sync = "Starting" if key else "Disabled"
         self.wake = asyncio.Event()
 
@@ -62,7 +74,6 @@ class Intake:
                         reason=ndr.get("reason_code", "UNKNOWN"),
                         received=first,
                         updated=last,
-                        contacted=contacted,
                         resolved=last if session.state == State.RESOLVED else None,
                         due=svc.clock() + svc.interval
                         if contacted
@@ -74,34 +85,61 @@ class Intake:
 
     async def poll(self):
         svc = self.service
-        async with svc.engine.connect() as conn:
-            known = set(
-                (
-                    await conn.scalars(
-                        select(chats.c.ndr).where(chats.c.tenant == self.tenant)
-                    )
-                ).all()
-            )
         self.sync = "Syncing"
-        async for row in svc.tms.events(self.key, priority=Priority.BACKFILL):
-            if row.ndr_id not in known:
-                self.pending[row.ndr_id] = row
+        async for page in svc.tms.event_pages(self.key, priority=Priority.INTAKE):
+            batch = {
+                row.ndr_id: row for row in page.data if row.ndr_id not in self.pending
+            }
+            if not batch:
+                continue
+            async with svc.engine.connect() as conn:
+                known = set(
+                    await conn.scalars(
+                        select(chats.c.ndr).where(
+                            chats.c.tenant == self.tenant, chats.c.ndr.in_(batch.keys())
+                        )
+                    )
+                )
+            for ndr, row in batch.items():
+                if ndr in known or ndr in self.pending:
+                    continue
+                self.pending[ndr] = row
+                lane = self.fresh if self.is_fresh(row) else self.older
+                lane.append(ndr)
                 self.wake.set()
         self.sync = "Connected"
+
+    def is_fresh(self, row: Ndr) -> bool:
+        return row.attempted_at.tzinfo is not None and (
+            timedelta(0)
+            <= self.service.clock() - row.attempted_at
+            <= self.contact_window
+        )
+
+    def take_next(self) -> Ndr:
+        while self.fresh and not self.is_fresh(self.pending[self.fresh[0]]):
+            self.older.append(self.fresh.popleft())
+        if self.fresh and (not self.older or self.fresh_run < self.fresh_burst):
+            self.fresh_run = self.fresh_run + 1 if self.older else 0
+            return self.pending[self.fresh.popleft()]
+        self.fresh_run = 0
+        return self.pending[self.older.popleft()]
 
     async def backfill(self):
         while True:
             await self.wake.wait()
-            if not self.pending:
+            if not self.fresh and not self.older:
                 self.wake.clear()
                 continue
-            ndr = next(iter(self.pending))
-            row = self.pending.pop(ndr)
+            row = self.take_next()
             try:
-                await self.service.ingest(self.key, row, Priority.BACKFILL)
+                priority = Priority.INTAKE if self.is_fresh(row) else Priority.BACKFILL
+                await self.service.ingest(self.key, row, priority)
             except (ValueError, KeyError, TmsError, SQLAlchemyError):
                 # A later poll will rediscover any still-open NDR.
                 log.warning("Background shipment unavailable")
+            finally:
+                self.pending.pop(row.ndr_id, None)
 
     async def webhook(self, awb: str):
         row = await self.service.tms.lookup(self.key, awb, Priority.INTAKE)
@@ -109,6 +147,7 @@ class Intake:
 
     async def tick(self):
         svc = self.service
+        await dispatch(svc)
         now = svc.clock()
         async with svc.engine.connect() as conn:
             rows = (
@@ -164,19 +203,26 @@ class Intake:
 
     async def delivery_check(self):
         svc = self.service
+        query = select(chats.c.id, chats.c.awb).where(
+            chats.c.tenant == self.tenant,
+            chats.c.resolved.is_not(None),
+            chats.c.outcome != "rto",
+            chats.c.delivered.is_(None),
+        )
+        if self.delivery_cursor is not None:
+            query = query.where(chats.c.id > self.delivery_cursor)
         async with svc.engine.connect() as conn:
             rows = (
                 await conn.execute(
-                    select(chats.c.id, chats.c.awb).where(
-                        chats.c.tenant == self.tenant,
-                        chats.c.resolved.is_not(None),
-                        chats.c.outcome != "rto",
-                        chats.c.delivered.is_(None),
-                    )
+                    query.order_by(chats.c.id).limit(self.delivery_batch + 1)
                 )
             ).all()
-        for chat, awb in rows:
-            shipment = await svc.tms.shipment(self.key, awb, Priority.BACKFILL)
+        for chat, awb in rows[: self.delivery_batch]:
+            try:
+                shipment = await svc.tms.shipment(self.key, awb, Priority.BACKFILL)
+            except TmsError:
+                log.warning("Delivery check deferred")
+                continue
             if shipment.status == "DELIVERED":
                 async with svc.engine.begin() as conn:
                     await conn.execute(
@@ -185,6 +231,12 @@ class Intake:
                         .values(delivered=svc.clock())
                     )
                     await svc.record(conn, chat, "tms", "Delivery confirmed by TMS")
+
+        self.delivery_cursor = (
+            rows[self.delivery_batch - 1].id
+            if len(rows) > self.delivery_batch
+            else None
+        )
 
     async def repeat(self, task, seconds):
         while True:

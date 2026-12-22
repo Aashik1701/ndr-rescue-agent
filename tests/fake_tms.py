@@ -86,7 +86,24 @@ class FakeTms:
                         "next_page": {1: 2, 2: 3, 3: None}[page],
                     },
                 )
-            return httpx.Response(200, json=shipment(path[-1]))
+            state = shipment(path[-1])
+            for (auth, _), saved in self.applied.items():
+                if (
+                    auth == request.headers["Authorization"]
+                    and saved["awb"] == path[-1]
+                    and saved["next_attempt"]
+                    and state["status"] == "NDR"
+                ):
+                    state.update(
+                        status=saved["status"], next_attempt=saved["next_attempt"]
+                    )
+            state["opted_out"] = any(
+                auth == request.headers["Authorization"]
+                and saved["awb"] == path[-1]
+                and saved["opted_out"]
+                for (auth, _), saved in self.applied.items()
+            )
+            return httpx.Response(200, json=state)
         if self.before_write:
             await self.before_write()
         scope = (request.headers["Authorization"], request.headers["Idempotency-Key"])

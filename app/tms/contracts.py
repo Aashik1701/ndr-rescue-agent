@@ -58,6 +58,14 @@ class Shipment(BaseModel):
     opted_out: bool = Field(strict=True)
     next_attempt: Attempt | None
 
+    def matches_booking(self, body: dict) -> bool:
+        return (
+            self.status == "REATTEMPT_SCHEDULED"
+            and self.next_attempt is not None
+            and self.next_attempt.date.isoformat() == body["date"]
+            and self.next_attempt.slot == body["slot"]
+        )
+
 
 class Payload(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)

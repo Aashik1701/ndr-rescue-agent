@@ -1,9 +1,10 @@
 import asyncio
 import json
 import logging
+import random
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from weakref import WeakValueDictionary
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -12,6 +13,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from app.agent.slots import available_slots
 from app.config.brands import policy_for
 from app.db.conversations import Conversation
 from app.db.outbox import OutboxRow
@@ -43,6 +45,10 @@ class Outbox:
     """Single-process dispatcher. Keep database transactions outside network waits."""
 
     def __init__(self, engine: AsyncEngine, client: TmsClient, secret: str):
+        self.clock: Callable[[], datetime] = lambda: datetime.now(UTC)
+        self.on_remote_stop: (
+            Callable[[AsyncConnection, str], Awaitable[None]] | None
+        ) = None
         self.engine = engine
         self.client = client
         self.cipher = Fernet(secret)
@@ -84,7 +90,7 @@ class Outbox:
         # The independent commit is the durability boundary, including on cancellation.
         sealed = self.cipher.encrypt(compact([key, body]).encode())
         async with self.engine.begin() as conn:
-            await conn.execute(
+            inserted = await conn.scalar(
                 insert(table)
                 .values(
                     identity=identity,
@@ -95,6 +101,7 @@ class Outbox:
                     sealed=sealed,
                 )
                 .on_conflict_do_nothing()
+                .returning(table.c.identity)
             )
             row = (
                 await conn.execute(
@@ -112,12 +119,113 @@ class Outbox:
         try:
             async with asyncio.timeout(deadline) as budget:
                 async with self.conversation_lock(tenant, awb, ndr):
-                    return await self._deliver(identity, Priority.LIVE, budget.when())
+                    return await self._deliver(
+                        identity,
+                        Priority.LIVE,
+                        budget.when(),
+                        fresh=inserted is not None,
+                    )
         except TimeoutError:
             return Result("pending", identity, "DEADLINE")
 
+    async def _book(
+        self,
+        row,
+        key: str,
+        body: dict,
+        priority: Priority,
+        expires_at: float | None,
+        fresh: bool,
+        lease: datetime,
+    ) -> None:
+        def check_slot() -> None:
+            if body["slot"] not in available_slots(self.clock()).get(body["date"], ()):
+                raise TmsError("SLOT_EXPIRED", False)
+
+        async def validate_dispatch() -> None:
+            # STOP can revoke a lease while a different worker waits for a token.
+            async with self.engine.connect() as conn:
+                active = await conn.scalar(
+                    select(table.c.identity).where(
+                        table.c.identity == row.identity,
+                        table.c.status == "pending",
+                        table.c.due == lease,
+                        table.c.due > func.now(),
+                    )
+                )
+            if not active:
+                raise TmsError("BOOKING_CLAIM_LOST", True)
+            check_slot()
+
+        async def reconcile() -> bool:
+            try:
+                shipment = await self.client.shipment(key, row.awb, priority)
+            except TmsError as exc:
+                raise TmsError("BOOKING_UNVERIFIED", True, exc.retry_after) from exc
+            if shipment.opted_out:
+                raise TmsError("CONTACT_OPTED_OUT", False)
+            if shipment.matches_booking(body):
+                return True
+            if shipment.next_attempt or shipment.status in {
+                "REATTEMPT_SCHEDULED",
+                "DELIVERED",
+                "RTO_CONFIRMED",
+            }:
+                raise TmsError("BOOKING_CONFLICT", False)
+            check_slot()
+            return False
+
+        # A crash can leave attempts at zero even after the TMS committed.
+        if not fresh or row.attempts:
+            if await reconcile():
+                return
+            try:
+                current = await self.client.lookup(key, row.awb, priority)
+            except TmsError as exc:
+                if exc.code == "NOT_FOUND":
+                    raise TmsError("NDR_CLOSED", False) from exc
+                raise
+            if current.ndr_id != row.ndr:
+                raise TmsError("NDR_CHANGED", False)
+
+        check_slot()
+        try:
+            await self.client.send_stored(
+                key,
+                row.awb,
+                row.ndr,
+                row.action,
+                body,
+                row.identity,
+                priority,
+                expires_at,
+                before_send=validate_dispatch,
+            )
+        except TmsError as exc:
+            if exc.code in {
+                "RATE_LIMIT",
+                "SLOT_EXPIRED",
+                "CORRUPT_OPERATION",
+                "BOOKING_CLAIM_LOST",
+            }:
+                raise
+            try:
+                confirmed = await reconcile()
+            except TmsError as read_error:
+                if not exc.retryable and read_error.retryable:
+                    # A failed read must not turn a terminal POST into a retry.
+                    raise exc from read_error
+                raise
+            if not confirmed:
+                raise
+
     async def _deliver(
-        self, identity: str, priority: Priority, expires_at: float | None
+        self,
+        identity: str,
+        priority: Priority,
+        expires_at: float | None,
+        *,
+        fresh: bool = False,
     ) -> Result:
         async with self.engine.connect() as conn:
             row = (
@@ -125,6 +233,7 @@ class Outbox:
                     select(
                         table,
                         Conversation.brand,
+                        Conversation.contact,
                         (table.c.due <= func.now()).label("ready"),
                     )
                     .outerjoin(
@@ -137,14 +246,73 @@ class Outbox:
             ).one()
         if row.status != "pending" or not row.ready:
             return Result(row.status, identity, row.error)
+        # Claim the due version before network I/O. A killed worker leaves a
+        # bounded lease. The next owner must read back even at zero attempts.
+        version = row.due
+        if row.action == "reattempt":
+            remaining = (
+                15
+                if expires_at is None
+                else max(0, expires_at - asyncio.get_running_loop().time())
+            )
+            async with self.engine.begin() as conn:
+                version = await conn.scalar(
+                    update(table)
+                    .where(
+                        table.c.identity == identity,
+                        table.c.status == "pending",
+                        table.c.due == row.due,
+                    )
+                    .values(due=func.now() + timedelta(seconds=remaining + 1))
+                    .returning(table.c.due)
+                )
+            if version is None:
+                return Result("pending", identity)
+        owned = update(table).where(
+            table.c.identity == identity,
+            table.c.status == "pending",
+            table.c.due == version,
+        )
         try:
             if not policy_for(row.brand).permits(row.action):
                 raise TmsError("BRAND_ACTION_DISABLED", retryable=False)
             key, body = json.loads(self.cipher.decrypt(row.sealed))
-            await self.client.send_stored(
-                key, row.awb, row.ndr, row.action, body, identity, priority, expires_at
-            )
+
+            async def remote_stop_confirmed() -> bool:
+                try:
+                    shipment = await self.client.shipment(key, row.awb, priority)
+                except TmsError as exc:
+                    # A failed read cannot prove rejection of a previous POST.
+                    raise TmsError("OPT_OUT_UNVERIFIED", True, exc.retry_after) from exc
+                return shipment.opted_out
+
+            stop = row.action == "opt-out"
+            recovering = stop and (priority == Priority.BACKFILL or row.attempts > 0)
+            if row.action == "reattempt":
+                await self._book(row, key, body, priority, expires_at, fresh, version)
+            elif not recovering or not await remote_stop_confirmed():
+                try:
+                    await self.client.send_stored(
+                        key,
+                        row.awb,
+                        row.ndr,
+                        row.action,
+                        body,
+                        identity,
+                        priority,
+                        expires_at,
+                    )
+                except TmsError as exc:
+                    if not stop or not exc.retryable or exc.code == "RATE_LIMIT":
+                        raise
+                    if not await remote_stop_confirmed():
+                        raise
             status, error, wait = "confirmed", None, 0
+        except asyncio.CancelledError:
+            if row.action == "reattempt":
+                async with self.engine.begin() as conn:
+                    await conn.execute(owned.values(due=func.now()))
+            raise
         except InvalidToken:
             log.error("Outbox encryption key mismatch")
             status, error, wait = "pending", "DECRYPTION_FAILED", 300
@@ -152,16 +320,36 @@ class Outbox:
             status = "pending" if exc.retryable else "rejected"
             error = exc.code
             wait = max(exc.retry_after, min(300, 2 ** min(row.attempts + 1, 9)))
+            if row.action == "reattempt" and exc.retryable:
+                wait += random.uniform(0, 0.25)
         async with self.engine.begin() as conn:
-            await conn.execute(
-                update(table)
-                .where(table.c.identity == identity)
-                .values(
+            changed = await conn.execute(
+                owned.values(
                     status=status,
                     error=error,
                     attempts=row.attempts + 1,
                     due=func.now() + timedelta(seconds=wait),
                 )
+            )
+            if not changed.rowcount:
+                current = (
+                    await conn.execute(
+                        select(table.c.status, table.c.error).where(
+                            table.c.identity == identity
+                        )
+                    )
+                ).one()
+                return Result(current.status, identity, current.error)
+            if error == "CONTACT_OPTED_OUT" and row.contact and self.on_remote_stop:
+                await self.on_remote_stop(conn, row.contact)
+        if row.action == "reattempt" and self.client.trace:
+            await self.client.trace(
+                identity, f"Booking · {status}" + (f" · {error}" if error else "")
+            )
+        if row.action == "opt-out" and self.client.trace:
+            await self.client.trace(
+                identity,
+                f"Remote opt-out · {status}" + (f" · {error}" if error else ""),
             )
         return Result(status, identity, error)
 
@@ -180,7 +368,9 @@ class Outbox:
                 await conn.execute(
                     update(table)
                     .where(
-                        table.c.identity == row.identity, table.c.status == "pending"
+                        table.c.identity == row.identity,
+                        table.c.status == "pending",
+                        table.c.due <= func.now(),
                     )
                     .values(due=func.now() + timedelta(seconds=10), error="DEADLINE")
                 )

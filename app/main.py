@@ -99,6 +99,7 @@ dist = Path(__file__).resolve().parents[1] / "web" / "dist"
 if (dist / "assets").is_dir():
     app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
 
+    @app.get("/inbox/{token}", include_in_schema=False)
     @app.get("/chat/{token}", include_in_schema=False)
     async def chat(token: UUID) -> FileResponse:
         return FileResponse(dist / "index.html")

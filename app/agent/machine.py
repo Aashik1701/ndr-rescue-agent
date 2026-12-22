@@ -1,20 +1,18 @@
 import re
 from collections.abc import Awaitable, Callable
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
-from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, Field
 
+from app.agent.slots import IST, available_slots
 from app.agent.templates import menu, say
 from app.config.brands import DEFAULT, Policy
 from app.nlu import rules
 from app.nlu.model import Model
 from app.tms.contracts import Serviceability
 
-IST = ZoneInfo("Asia/Kolkata")
-ENDS = {"morning": 12, "afternoon": 17, "evening": 21}
 OUTCOMES = {
     "reattempt": "reattempt",
     "address": "address_update",
@@ -134,13 +132,7 @@ class Session(BaseModel):
             self.fields["date"] = day.isoformat()
         if slot:
             self.fields["slot"] = slot
-        today = now.date()
-        options = {}
-        for i in range(4):
-            d = today + timedelta(days=i)
-            slots = [name for name, end in ENDS.items() if i or now.hour < end]
-            if d.weekday() != 6 and slots:
-                options[d.isoformat()] = slots
+        options = available_slots(now)
         chosen = self.fields.get("date")
         selected = self.fields.get("slot")
         if invalid:

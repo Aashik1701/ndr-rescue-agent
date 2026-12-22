@@ -40,6 +40,8 @@ class Conversations:
         self.engine = outbox.engine
         self.tms = outbox.client
         self.clock = clock
+        outbox.clock = lambda: self.clock()
+        outbox.on_remote_stop = self.suppress
         self.model = model
         self.interval = interval
         self.tms.trace = self.trace
@@ -73,8 +75,10 @@ class Conversations:
         text: str,
         submission: UUID | None = None,
     ):
-        await conn.execute(
-            insert(events).values(
+        return await conn.scalar(
+            insert(events)
+            .returning(events.c.id)
+            .values(
                 conversation=chat,
                 role=role,
                 submission=submission,
@@ -131,26 +135,35 @@ class Conversations:
     async def ingest(
         self, key: str, row: Ndr, priority: Priority
     ) -> tuple[UUID, str | None]:
-        awb = row.awb
         tenant = tenant_hash(key)
+        # Collapse overlapping webhook, polling and evaluation starts for one NDR.
+        async with self.lock(f"intake:{tenant}:{row.ndr_id}"):
+            return await self._ingest(key, tenant, row, priority)
+
+    async def _ingest(
+        self, key: str, tenant: str, row: Ndr, priority: Priority
+    ) -> tuple[UUID, str | None]:
+        awb = row.awb
         digits = re.sub(r"\D", "", row.customer.phone)[-10:]
         if len(digits) != 10:
             raise ValueError("Invalid contact")
         contact = hmac.new(
             self.contact_key, (tenant + digits).encode(), hashlib.sha256
         ).hexdigest()
+        existing_chat = select(chats.c.id).where(
+            chats.c.tenant == tenant, chats.c.ndr == row.ndr_id
+        )
+        async with self.engine.connect() as conn:
+            existing = await conn.scalar(existing_chat)
+            if existing:
+                return existing, None
+            blocked = await self.suppressed(conn, contact)
+        # Never hold a customer's reply lock while waiting for background quota.
+        if not blocked:
+            blocked = (await self.tms.shipment(key, awb, priority)).opted_out
         async with self.lock(contact):
             async with self.engine.connect() as conn:
-                existing = await conn.scalar(
-                    select(chats.c.id).where(
-                        chats.c.tenant == tenant, chats.c.ndr == row.ndr_id
-                    )
-                )
-                if existing:
-                    return existing, None
-                blocked = await self.suppressed(conn, contact)
-            if not blocked:
-                blocked = (await self.tms.shipment(key, awb, priority)).opted_out
+                blocked = blocked or await self.suppressed(conn, contact)
             preferred = row.customer.preferred_language
             state = {
                 "CUSTOMER_NOT_REACHABLE": State.AWAITING_DATE_SLOT,
@@ -186,7 +199,9 @@ class Conversations:
                         status=session.state,
                         received=now,
                         updated=now,
-                        contacted=now if text else None,
+                        attempted_at=row.attempted_at
+                        if row.attempted_at.tzinfo
+                        else None,
                         handoff=now if session.state == State.HANDOFF else None,
                         due=now + self.interval
                         if text and policy.allowed_actions
@@ -205,7 +220,12 @@ class Conversations:
                     row.model_dump_json(exclude={"customer", "address"}),
                 )
                 if text:
-                    await self.record(conn, chat, "agent", text)
+                    opening_id = await self.record(conn, chat, "agent", text)
+                    await conn.execute(
+                        update(chats)
+                        .where(chats.c.id == chat)
+                        .values(opening_id=opening_id)
+                    )
             return chat, text
 
     async def save(self, conn: AsyncConnection, chat: UUID, session: Session):
@@ -234,7 +254,13 @@ class Conversations:
             values["handoff"] = func.coalesce(chats.c.handoff, now)
         await conn.execute(update(chats).where(chats.c.id == chat).values(**values))
 
-    async def incoming(self, conn, chat, text, session, submission):
+    async def incoming(self, conn, chat, text, session, submission, web_reply):
+        if web_reply:
+            await conn.execute(
+                update(chats)
+                .where(chats.c.id == chat, chats.c.replied_at.is_(None))
+                .values(replied_at=self.clock())
+            )
         await self.record(conn, chat, "customer", text, submission)
         if session.human and session.action != "opt-out":
             return
@@ -246,7 +272,12 @@ class Conversations:
             )
 
     async def receive(
-        self, chat: UUID, text: str, submission: UUID | None = None
+        self,
+        chat: UUID,
+        text: str,
+        submission: UUID | None = None,
+        *,
+        web_reply: bool = False,
     ) -> str | None:
         async with self.engine.connect() as conn:
             contact = await conn.scalar(
@@ -288,12 +319,18 @@ class Conversations:
             ):
 
                 async def enqueue(conn: AsyncConnection, identity: str):
-                    nonlocal queued
+                    nonlocal queued, reply
                     session.identity = identity
                     if session.action == "opt-out":
                         await self.suppress(conn, contact)
-                    await self.incoming(conn, chat, text, session, submission)
+                    await self.incoming(
+                        conn, chat, text, session, submission, web_reply
+                    )
                     await self.record(conn, chat, "operation", identity)
+                    if session.action == "opt-out":
+                        # Persist the local acknowledgement before any remote I/O.
+                        reply = session.complete("pending", None)
+                        await self.record(conn, chat, "agent", reply)
                     await self.save(conn, chat, session)
                     queued = True
 
@@ -305,10 +342,16 @@ class Conversations:
                     session.fields,
                     on_queued=enqueue,
                 )
+                if result.error == "CONTACT_OPTED_OUT":
+                    return None
+                if session.action == "opt-out":
+                    return reply
                 reply = session.complete(result.status, result.error)
             async with self.engine.begin() as conn:
                 if not queued:
-                    await self.incoming(conn, chat, text, session, submission)
+                    await self.incoming(
+                        conn, chat, text, session, submission, web_reply
+                    )
                 if queued:
                     await self.record(
                         conn,

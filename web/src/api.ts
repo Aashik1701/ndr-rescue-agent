@@ -23,6 +23,7 @@ export const statuses: Record<string, string> = {
   RESOLVED: "Resolved",
   CLOSED: "Closed",
   OPTED_OUT: "Opted out",
+  OPT_OUT_REJECTED: "TMS opt-out rejected",
   HANDOFF: "Needs help",
   HUMAN: "On desk",
 };
@@ -33,6 +34,10 @@ export type Shipment = {
   reason: string;
   language: string;
   status: string;
+  opening_id?: number;
+  receipt_id?: number;
+  receipt_delivered?: boolean;
+  remote_opt_out?: "pending" | "confirmed" | "rejected" | null;
   updated: string;
 };
 export type Message = { id: number; role: string; text: string; at: string };

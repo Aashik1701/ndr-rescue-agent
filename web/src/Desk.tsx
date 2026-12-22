@@ -17,6 +17,11 @@ type Inbox = {
   sync: string;
   pending: number;
   metrics: {
+    eligible: number;
+    opened: number;
+    replied: number;
+    dispatched: number;
+    [key: `${"dispatch" | "delivery"}_${string}`]: number | null;
     contacted: number;
     resolved: number;
     scheduled: number;
@@ -30,7 +35,7 @@ type Inbox = {
 function Metrics({ metrics: m }: { metrics: Inbox["metrics"] }) {
   const [expanded, expand] = useState(false);
   const values = {
-    Contacted: m.contacted,
+    "Chat delivered (sim.)": m.contacted,
     Resolved: m.resolved,
     "Re-attempt scheduled": m.scheduled,
     Rescued: m.rescued === null ? "Not yet known" : m.rescued.toFixed(1) + "%",
@@ -58,6 +63,43 @@ function Metrics({ metrics: m }: { metrics: Inbox["metrics"] }) {
         {expanded ? "Less ↑" : "Metrics ↓"}
       </button>
     </div>
+  );
+}
+function Reach({ metrics: m }: { metrics: Inbox["metrics"] }) {
+  const minutes = (n: number | null) =>
+    n === null ? "—" : (n / 60).toFixed(1);
+  return (
+    <details className="reach">
+      <summary>
+        Simulated inbox · {m.dispatched} dispatched · {m.contacted} delivered ·{" "}
+        {m.opened} opened · {m.replied} replied
+      </summary>
+      <p>
+        From failed attempt · {m.eligible} eligible openings · times in minutes.
+        Delivery requires a browser receipt.
+      </p>
+      {(["dispatch", "delivery"] as const).map((stage) => {
+        const pct = m[`${stage}_within_30m_pct`];
+        return (
+          <p key={stage}>
+            <strong>{stage === "dispatch" ? "Dispatch" : "Delivery"}</strong>
+            {" · ≤30 min "}
+            {pct === null ? "—" : pct.toFixed(1) + "%"}
+            {" · p50 / p95 "}
+            {minutes(m[`${stage}_p50_seconds`])} /{" "}
+            {minutes(m[`${stage}_p95_seconds`])}
+            {" · Pending "}
+            {m[`${stage}_pending`]}
+            {" · Overdue "}
+            {m[`${stage}_overdue`]}
+            {" · Oldest pending "}
+            {minutes(m[`${stage}_oldest_seconds`])}
+            {" · Unknown "}
+            {m[`${stage}_unknown`]}
+          </p>
+        );
+      })}
+    </details>
   );
 }
 export function Desk({ token }: { token: string }) {
@@ -114,6 +156,7 @@ export function Desk({ token }: { token: string }) {
       {data ? (
         <>
           <Metrics metrics={data.metrics} />
+          <Reach metrics={data.metrics} />
           <div className={"workspace " + (selected ? "opened" : "")}>
             <aside>
               <div className="filters">
@@ -167,7 +210,11 @@ export function Desk({ token }: { token: string }) {
                         {s.awb} · {languages[s.language]}
                       </small>
                       <span>{reasons[s.reason]}</span>
-                      <em className={s.status}>{statuses[s.status]}</em>
+                      <em className={s.status}>
+                        {s.remote_opt_out
+                          ? "TMS opt-out " + s.remote_opt_out
+                          : statuses[s.status]}
+                      </em>
                     </button>
                   ))}
                 {loading ? (

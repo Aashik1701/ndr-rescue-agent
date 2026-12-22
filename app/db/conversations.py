@@ -32,6 +32,12 @@ class Conversation(Base):
     received: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     updated: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     due: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    opening_id: Mapped[int | None]
+    attempted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    dispatched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    chat_delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    replied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     contacted: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     resolved: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     handoff: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

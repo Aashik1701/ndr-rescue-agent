@@ -1,6 +1,7 @@
 import asyncio
 import json
 from contextlib import asynccontextmanager
+from datetime import datetime
 
 import httpx
 import pytest
@@ -8,6 +9,7 @@ from cryptography.fernet import Fernet
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from app.agent.slots import IST
 from app.services.outbox import Outbox, table
 from app.tms.client import TmsClient
 from app.tms.identity import operation_id, tenant_hash
@@ -15,7 +17,7 @@ from tests.clock import Clock
 from tests.fake_tms import FakeTms
 
 KEY = "private-tenant"
-ARGS = KEY, "AWB1", "NDR1", "reattempt"
+ARGS = KEY, "AWB1", "NDRAWB1", "reattempt"
 BODY = {"slot": "morning", "date": "2026-12-24", "note": "private-note"}
 
 
@@ -24,7 +26,9 @@ async def dispatcher(engine, fake, secret=None, attempts=4):
     clock = Clock()
     async with httpx.AsyncClient(transport=httpx.MockTransport(fake)) as http:
         client = TmsClient(http, attempts=attempts, sleep=clock.sleep, clock=clock)
-        yield Outbox(engine, client, secret or Fernet.generate_key().decode())
+        outbox = Outbox(engine, client, secret or Fernet.generate_key().decode())
+        outbox.clock = lambda: datetime(2026, 12, 24, 11, 59, tzinfo=IST)
+        yield outbox
 
 
 async def stored(engine):
@@ -48,11 +52,18 @@ async def test_retry_durable_and_exactly_one_booking(engine, fault):
     fake.before_write = check_before_request
     async with dispatcher(engine, fake) as outbox:
         result = await outbox.submit(*ARGS, BODY)
-        assert result.status == "confirmed"
+        committed = fault in {"lost", "malformed", "wrong"}
+        if not committed:
+            assert result.status == "pending"
+            await make_due(engine)
+            outbox.client.clock.now += 60
+            await asyncio.gather(outbox.drain(), outbox.drain())
         assert (await stored(engine)).status == "confirmed"
-    assert len(fake.requests) == 2
+    posts = [r for r in fake.requests if r.method == "POST"]
+    assert len(posts) == (1 if committed else 2)
+    assert fake.requests[1].method == "GET"
     assert fake.bookings == 1
-    for request in fake.requests:
+    for request in posts:
         assert request.headers["Idempotency-Key"] == expected
         assert json.loads(request.content) == BODY
 
@@ -97,17 +108,18 @@ async def test_request_deadline_then_recovery_with_fresh_pool(engine, postgres):
         await restarted.dispose()
     assert len(fake.requests) == 2 and fake.bookings == 1
     first, second = fake.requests
-    assert first.headers["Idempotency-Key"] == second.headers["Idempotency-Key"]
-    assert first.content == second.content
+    assert first.headers["Idempotency-Key"] == operation_id(*ARGS, BODY)
+    assert second.method == "GET" and second.url.path == "/v1/shipments/AWB1"
 
 
 async def test_exhausted_retry_budget_backoff_then_worker(engine):
-    fake = FakeTms(500, 500)
+    fake = FakeTms(500, 500, 500)
     async with dispatcher(engine, fake, attempts=2) as outbox:
         result = await outbox.submit(*ARGS, BODY)
         assert result.status == "pending"
         await outbox.drain()
-        assert len(fake.requests) == 2
+        assert len(fake.requests) == 3
+        outbox.client.clock.now += 60
         async with engine.begin() as conn:
             await conn.execute(update(table).values(due=func.now()))
         await outbox.drain()
@@ -219,9 +231,90 @@ async def test_retry_after_persists_when_request_budget_expires(engine):
     fake = FakeTms(429)
     async with httpx.AsyncClient(transport=httpx.MockTransport(fake)) as http:
         outbox = Outbox(engine, TmsClient(http), Fernet.generate_key().decode())
+        outbox.clock = lambda: datetime(2026, 12, 24, 11, tzinfo=IST)
         result = await outbox.submit(*ARGS, BODY, deadline=0.25)
         assert result.status == "pending"
         row = await stored(engine)
         assert (row.due - row.created).total_seconds() >= 3
         assert row.error == "RATE_LIMIT"
         assert len(fake.requests) == 1
+
+
+async def make_due(engine):
+    async with engine.begin() as conn:
+        await conn.execute(update(table).values(due=func.now()))
+
+
+@pytest.mark.parametrize("committed", [False, True])
+async def test_expired_booking_after_outage(engine, committed):
+    fake = FakeTms("lost" if committed else "timeout", 403)
+    secret = Fernet.generate_key().decode()
+    async with dispatcher(engine, fake, secret) as original:
+        result = await original.submit(*ARGS, BODY)
+        assert result.status == "pending" and result.error == "BOOKING_UNVERIFIED"
+    before = await stored(engine)
+    await make_due(engine)
+    async with dispatcher(engine, fake, secret) as worker:
+        worker.clock = lambda: datetime(2026, 12, 24, 12, tzinfo=IST)
+        await asyncio.gather(worker.drain(), worker.drain())
+        await worker.drain()
+    row = await stored(engine)
+    assert row.identity == before.identity and row.sealed == before.sealed
+    assert row.status == ("confirmed" if committed else "rejected")
+    assert row.error == (None if committed else "SLOT_EXPIRED")
+    assert [r.method for r in fake.requests] == ["POST", "GET", "GET"]
+    assert fake.bookings == int(committed)
+
+
+async def test_expiry_during_limiter_wait(engine, monkeypatch):
+    fake = FakeTms()
+    async with dispatcher(engine, fake) as outbox:
+        bucket = outbox.client.bucket(KEY)
+        acquire = bucket.acquire
+
+        async def delayed(priority):
+            await acquire(priority)
+            outbox.clock = lambda: datetime(2026, 12, 24, 12, tzinfo=IST)
+
+        monkeypatch.setattr(bucket, "acquire", delayed)
+        result = await outbox.submit(*ARGS, BODY)
+        assert result.error == "SLOT_EXPIRED" and not fake.requests
+
+
+@pytest.mark.parametrize("changed", ["ndr", "booking"])
+async def test_conflict_during_recovery(engine, changed):
+    fake = FakeTms("timeout")
+    async with dispatcher(engine, fake) as outbox:
+        assert (await outbox.submit(*ARGS, BODY)).status == "pending"
+        if changed == "ndr":
+            from tests.fake_tms import event
+
+            fake.ndrs["AWB1"] = {**event("AWB1"), "ndr_id": "NEW"}
+        else:
+            fake.applied[("Bearer " + KEY, "external")] = {
+                "awb": "AWB1",
+                "status": "REATTEMPT_SCHEDULED",
+                "next_attempt": {"date": BODY["date"], "slot": "evening"},
+                "opted_out": False,
+            }
+        outbox.client.clock.now += 60
+        await make_due(engine)
+        await outbox.drain()
+        assert (await stored(engine)).error == (
+            "NDR_CHANGED" if changed == "ndr" else "BOOKING_CONFLICT"
+        )
+        assert sum(r.method == "POST" for r in fake.requests) == 1
+
+
+async def test_distinct_workers_claim_one_replay(engine):
+    secret = Fernet.generate_key().decode()
+    fake = FakeTms()
+    async with (
+        dispatcher(engine, fake, secret) as first,
+        dispatcher(engine, fake, secret) as second,
+    ):
+        assert (await first.submit(*ARGS, BODY, deadline=0)).status == "pending"
+        await asyncio.gather(first.drain(), second.drain())
+        assert (await stored(engine)).status == "confirmed"
+    assert [r.method for r in fake.requests] == ["GET", "GET", "POST"]
+    assert fake.bookings == 1

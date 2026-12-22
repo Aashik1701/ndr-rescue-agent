@@ -43,3 +43,14 @@ No human ratings received. No reviewer identity, language proficiency or finding
 - `.venv/bin/pytest -q` returned 156 passed in 51.29s. Includes mock provider payload inspection, log and exception redaction for sample identifiers, address exclusion, malformed output and provider failures, consent before dispatch, contact-wide STOP and recovery. These checks cover the tested samples only.
 - After the wording edit, `.venv/bin/pytest -q tests/test_machine.py tests/test_multilingual.py tests/test_model.py` returned 88 passed in 0.20s.
 - `.venv/bin/ruff check app scripts tests` passed. `.venv/bin/ruff format --check app scripts tests` reported 56 formatted files. `npm --prefix web run build` passed TypeScript and Vite.
+
+## Current checkout replay after M7 scheduling changes
+
+The six historical failures already passed on this checkout before adding regression tests. No runtime, grading or case edits were needed. From the repository root with Python 3.12.13, run the following commands.
+
+- `.venv/bin/python scripts/eval.py` reproduced [the full breakdown](evaluation.md) unchanged. Pilot outcome and strict scores were both 300/300 with zero writes in 76 no-write cases. Paraphrases scored 64/64 on both with zero writes in 16 no-write cases. No failures in either set. Pilot input SHA-256 was `1680220df6d1a07415b27e99210f1864b486cbdde5d7f74f1b73819d89527a5e`.
+- `.venv/bin/python -m scripts.holdout` passed 32/32, eight per language, with no failures. This reuses the developer-authored challenge.
+- `.venv/bin/pytest -q tests/test_multilingual.py` passed 40/40 after correcting the new test fixture. The initial reload tests for en, hi and ta omitted the runtime brand policy and received the default Hinglish reminder. The fixture now reapplies policy after deserialization as both workers do. Eight new cases exercise silence and bare STOP under each configured fallback, and STOP with an explicit language signal overriding a different fallback.
+- `.venv/bin/pytest -q` passed 185 tests in 76.00 seconds. The suite includes safety, consent, opt-out, restart and no-write regressions.
+
+The six historical cases demonstrate configured fallback compliance only. These runs provide no independent human ratings or unseen holdout results.

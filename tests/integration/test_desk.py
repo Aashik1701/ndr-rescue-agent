@@ -51,7 +51,8 @@ async def test_hook_poll_and_permissions(desk):
             headers=AUTH,
         )
     ).json()
-    assert listing["count"] == listing["metrics"]["contacted"] == 1
+    assert listing["count"] == 1
+    assert listing["metrics"]["contacted"] == 0
     chat = listing["items"][0]["id"]
     detail = ROOT + "/" + chat
     assert (await web.get(ROOT)).status_code == 401
@@ -82,7 +83,13 @@ async def test_silence_survives_restart(desk):
     await intake.tick()
     case = (await web.get(path, headers=AUTH)).json()
     assert case["status"] == "HANDOFF" and case["outcome"] == "no_reply"
-    assert [e["role"] for e in case["events"]] == ["ndr", "agent", "agent", "handoff"]
+    assert [e["role"] for e in case["events"]] == [
+        "ndr",
+        "agent",
+        "dispatch",
+        "agent",
+        "handoff",
+    ]
 
 
 async def test_desk_control_and_stop(desk):
@@ -119,6 +126,13 @@ async def test_timeline_and_metrics(desk, monkeypatch):
     web, fake, _ = desk
     chat = (await start(web))["conversation_id"]
     path = "/api/chat/" + chat
+    await app.state.intake.tick()
+    opening = (await web.get(path)).json()["receipt_id"]
+    assert (
+        await web.post(
+            path + "/receipt", json={"opening_id": opening, "stage": "delivered"}
+        )
+    ).is_success
     await web.post(path, json={"text": "tomorrow evening"})
     svc = app.state.conversations
     now = svc.clock() + svc.interval
@@ -131,7 +145,8 @@ async def test_timeline_and_metrics(desk, monkeypatch):
     assert {"parse", "operation", "confirmation", "tms", "result"} <= {
         e["role"] for e in log
     }
-    assert any("Retry" in e["text"] for e in log)
+    assert any("Booking · confirmed" in e["text"] for e in log)
+    assert [r.method for r in fake.requests[-2:]] == ["POST", "GET"]
 
     async def metrics():
         return (await web.get(ROOT, headers=AUTH)).json()["metrics"]
@@ -268,3 +283,396 @@ async def test_safe_closure(desk):
         )[0]
     )
     assert not fake.applied
+
+
+async def test_stop_crash_after_remote_commit(desk):
+    from tests.integration.test_eval import send
+
+    web, fake, restart = desk
+    chat = (await start(web))["conversation_id"]
+    sibling = (await start(web, "B"))["conversation_id"]
+    fake.faults.append("stall")
+    pending = asyncio.create_task(send(web, chat, "STOP"))
+    try:
+        await asyncio.wait_for(fake.committed.wait(), 10)
+        for case in (chat, sibling):
+            detail = (await web.get(ROOT + "/" + case, headers=AUTH)).json()
+            assert detail["status"] == "OPTED_OUT"
+            assert detail["remote_opt_out"] == "pending"
+    finally:
+        pending.cancel()
+        await asyncio.gather(pending, return_exceptions=True)
+    intake = restart()
+    await intake.service.outbox.drain()
+    assert fake.requests[-1].method == "GET"
+    assert sum(r.method == "POST" for r in fake.requests) == 1
+    assert await send(web, sibling, "STOP") == []
+    assert await send(web, chat, "STOP") == []
+    for case in (chat, sibling):
+        detail = (await web.get(ROOT + "/" + case, headers=AUTH)).json()
+        assert detail["remote_opt_out"] == "confirmed"
+        customer = (await web.get("/api/chat/" + case)).json()
+        assert "remote_opt_out" not in customer
+        assert len([e for e in customer["events"] if e["role"] == "agent"]) == (
+            2 if case == chat else 1
+        )
+
+
+async def test_remote_stop_rejection_remains_suppressed(desk):
+    from tests.integration.test_eval import send
+
+    web, fake, restart = desk
+    a = (await start(web))["conversation_id"]
+    b = (await start(web, "B"))["conversation_id"]
+    fake.faults.append(403)
+    replies = await asyncio.gather(send(web, a, "STOP"), send(web, b, "STOP"))
+    assert sum(map(len, replies)) == 1
+    intake = restart()
+    before = len(fake.requests)
+    await intake.service.outbox.drain()
+    await intake.tick()
+    listing = (await web.get(ROOT + "?status=OPT_OUT_REJECTED", headers=AUTH)).json()
+    assert listing["count"] == 2
+    for item in listing["items"]:
+        assert item["status"] == "OPTED_OUT" and item["remote_opt_out"] == "rejected"
+        assert await send(web, item["id"], "tomorrow morning") == []
+        assert (
+            await web.post(
+                ROOT + "/" + item["id"], headers=AUTH, json={"action": "take"}
+            )
+        ).status_code == 409
+    assert len(fake.requests) == before
+    assert (await start(web, "C"))["messages"] == []
+
+
+@pytest.mark.parametrize("fault", ["lost", 500])
+async def test_remote_stop_readback_and_replay(desk, engine, fault):
+    from sqlalchemy import func
+
+    from app.services.outbox import table
+    from tests.integration.test_eval import send
+
+    web, fake, restart = desk
+    chat = (await start(web))["conversation_id"]
+    fake.faults.extend([fault, 403])
+    assert len(await send(web, chat, "STOP")) == 1
+    path = ROOT + "/" + chat
+    assert (await web.get(path, headers=AUTH)).json()["remote_opt_out"] == "pending"
+    intake = restart()
+    async with engine.begin() as conn:
+        await conn.execute(table.update().values(due=func.now()))
+    await intake.service.outbox.drain()
+    assert (await web.get(path, headers=AUTH)).json()["remote_opt_out"] == "confirmed"
+    posts = [r for r in fake.requests if r.method == "POST"]
+    assert len(posts) == (1 if fault == "lost" else 2)
+    assert len({(r.headers["Idempotency-Key"], r.content) for r in posts}) == 1
+    assert await send(web, chat, "STOP") == []
+
+
+async def test_stop_during_uncertain_booking(desk, engine):
+    from sqlalchemy import func, select
+
+    from app.services.outbox import table
+    from tests.integration.test_eval import send
+
+    web, fake, restart = desk
+    chat = (await start(web))["conversation_id"]
+    await send(web, chat, "tomorrow evening")
+    fake.faults.extend(["lost", 403])
+    await send(web, chat, "yes")
+    async with engine.connect() as conn:
+        assert await conn.scalar(select(table.c.status)) == "pending"
+    assert fake.bookings == 1
+    assert len(await send(web, chat, "STOP")) == 1
+    intake = restart()
+    async with engine.begin() as conn:
+        await conn.execute(table.update().values(due=func.now()))
+    before = len(fake.requests)
+    await intake.service.outbox.drain()
+    await intake.tick()
+    assert await send(web, chat, "yes") == []
+    assert len(fake.requests) == before
+    assert [r.url.path.split("/")[-1] for r in fake.requests if r.method == "POST"] == [
+        "reattempt",
+        "opt-out",
+    ]
+    assert (await web.get("/api/chat/" + chat)).json()["status"] == "OPTED_OUT"
+
+
+async def test_stop_revokes_booking_during_worker_rate_wait(desk, engine, monkeypatch):
+    from sqlalchemy import func, select
+
+    from app.services.outbox import table
+    from tests.integration.test_eval import send
+
+    web, fake, restart = desk
+    chat = (await start(web))["conversation_id"]
+    await send(web, chat, "tomorrow evening")
+    fake.faults.append("timeout")
+    await send(web, chat, "yes")
+    worker = restart().service.outbox
+    restart()  # Independent live handler sharing the same database.
+    async with engine.begin() as conn:
+        await conn.execute(table.update().values(due=func.now()))
+    bucket = worker.client.bucket(KEY)
+    acquire = bucket.acquire
+
+    async def interrupt(priority):
+        await acquire(priority)
+        if fake.requests[-1].url.path.endswith("/ndr"):
+            assert await send(web, chat, "STOP")
+
+    monkeypatch.setattr(bucket, "acquire", interrupt)
+    await worker.drain()
+    async with engine.connect() as conn:
+        assert (
+            await conn.scalar(
+                select(table.c.error).where(table.c.action == "reattempt")
+            )
+            == "CONTACT_OPTED_OUT"
+        )
+    assert not fake.bookings
+    assert sum(r.url.path.endswith("/reattempt") for r in fake.requests) == 1
+
+
+async def test_inbox_receipts_and_first_contact(desk):
+    from datetime import timedelta
+
+    from tests.fake_tms import event
+
+    web, fake, restart = desk
+    svc = app.state.conversations
+    now = svc.clock()
+    svc.clock = lambda: now
+    fake.ndrs["A"] = {
+        **event("A"),
+        "attempted_at": (now - timedelta(minutes=29)).isoformat(),
+    }
+    chat = (await start(web))["conversation_id"]
+    path = "/api/chat/" + chat
+
+    async def metrics():
+        return (await web.get(ROOT, headers=AUTH)).json()["metrics"]
+
+    m = await metrics()
+    assert m["dispatch_pending"] == 1 and m["contacted"] == m["dispatched"] == 0
+    assert (await web.get(path + "/inbox")).json() == {"message": None}
+    now += timedelta(minutes=1)
+    await asyncio.gather(app.state.intake.tick(), app.state.intake.tick())
+    message = (await web.get(path + "/inbox")).json()["message"]
+    assert message["text"] and not message["delivered"]
+    m = await metrics()
+    assert m["dispatch_within_30m_pct"] == 100 and m["dispatch_p50_seconds"] == 1800
+    assert m["delivery_pending"] == 1 and m["contacted"] == 0
+    now += timedelta(minutes=2)
+    intake = restart()
+    intake.service.clock = lambda: now
+    m = await metrics()
+    assert m["delivery_overdue"] == 1 and m["delivery_oldest_seconds"] == 1920
+    body = {"opening_id": message["id"], "stage": "delivered"}
+    assert (
+        await web.post(path + "/receipt", json={**body, "opening_id": 999999})
+    ).status_code == 404
+    assert (await web.post(path + "/receipt", json=body)).is_success
+    m = await metrics()
+    assert (
+        m["contacted"] == 1
+        and m["delivery_within_30m_pct"] == 0
+        and m["delivery_p95_seconds"] == 1920
+    )
+    assert m["opened"] == m["replied"] == 0
+    now += timedelta(minutes=1)
+    body["stage"] = "opened"
+    await asyncio.gather(*(web.post(path + "/receipt", json=body) for _ in range(3)))
+    await web.post(path, json={"text": "hello"})
+    m = await metrics()
+    assert m["opened"] == m["replied"] == 1
+    case = (await web.get(ROOT + "/" + chat, headers=AUTH)).json()
+    roles = [e["role"] for e in case["events"]]
+    for role in ("dispatch", "chat_delivery", "chat_open", "customer"):
+        assert roles.count(role) == 1
+    assert case["replied_at"] and case["opened_at"] != case["chat_delivered_at"]
+
+
+async def test_suppressed_inbox_and_unknown_history(desk, engine):
+    from app.services.conversations import chats
+    from tests.integration.test_eval import send
+
+    web, _, _ = desk
+    chat = (await start(web))["conversation_id"]
+    async with engine.begin() as conn:
+        await conn.execute(
+            chats.update().values(
+                attempted_at=None, contacted=app.state.conversations.clock()
+            )
+        )
+    await app.state.intake.tick()
+    path = "/api/chat/" + chat
+    message = (await web.get(path + "/inbox")).json()["message"]
+    m = (await web.get(ROOT, headers=AUTH)).json()["metrics"]
+    assert m["dispatch_unknown"] == m["delivery_unknown"] == 1 and m["contacted"] == 0
+    sibling = (await start(web, "B"))["conversation_id"]
+    await send(web, sibling, "STOP")
+    await app.state.intake.tick()
+    assert (await web.get(path + "/inbox")).status_code == 404
+    assert (
+        await web.post(
+            path + "/receipt", json={"opening_id": message["id"], "stage": "opened"}
+        )
+    ).status_code == 404
+    m = (await web.get(ROOT, headers=AUTH)).json()["metrics"]
+    assert m["dispatched"] == 1 and m["contacted"] == 0
+
+
+async def test_steady_arrivals_and_partial_inbox_delivery(desk):
+    from datetime import timedelta
+
+    from tests.fake_tms import event
+
+    web, fake, _ = desk
+    svc = app.state.conversations
+    start_time = svc.clock()
+    now = start_time
+    svc.clock = lambda: now
+    for i in range(4):
+        awb = f"STEADY{i}"
+        attempt = start_time + timedelta(minutes=10 * i)
+        fake.ndrs[awb] = {**event(awb), "attempted_at": attempt.isoformat()}
+        now = attempt + timedelta(minutes=2)
+        chat = (await start(web, awb))["conversation_id"]
+        await app.state.intake.tick()
+        if i < 3:
+            now = attempt + timedelta(minutes=4)
+            path = "/api/chat/" + chat
+            msg = (await web.get(path + "/inbox")).json()["message"]
+            assert (
+                await web.post(
+                    path + "/receipt",
+                    json={"opening_id": msg["id"], "stage": "delivered"},
+                )
+            ).is_success
+    m = (await web.get(ROOT, headers=AUTH)).json()["metrics"]
+    assert m["dispatch_within_30m_pct"] == 100 and m["dispatch_p95_seconds"] == 120
+    assert m["delivery_within_30m_pct"] == 75 and m["delivery_p50_seconds"] == 240
+    assert m["delivery_pending"] == 1 and m["delivery_overdue"] == 0
+    assert m["opened"] == m["replied"] == 0
+
+
+async def test_backfill_does_not_block_stop_or_open_sibling(desk, monkeypatch):
+    from app.tms.contracts import Ndr
+    from app.tms.limit import Priority
+    from tests.fake_tms import event
+    from tests.integration.test_eval import send
+
+    web, _, _ = desk
+    chat = (await start(web))["conversation_id"]
+    svc = app.state.conversations
+    waiting = asyncio.Event()
+    release = asyncio.Event()
+    shipment = svc.tms.shipment
+
+    async def slow_check(*args):
+        result = await shipment(*args)
+        waiting.set()
+        await release.wait()
+        return result
+
+    monkeypatch.setattr(svc.tms, "shipment", slow_check)
+    work = asyncio.create_task(
+        svc.ingest(KEY, Ndr.model_validate(event("B")), Priority.BACKFILL)
+    )
+    try:
+        await asyncio.wait_for(waiting.wait(), 2)
+        assert await asyncio.wait_for(send(web, chat, "STOP"), 2)
+    finally:
+        release.set()
+        sibling, opening = await work
+    assert opening is None
+    assert (await web.get("/api/chat/" + str(sibling) + "/inbox")).status_code == 404
+
+
+async def test_fair_page_queue_and_deduplication(desk, monkeypatch):
+    from datetime import timedelta
+
+    from app.tms.contracts import Page
+    from app.tms.limit import Priority
+    from tests.fake_tms import event
+
+    intake = app.state.intake
+    now = intake.service.clock()
+
+    async def pages(key, priority):
+        assert priority == Priority.INTAKE
+        for age, ids in [(60, ["O1", "O2"]), (2, ["F1", "F2", "F3", "F4", "F5", "F5"])]:
+            yield Page(
+                data=[
+                    {**event(i), "attempted_at": now - timedelta(minutes=age)}
+                    for i in ids
+                ],
+                next_page=None,
+            )
+
+    monkeypatch.setattr(intake.service.tms, "event_pages", pages)
+    await intake.poll()
+    await intake.poll()
+    assert len(intake.pending) == 7
+    assert [intake.take_next().awb for _ in range(4)] == ["F1", "F2", "F3", "O1"]
+    intake.service.clock = lambda: now + timedelta(hours=1)
+    assert [intake.take_next().awb for _ in range(3)] == ["O2", "F4", "F5"]
+
+
+async def test_overlapping_ingestion_checks_remote_suppression_once(desk, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from app.tms.contracts import Ndr
+    from app.tms.limit import Priority
+    from tests.fake_tms import event, shipment
+
+    web, _, _ = desk
+    svc = app.state.conversations
+    row = Ndr.model_validate(event("A"))
+
+    async def remote_check(*args):
+        from app.tms.contracts import Shipment
+
+        await asyncio.sleep(0)
+        return Shipment.model_validate({**shipment("A"), "opted_out": True})
+
+    check = AsyncMock(side_effect=remote_check)
+    monkeypatch.setattr(svc.tms, "shipment", check)
+    results = await asyncio.gather(*(svc.ingest(KEY, row, p) for p in Priority))
+    assert check.await_count == 1 and len(set(results)) == 1
+    chat, opening = results[0]
+    assert opening is None
+    assert (await web.get("/api/chat/" + str(chat) + "/inbox")).status_code == 404
+
+
+async def test_delivery_batch_continues_past_failed_shipment(desk, engine, monkeypatch):
+    from app.services.conversations import chats
+    from app.tms.client import TmsError
+    from app.tms.contracts import Shipment
+    from tests.fake_tms import shipment
+
+    web, _, _ = desk
+    intake = app.state.intake
+    intake.delivery_batch = 1
+    await start(web)
+    await start(web, "B")
+    async with engine.begin() as conn:
+        await conn.execute(
+            chats.update().values(resolved=intake.service.clock(), outcome="reattempt")
+        )
+    seen = []
+
+    async def read(key, awb, priority):
+        seen.append(awb)
+        if awb == seen[0]:
+            raise TmsError("NOT_FOUND", False)
+        return Shipment.model_validate({**shipment(awb), "status": "DELIVERED"})
+
+    monkeypatch.setattr(intake.service.tms, "shipment", read)
+    await intake.delivery_check()
+    assert len(seen) == 1
+    await intake.delivery_check()
+    assert len(set(seen)) == 2
+    assert (await web.get(ROOT, headers=AUTH)).json()["metrics"]["delivered"] == 1

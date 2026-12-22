@@ -788,3 +788,38 @@ nav small::before {
     padding: 4px 12px;
   }
 }
+
+.pilot-inbox {
+  width: min(92%, 32rem);
+  margin: 10vh auto;
+  line-height: 1.5;
+}
+.pilot-inbox article {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.pilot-inbox a {
+  color: var(--green);
+  text-decoration: underline;
+}
+.reach {
+  width: 94%;
+  margin: 0 auto;
+  font-size: 14px;
+  max-height: 25dvh;
+  overflow: auto;
+  flex-shrink: 0;
+}
+.reach summary {
+  cursor: pointer;
+  color: var(--green);
+  font-weight: 600;
+}
+@media (max-width: 760px) {
+  .desk:has(.opened) .reach {
+    display: none;
+  }
+  .thread header {
+    flex-wrap: wrap;
+  }
+}

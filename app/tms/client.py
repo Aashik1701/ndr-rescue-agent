@@ -88,6 +88,8 @@ class TmsClient:
         body: dict | None = None,
         identity: str | None = None,
         accept: Callable[[T], bool] | None = None,
+        single_attempt: bool = False,
+        before_send: Callable[[], Awaitable[None]] | None = None,
         expires_at: float | None = None,
     ) -> T:
         bucket = self.bucket(key)
@@ -101,6 +103,8 @@ class TmsClient:
                     identity,
                     f"{'Retry' if i else 'Request'} · POST {path.split('/')[-1]} · attempt {i + 1}",
                 )
+            if before_send:
+                await before_send()
             error = TmsError("TRANSPORT", True)
             try:
                 response = await self.http.request(
@@ -153,7 +157,7 @@ class TmsClient:
                 and error.retry_after >= expires_at - asyncio.get_running_loop().time()
             ):
                 raise error
-            if i + 1 == self.attempts:
+            if single_attempt or i + 1 == self.attempts:
                 raise error
             await self.sleep(
                 max(error.retry_after, 0.25 * 2**i + random.uniform(0, 0.2))
@@ -166,6 +170,16 @@ class TmsClient:
         status: Literal["open", "closed"] = "open",
         priority: Priority = Priority.INTAKE,
     ) -> AsyncIterator[Ndr]:
+        async for batch in self.event_pages(key, status, priority):
+            for row in batch.data:
+                yield row
+
+    async def event_pages(
+        self,
+        key: str,
+        status: Literal["open", "closed"] = "open",
+        priority: Priority = Priority.INTAKE,
+    ) -> AsyncIterator[Page]:
         page = 1
         while True:
             result = await self._request(
@@ -175,8 +189,7 @@ class TmsClient:
                 priority,
                 params={"status": status, "page": page, "per_page": 50},
             )
-            for row in result.data:
-                yield row
+            yield result
             if result.next_page is None:
                 return
             if result.next_page <= page:
@@ -230,6 +243,8 @@ class TmsClient:
         identity: str,
         priority: Priority,
         expires_at: float | None = None,
+        *,
+        before_send: Callable[[], Awaitable[None]] | None = None,
     ) -> Shipment:
         if operation_id(key, awb, ndr, action, body) != identity:
             raise TmsError("CORRUPT_OPERATION", False)
@@ -239,12 +254,7 @@ class TmsClient:
                 return False
             match action:
                 case "reattempt":
-                    return (
-                        result.status == "REATTEMPT_SCHEDULED"
-                        and result.next_attempt is not None
-                        and result.next_attempt.model_dump(mode="json")
-                        == {k: body[k] for k in ("date", "slot")}
-                    )
+                    return result.matches_booking(body)
                 case "address":
                     return all(
                         getattr(result.address, k, None) == v for k, v in body.items()
@@ -266,5 +276,7 @@ class TmsClient:
             body=body,
             identity=identity,
             accept=accepted,
+            single_attempt=action in ("opt-out", "reattempt"),
+            before_send=before_send,
             expires_at=expires_at,
         )

@@ -136,6 +136,47 @@ async def test_stop_and_silence_respect_preference(lang):
     assert c.complete("confirmed", None) == say(lang, "stop")
 
 
+@pytest.mark.parametrize("lang", ["en", "hi", "hinglish", "ta"])
+async def test_no_signal_uses_configured_fallback_after_reload(lang):
+    c = fresh()
+    c.missing_preference = True
+    policy = c.policy.model_copy(update={"no_signal_language": lang})
+    saved = c.model_dump_json()
+
+    # Intake and conversation workers reapply the current brand policy on load.
+    silent = Session.model_validate_json(saved)
+    silent.restrict(policy)
+    assert silent.on_silence() == say(lang, "reminder")
+    assert silent.on_silence() is None
+    assert silent.state == State.HANDOFF
+
+    stopped = Session.model_validate_json(saved)
+    stopped.restrict(policy)
+    await stopped.receive("STOP", NOW, AsyncMock())
+    assert stopped.action == "opt-out"
+    assert stopped.complete("confirmed", None) == say(lang, "stop")
+    assert stopped.on_silence() is None
+
+
+@pytest.mark.parametrize(
+    ("message", "lang"),
+    [
+        ("Please stop", "en"),
+        ("STOP बंद करो", "hi"),
+        ("stop bhejna band karo", "hinglish"),
+        ("STOP வேண்டாம்", "ta"),
+    ],
+)
+async def test_stop_language_signal_overrides_fallback(message, lang):
+    c = fresh()
+    c.missing_preference = True
+    fallback = "ta" if lang != "ta" else "en"
+    c.restrict(c.policy.model_copy(update={"no_signal_language": fallback}))
+    await c.receive(message, NOW, AsyncMock())
+    assert c.action == "opt-out"
+    assert c.complete("confirmed", None) == say(lang, "stop")
+
+
 async def test_missing_preference_fallback():
     c = fresh()
     c.missing_preference = True

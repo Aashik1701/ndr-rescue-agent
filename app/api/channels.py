@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.eval import Message
+from app.services.channel import dispatch, mailbox, receipt
 from app.services.desk import Conflict
 from app.tms.client import TmsError, identifier
 
@@ -79,18 +80,44 @@ async def change(request: Request, chat: UUID, body: DeskAction):
 
 @router.get("/api/chat/{chat}")
 async def customer(request: Request, chat: UUID):
+    await dispatch(request.app.state.conversations, only=chat)
     return await detail(request, chat, False)
 
 
 @router.post("/api/chat/{chat}")
 async def message(request: Request, chat: UUID, body: ChatMessage):
     try:
-        await request.app.state.conversations.receive(chat, body.text, body.submission)
+        await request.app.state.conversations.receive(
+            chat, body.text, body.submission, web_reply=True
+        )
     except LookupError:
         raise HTTPException(404, "Conversation unavailable") from None
     except TmsError:
         raise HTTPException(503, "Please retry in a moment") from None
     return await detail(request, chat, False)
+
+
+class Receipt(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    opening_id: int = Field(gt=0, strict=True, le=2147483647)
+    stage: Literal["delivered", "opened"]
+
+
+@router.get("/api/chat/{chat}/inbox")
+async def inbox_message(request: Request, chat: UUID):
+    item = await mailbox(request.app.state.conversations, chat)
+    if item is None:
+        raise HTTPException(404, "Inbox unavailable")
+    return item
+
+
+@router.post("/api/chat/{chat}/receipt")
+async def acknowledge(request: Request, chat: UUID, body: Receipt):
+    if not await receipt(
+        request.app.state.conversations, chat, body.opening_id, body.stage
+    ):
+        raise HTTPException(404, "Message unavailable")
+    return {"accepted": True}
 
 
 @router.post("/webhooks/tms")

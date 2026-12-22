@@ -51,7 +51,10 @@ async def test_hooks_restart_and_lost_response(api, request_text, confirmation, 
     replies = await asyncio.gather(*(send(web, chat, confirmation) for _ in range(4)))
     assert sum(map(len, replies)) == 1
     assert len(fake.applied) == 1
-    assert fake.requests[-1].url.path == f"/v1/shipments/A/{action}"
+    posts = [r for r in fake.requests if r.method == "POST"]
+    assert all(r.url.path == f"/v1/shipments/A/{action}" for r in posts)
+    if action == "reattempt":
+        assert len(posts) == 1 and fake.requests[-1].method == "GET"
     assert all(r.headers["Authorization"] == "Bearer " + KEY for r in fake.requests)
     assert "desk" in (await send(web, chat, "day after tomorrow morning"))[0]
     assert len(fake.applied) == 1

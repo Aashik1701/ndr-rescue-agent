@@ -10,6 +10,7 @@ import {
   type Message,
   type Detail,
 } from "./api";
+import { useReceipt } from "./PilotInbox";
 export function Logo() {
   return (
     <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden>
@@ -84,6 +85,7 @@ function History({
             <div key={e.id}>
               {show && <div className="day">{date}</div>}
               <article
+                data-message={e.id}
                 data-role={e.role}
                 className={(e.role === "customer") !== ops ? "mine" : ""}
               >
@@ -117,6 +119,7 @@ export function Thread({
 }) {
   const url = token ? base + "/" + id : "/api/chat/" + id;
   const { data: s, error, refresh } = useFeed<Detail>(url, token);
+  useReceipt(url, token ? undefined : s?.receipt_id, s?.receipt_delivered, true);
   const [timeline, view] = useState(false);
   const [draft, update] = useState(() => drafts.get(url));
   const text = draft?.text ?? "";
@@ -202,6 +205,9 @@ export function Thread({
         </div>
         {token ? (
           <>
+            {!stopped && s.opening_id && (
+              <a href={"/inbox/" + id} target="_blank" rel="noopener noreferrer">Pilot inbox ↗</a>
+            )}
             <a href={"/chat/" + id} target="_blank" rel="noopener noreferrer">
               Open chat ↗
             </a>
@@ -225,6 +231,9 @@ export function Thread({
             <em className={s.status}>{statuses[s.status]}</em>
             {reasons[s.reason]} · {languages[s.language]}
             {s.outcome && " · " + s.outcome.replaceAll("_", " ")}
+            {s.remote_opt_out && " · TMS opt-out " + s.remote_opt_out}
+            {s.remote_opt_out === "rejected" &&
+              " · Review in TMS. Keep messaging blocked."}
           </div>
           <div className="tabs">
             {["Conversation", "Timeline"].map((tab, i) => (

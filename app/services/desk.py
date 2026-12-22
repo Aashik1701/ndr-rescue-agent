@@ -4,9 +4,27 @@ from sqlalchemy import func, or_, select
 
 from app.agent.machine import Session, State
 from app.nlu.rules import FINANCE
-from app.services.conversations import Conversations, chats, events
+from app.services.channel import stage_metrics
+from app.services.conversations import Conversations, chats, events, operations
+
+# One remote operation belongs to the originating shipment. Show its
+# state on every case suppressed by the same tenant-scoped contact.
+origin = chats.alias("stop_origin")
+remote_stop = (
+    select(operations.c.status)
+    .join(origin, origin.c.operation == operations.c.identity)
+    .where(
+        origin.c.contact == chats.c.contact,
+        origin.c.tenant == chats.c.tenant,
+        operations.c.action == "opt-out",
+    )
+    .order_by(operations.c.created.desc())
+    .limit(1)
+    .scalar_subquery()
+)
 
 columns = [
+    remote_stop.label("remote_opt_out"),
     chats.c.id,
     chats.c.awb,
     chats.c.brand,
@@ -16,6 +34,12 @@ columns = [
     chats.c.outcome,
     chats.c.updated,
     chats.c.received,
+    chats.c.opening_id,
+    chats.c.attempted_at,
+    chats.c.dispatched_at,
+    chats.c.chat_delivered_at,
+    chats.c.opened_at,
+    chats.c.replied_at,
     chats.c.delivered,
 ]
 
@@ -33,7 +57,9 @@ class Desk:
         scope = chats.c.tenant == self.tenant
         conditions = [scope]
         for name, value in filters.items():
-            if value:
+            if name == "status" and value == "OPT_OUT_REJECTED":
+                conditions.append(remote_stop == "rejected")
+            elif value:
                 conditions.append(chats.c[name] == value)
         if query:
             conditions.append(
@@ -43,9 +69,19 @@ class Desk:
                 )
             )
         duration = func.extract("epoch", chats.c.resolved - chats.c.received)
+        now = self.svc.clock()
         stats = select(
             func.count().label("total"),
-            func.count(chats.c.contacted).label("contacted"),
+            func.count(chats.c.opening_id).label("eligible"),
+            func.count(chats.c.dispatched_at).label("dispatched"),
+            func.count(chats.c.chat_delivered_at).label("contacted"),
+            func.count(chats.c.opened_at).label("opened"),
+            func.count(chats.c.replied_at).label("replied"),
+            func.count(chats.c.delivered)
+            .filter(chats.c.chat_delivered_at.is_not(None))
+            .label("reached_delivered"),
+            *stage_metrics(chats.c.dispatched_at, "dispatch", now),
+            *stage_metrics(chats.c.chat_delivered_at, "delivery", now),
             func.count(chats.c.resolved).label("resolved"),
             func.count(chats.c.handoff).label("handoffs"),
             func.count(chats.c.delivered).label("delivered"),
@@ -58,6 +94,12 @@ class Desk:
         ).where(scope)
         async with self.svc.engine.connect() as conn:
             metrics = dict((await conn.execute(stats)).mappings().one())
+            for stage in ("dispatch", "delivery"):
+                metrics[stage + "_within_30m_pct"] = (
+                    100 * metrics[stage + "_within_30m"] / metrics["eligible"]
+                    if metrics["eligible"]
+                    else None
+                )
             metrics["cost"] = float(metrics["cost"] or 0)
             metrics["cost_per_rescue"] = (
                 metrics["cost"] / metrics["delivered_shipments"]
@@ -65,8 +107,8 @@ class Desk:
                 else None
             )
             metrics["rescued"] = (
-                100 * metrics["delivered"] / metrics["contacted"]
-                if metrics["delivered"] and metrics["contacted"]
+                100 * metrics["reached_delivered"] / metrics["contacted"]
+                if metrics["reached_delivered"] and metrics["contacted"]
                 else None
             )
             brands = (
@@ -123,6 +165,9 @@ class Desk:
             if ops
             else {k: row[k] for k in ("awb", "brand", "status", "language")}
         )
+        if not ops and row["dispatched_at"] and row["status"] != State.OPTED_OUT:
+            case["receipt_id"] = None if row["opened_at"] else row["opening_id"]
+            case["receipt_delivered"] = row["chat_delivered_at"] is not None
         case["events"] = [
             {
                 "id": event.id,

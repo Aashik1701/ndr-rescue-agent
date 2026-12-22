@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import { PilotInbox } from "./PilotInbox";
 import { Desk } from "./Desk";
 import { Thread, Logo } from "./Thread";
 import { request, base } from "./api";
@@ -116,7 +117,7 @@ function Login() {
       <p>
         {ops
           ? "Sign in to view shipments and take over conversations."
-          : "Paste your private chat link. In the sandbox, select a shipment in Operations and choose Open chat."}
+          : "Paste your private chat link. In the sandbox, select a shipment in Operations and choose Pilot inbox to simulate receiving the message."}
       </p>
       <form
         key={String(ops)}
@@ -173,7 +174,9 @@ function Login() {
 }
 const app = createRoot(document.getElementById("root")!);
 const token = sessionStorage.getItem("ops");
-if (location.pathname.startsWith("/chat/"))
+if (location.pathname.startsWith("/inbox/"))
+  app.render(<PilotInbox id={location.pathname.split("/")[2]} />);
+else if (location.pathname.startsWith("/chat/"))
   app.render(<Thread id={location.pathname.split("/")[2]} />);
 else if (token && location.pathname === "/ops")
   app.render(<Desk token={token} />);

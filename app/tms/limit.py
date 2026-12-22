@@ -14,6 +14,8 @@ class Priority(IntEnum):
 class Bucket:
     """Four burst tokens + 24 per minute. Reserve the final token for live traffic."""
 
+    live_burst = 4
+    intake_burst = 3
     capacity = 4
     seconds_per_token = 2.5
 
@@ -24,6 +26,26 @@ class Bucket:
         self.blocked_until = self.updated
         self.queues: list[deque[object]] = [deque() for _ in Priority]
         self.changed = asyncio.Condition()
+        self.live_run = 0
+        self.intake_run = 0
+
+    def _next(self) -> Priority:
+        live, intake, backfill = self.queues
+        if live and (self.live_run < self.live_burst or not (intake or backfill)):
+            return Priority.LIVE
+        if intake and (self.intake_run < self.intake_burst or not backfill):
+            return Priority.INTAKE
+        return Priority.BACKFILL
+
+    def _grant(self, priority: Priority) -> None:
+        _, intake, backfill = self.queues
+        if priority == Priority.LIVE:
+            self.live_run = self.live_run + 1 if intake or backfill else 0
+        else:
+            self.live_run = 0
+            self.intake_run = (
+                self.intake_run + 1 if priority == Priority.INTAKE and backfill else 0
+            )
 
     async def cooldown(self, seconds: float) -> None:
         async with self.changed:
@@ -36,9 +58,10 @@ class Bucket:
         required = 1 if priority == Priority.LIVE else 2
         async with self.changed:
             queue.append(ticket)
+            self.changed.notify_all()
             try:
                 while True:
-                    if queue[0] is not ticket or any(self.queues[:priority]):
+                    if queue[0] is not ticket or self._next() != priority:
                         await self.changed.wait()
                         continue
                     now = self.clock()
@@ -53,6 +76,7 @@ class Bucket:
                     )
                     if delay <= 0:
                         self.tokens -= 1
+                        self._grant(priority)
                         return
                     try:
                         async with asyncio.timeout(delay):
