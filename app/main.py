@@ -5,12 +5,15 @@ from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.api.eval import router
 from app.db.session import create_engine
+from app.services.conversations import Conversations
 from app.services.outbox import Outbox
 from app.tms.client import TmsClient
 
@@ -23,6 +26,9 @@ async def lifespan(app: FastAPI):
         async with httpx.AsyncClient() as http:
             app.state.tms = TmsClient(http)
             app.state.outbox = Outbox(engine, app.state.tms, os.environ["OUTBOX_KEY"])
+            app.state.conversations = Conversations(
+                app.state.outbox, os.environ["OUTBOX_KEY"]
+            )
             worker = asyncio.create_task(app.state.outbox.run())
             try:
                 yield
@@ -35,6 +41,14 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Dellivery NDR Rescue", lifespan=lifespan)
+
+
+app.include_router(router)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_input(request: Request, exc: RequestValidationError):
+    return JSONResponse(status_code=422, content={"detail": "Invalid request"})
 
 
 @app.get("/api/health")

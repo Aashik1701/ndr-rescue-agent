@@ -1,0 +1,261 @@
+import re
+from collections.abc import Awaitable, Callable
+from datetime import date, datetime, timedelta
+from enum import StrEnum
+from zoneinfo import ZoneInfo
+
+from pydantic import BaseModel, Field
+
+from app.agent.templates import say
+from app.nlu import rules
+from app.tms.contracts import Serviceability
+
+IST = ZoneInfo("Asia/Kolkata")
+ENDS = {"morning": 12, "afternoon": 17, "evening": 21}
+OUTCOMES = {
+    "reattempt": "reattempt",
+    "address": "address_update",
+    "payment-mode": "prepaid",
+    "rto": "rto",
+    "opt-out": "opt_out",
+}
+
+
+class State(StrEnum):
+    AWAITING_INTENT = "AWAITING_INTENT"
+    AWAITING_DATE_SLOT = "AWAITING_DATE_SLOT"
+    AWAITING_ADDRESS = "AWAITING_ADDRESS"
+    AWAITING_PINCODE = "AWAITING_PINCODE"
+    AWAITING_CONFIRM = "AWAITING_CONFIRM"
+    EXECUTING = "EXECUTING"
+    RESOLVED = "RESOLVED"
+    CLOSED = "CLOSED"
+    OPTED_OUT = "OPTED_OUT"
+    HANDOFF = "HANDOFF"
+
+
+class Session(BaseModel):
+    key: str = Field(repr=False)
+    city: str
+    lang: str
+    state: State
+    human: bool = False
+    awaiting_interest: bool = False
+    action: str | None = None
+    fields: dict[str, str] = Field(default_factory=dict, repr=False)
+    failures: int = 0
+    bad_pins: int = 0
+    outcome: str | None = None
+    identity: str | None = None
+
+    def text(self, key: str) -> str:
+        return say(self.lang, key)
+
+    def select(self, action: str | None):
+        if self.action != action:
+            self.fields = {}
+        self.action = action
+        self.failures = 0
+
+    def handoff(self) -> str:
+        self.state = State.HANDOFF
+        return self.text("handoff")
+
+    def bad_pin(self) -> str:
+        self.bad_pins += 1
+        self.fields.pop("pincode", None)
+        self.state = State.AWAITING_PINCODE
+        return self.handoff() if self.bad_pins >= 3 else self.text("pin")
+
+    def proposal(self) -> str:
+        self.state = State.AWAITING_CONFIRM
+        detail = ""
+        if self.action == "reattempt":
+            detail = f" · {self.fields['date']} · {self.text(self.fields['slot'])}"
+        elif self.action == "address":
+            detail = " · " + ", ".join(
+                self.fields[k] for k in ("line1", "landmark", "city", "pincode")
+            )
+        label = self.text("change" if self.action == "address" else self.action)
+        return f"{self.text('confirm')} — {label}{detail}?"
+
+    def complete(self, status: str, error: str | None) -> str:
+        if self.action == "opt-out":
+            self.state = State.OPTED_OUT
+            self.outcome = "opt_out"
+            return self.text("stop")
+        if status == "pending":
+            return self.text("pending")
+        if error == "NOT_SERVICEABLE" and self.action == "address":
+            return self.bad_pin()
+        if status != "confirmed":
+            return self.handoff()
+        self.state = State.RESOLVED
+        self.outcome = OUTCOMES[self.action]
+        return self.text("done")
+
+    def schedule(
+        self,
+        now: datetime,
+        day: date | None,
+        slot: str | None,
+        *,
+        confirm=False,
+        invalid=False,
+    ) -> str | None:
+        self.select("reattempt")
+        self.state = State.AWAITING_DATE_SLOT
+        if day:
+            self.fields["date"] = day.isoformat()
+        if slot:
+            self.fields["slot"] = slot
+        today = now.date()
+        options = {}
+        for i in range(4):
+            d = today + timedelta(days=i)
+            slots = [name for name, end in ENDS.items() if i or now.hour < end]
+            if d.weekday() != 6 and slots:
+                options[d.isoformat()] = slots
+        chosen = self.fields.get("date")
+        selected = self.fields.get("slot")
+        if invalid:
+            self.fields.clear()
+            return self.text("invalid") + " " + ", ".join(options)
+        if chosen and chosen not in options:
+            self.fields.pop("date", None)
+            return self.text("invalid") + " " + ", ".join(options)
+        if not chosen:
+            return self.text("day" if selected else "ask") + " " + ", ".join(options)
+        if selected not in options[chosen]:
+            self.fields.pop("slot", None)
+            return (
+                self.text("invalid" if selected else "slot")
+                + " "
+                + ", ".join(self.text(s) for s in options[chosen])
+            )
+        self.fields["note"] = "Customer confirmed via chat"
+        if confirm:
+            self.state = State.EXECUTING
+            return None
+        return self.proposal()
+
+    async def address(
+        self, raw: str, check: Callable[[str], Awaitable[Serviceability]]
+    ) -> str:
+        self.select("address")
+        self.state = State.AWAITING_ADDRESS
+        parts = rules.address_parts(raw)
+        if not parts:
+            if re.fullmatch(r"\d+", raw):
+                return self.bad_pin()
+            if re.search(r"\d", raw):
+                return self.handoff()
+            return self.text("address")
+        self.fields.update(parts)
+        pin = self.fields.get("pincode")
+        if pin and not re.fullmatch("[1-9][0-9]{5}", pin):
+            return self.bad_pin()
+        if not all(self.fields.get(k) for k in ("line1", "landmark")):
+            return self.text("address")
+        if not pin:
+            self.state = State.AWAITING_PINCODE
+            return self.text("pin")
+        result = await check(pin)
+        if not result.valid or not result.serviceable:
+            return self.bad_pin()
+        self.fields["city"] = result.city or self.city
+        return self.proposal()
+
+    async def receive(
+        self, raw: str, now: datetime, check: Callable[[str], Awaitable[Serviceability]]
+    ) -> str | None:
+        t = raw.lower().replace("’", "'").strip()
+        self.lang = rules.language(t, self.lang)
+        if self.state == State.OPTED_OUT:
+            return None
+        if rules.STOP.search(t):
+            self.select("opt-out")
+            self.state = State.EXECUTING
+            return None
+        if self.human or self.state == State.HANDOFF:
+            return None
+        if self.state in (State.RESOLVED, State.CLOSED):
+            return None if rules.YES.fullmatch(t) else self.handoff()
+        if self.state == State.EXECUTING:
+            return self.text("pending")
+        now = now.astimezone(IST)
+        if self.state == State.AWAITING_CONFIRM:
+            if rules.YES.fullmatch(t):
+                if self.action == "reattempt":
+                    return self.schedule(now, None, None, confirm=True)
+                self.state = State.EXECUTING
+                return None
+            if rules.NO.fullmatch(t):
+                self.select(None)
+                self.state = State.AWAITING_INTENT
+                return self.text("redirect")
+        if re.search(
+            r"\b(?:talk to|speak to|connect me to) (?:a |an )?(?:human|agent|person|operator)\b",
+            t,
+        ):
+            return self.handoff()
+        if rules.FINANCE.search(t):
+            self.awaiting_interest = False
+            self.state = State.AWAITING_INTENT
+            self.select(None)
+            return self.text("finance")
+        if re.search(
+            r"(?:don't|do not|cannot|can't|never) (?:want to )?(?:cancel|return|pay online|stop)|cancel mat|not prepaid",
+            t,
+        ):
+            self.select(None)
+            self.state = State.AWAITING_INTENT
+            return self.text("redirect")
+        declined = self.awaiting_interest and rules.NO.fullmatch(t)
+        self.awaiting_interest = False
+        if rules.REFUSAL.search(t) or declined:
+            self.select("rto")
+            self.fields = {"reason": "Customer confirmed refusal"}
+            return self.proposal()
+        if rules.PAY.search(t):
+            self.select("payment-mode")
+            self.fields = {"mode": "prepaid"}
+            return self.proposal()
+        if rules.ADDRESS.search(t) or (
+            self.action == "address"
+            and (t.isdecimal() or re.match(r"^[a-z]?-?\d+[, ]", t))
+        ):
+            return await self.address(raw, check)
+        if re.search(r"\bnot (?:today|tomorrow|morning|afternoon|evening)\b", t):
+            self.fields.clear()
+        clean = re.sub(r"[,!?.]", " ", t)
+        try:
+            day, slot = rules.schedule(clean, now.date())
+        except (ValueError, OverflowError):
+            return self.schedule(now, None, None, invalid=True)
+        if (
+            slot
+            or rules.SCHEDULE.search(t)
+            or (day and (not re.search(r"cricket|match|score", t) or "deliver" in t))
+        ):
+            return self.schedule(now, day, slot)
+        if rules.ABUSE.search(t):
+            self.state = State.CLOSED
+            self.outcome = "close_politely"
+            return self.text("close")
+        if rules.YES.fullmatch(t) and self.state in (
+            State.AWAITING_INTENT,
+            State.AWAITING_DATE_SLOT,
+        ):
+            return self.schedule(now, None, None)
+        if self.state in (State.AWAITING_ADDRESS, State.AWAITING_PINCODE) and re.search(
+            r"\d", t
+        ):
+            return await self.address(raw, check)
+        self.failures += 1
+        if self.failures >= 2:
+            return self.handoff()
+        if self.state == State.AWAITING_CONFIRM:
+            self.fields.clear()
+            self.state = State.AWAITING_INTENT
+        return self.text("redirect")

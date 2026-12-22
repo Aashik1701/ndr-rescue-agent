@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import timedelta
 from weakref import WeakValueDictionary
@@ -9,7 +10,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app.db.outbox import OutboxRow
 from app.tms.client import TmsClient, TmsError, identifier
@@ -59,6 +60,7 @@ class Outbox:
         payload: dict,
         *,
         deadline: float = 10,
+        on_queued: Callable[[AsyncConnection, str], Awaitable[None]] | None = None,
     ) -> Result:
         identifier.validate_python(awb)
         identifier.validate_python(ndr)
@@ -94,6 +96,8 @@ class Outbox:
                     )
                 )
             ).first()
+            if row is not None and on_queued:
+                await on_queued(conn, identity)
         if row is None:
             return Result("handoff", identity, "REATTEMPT_EXISTS")
         if row.status != "pending":

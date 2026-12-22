@@ -1,11 +1,13 @@
 # Dellivery NDR Rescue
 
-Milestone 2 adds the async TMS client and encrypted PostgreSQL outbox. The root page checks database readiness. Chat and ops workflows are scheduled for later milestones.
+Milestone 3 adds a deterministic English and Hinglish conversation agent and two evaluation endpoints. The root page checks database readiness. Chat and ops workflows are scheduled for later milestones.
 
 | Directory | Responsibility |
 | --- | --- |
+| `app/agent/`, `app/nlu/` | Conversation state, local parsing and approved reply templates |
+| `app/api/` | Flag-gated evaluation routes |
 | `app/tms/` | HTTP client, validated contracts, priority rate limits and operation keys |
-| `app/services/` | Durable dispatch and recovery worker |
+| `app/services/` | Conversation persistence, opt-out and durable dispatch |
 | `app/db/` | SQLAlchemy models, sessions and Alembic migrations |
 | `tests/` | Fake TMS, client tests and PostgreSQL integration tests |
 | `web/` | React and TypeScript frontend |
@@ -25,6 +27,17 @@ curl -fsS http://127.0.0.1:8000/api/health
 ```
 
 Open [the readiness page](http://127.0.0.1:8000). Stop with `docker compose down`. Compose applies migrations on startup. Keep both secrets stable for an existing volume. Losing OUTBOX_KEY prevents recovery of pending writes.
+
+## Evaluation endpoints
+
+Set `EVAL_HOOKS=true` in the local .env and recreate the app with `docker compose up -d --build --wait`. The endpoints return 404 by default. They use the caller's sandbox key, independently of any background tenant. Use only disposable sandbox shipments. Confirmations and STOP perform real sandbox writes.
+
+| POST path | JSON request | JSON response |
+| --- | --- | --- |
+| `/api/eval/conversations` | `{"awb":"AWB","tms_api_key":"KEY"}` | `{"conversation_id":"UUID","messages":[{"text":"…"}]}` |
+| `/api/eval/conversations/{id}/messages` | `{"text":"kal shaam"}` | `{"messages":[{"text":"…"}]}` |
+
+Use the returned UUID in place of {id}. Keep it private. It grants access to the conversation. An empty messages list means the agent sent no reply. Calling start again for the same open NDR returns the existing ID without sending another greeting. Missing language preferences get an English and Hindi greeting. Full Hindi and Tamil handling is scheduled for milestone 4.
 
 ## Development
 
