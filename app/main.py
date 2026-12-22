@@ -13,6 +13,8 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.eval import router
 from app.db.session import create_engine
+from app.nlu.model import Model
+from app.nlu.privacy import private_logs
 from app.services.conversations import Conversations
 from app.services.outbox import Outbox
 from app.tms.client import TmsClient
@@ -23,19 +25,24 @@ async def lifespan(app: FastAPI):
     engine = create_engine()
     app.state.engine = engine
     try:
-        async with httpx.AsyncClient() as http:
-            app.state.tms = TmsClient(http)
-            app.state.outbox = Outbox(engine, app.state.tms, os.environ["OUTBOX_KEY"])
-            app.state.conversations = Conversations(
-                app.state.outbox, os.environ["OUTBOX_KEY"]
-            )
-            worker = asyncio.create_task(app.state.outbox.run())
-            try:
-                yield
-            finally:
-                worker.cancel()
-                with suppress(asyncio.CancelledError):
-                    await worker
+        with private_logs():
+            async with httpx.AsyncClient() as http:
+                app.state.tms = TmsClient(http)
+                app.state.outbox = Outbox(
+                    engine, app.state.tms, os.environ["OUTBOX_KEY"]
+                )
+                app.state.conversations = Conversations(
+                    app.state.outbox,
+                    os.environ["OUTBOX_KEY"],
+                    model=Model.configured(http),
+                )
+                worker = asyncio.create_task(app.state.outbox.run())
+                try:
+                    yield
+                finally:
+                    worker.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await worker
     finally:
         await engine.dispose()
 

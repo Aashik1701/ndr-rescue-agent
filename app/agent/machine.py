@@ -1,6 +1,7 @@
 import re
 from collections.abc import Awaitable, Callable
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from enum import StrEnum
 from zoneinfo import ZoneInfo
 
@@ -8,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.agent.templates import say
 from app.nlu import rules
+from app.nlu.model import Model
 from app.tms.contracts import Serviceability
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -40,6 +42,10 @@ class Session(BaseModel):
     lang: str
     state: State
     human: bool = False
+    model_tokens: int = 0
+    model_cost_inr: Decimal = Decimal(0)
+    replied: bool = False
+    reminded: bool = False
     awaiting_interest: bool = False
     action: str | None = None
     fields: dict[str, str] = Field(default_factory=dict, repr=False)
@@ -166,9 +172,55 @@ class Session(BaseModel):
         self.fields["city"] = result.city or self.city
         return self.proposal()
 
+    def on_silence(self) -> str | None:
+        """Advance one elapsed reminder interval. Scheduling belongs to the intake worker."""
+        if (
+            self.replied
+            or self.human
+            or self.state
+            not in (
+                State.AWAITING_INTENT,
+                State.AWAITING_ADDRESS,
+                State.AWAITING_DATE_SLOT,
+            )
+        ):
+            return None
+        if self.reminded:
+            self.outcome = "no_reply"
+            self.state = State.HANDOFF
+            return None
+        self.reminded = True
+        return self.text("reminder")
+
+    async def fallback(self, raw: str, now: datetime, model: Model) -> str | None:
+        usage = await model.classify(raw)
+        self.model_tokens += usage.tokens
+        self.model_cost_inr += usage.cost_inr
+        parsed = usage.prediction
+        if not parsed or parsed.intent == "unknown":
+            return None
+        self.lang = parsed.language
+        if parsed.intent == "handoff":
+            return self.handoff()
+        if parsed.intent == "reattempt":
+            day, _ = rules.schedule(parsed.date_expression or "", now.date())
+            return self.schedule(now, day, parsed.slot)
+        self.select("payment-mode" if parsed.intent == "prepaid" else "rto")
+        self.fields = (
+            {"mode": "prepaid"}
+            if parsed.intent == "prepaid"
+            else {"reason": "Customer confirmed refusal"}
+        )
+        return self.proposal()
+
     async def receive(
-        self, raw: str, now: datetime, check: Callable[[str], Awaitable[Serviceability]]
+        self,
+        raw: str,
+        now: datetime,
+        check: Callable[[str], Awaitable[Serviceability]],
+        model: Model | None = None,
     ) -> str | None:
+        self.replied = True
         t = raw.lower().replace("’", "'").strip()
         self.lang = rules.language(t, self.lang)
         if self.state == State.OPTED_OUT:
@@ -205,7 +257,7 @@ class Session(BaseModel):
             self.select(None)
             return self.text("finance")
         if re.search(
-            r"(?:don't|do not|cannot|can't|never) (?:want to )?(?:cancel|return|pay online|stop)|cancel mat|not prepaid",
+            r"वापस मत|रद्द मत|रद्द नहीं|ऑनलाइन नहीं|रोकना मत|திருப்பி அனுப்பாத|ரத்து செய்யாத|ஆன்லைனில் வேண்டாம்|(?:don't|do not|cannot|can't|never) (?:want to )?(?:cancel|return|pay online|stop)|cancel mat|not prepaid",
             t,
         ):
             self.select(None)
@@ -228,7 +280,7 @@ class Session(BaseModel):
             return await self.address(raw, check)
         if re.search(r"\bnot (?:today|tomorrow|morning|afternoon|evening)\b", t):
             self.fields.clear()
-        clean = re.sub(r"[,!?.]", " ", t)
+        clean = re.sub(r"[,!?.।]", " ", t)
         try:
             day, slot = rules.schedule(clean, now.date())
         except (ValueError, OverflowError):
@@ -236,7 +288,13 @@ class Session(BaseModel):
         if (
             slot
             or rules.SCHEDULE.search(t)
-            or (day and (not re.search(r"cricket|match|score", t) or "deliver" in t))
+            or (
+                day
+                and (
+                    not rules.OFF_TOPIC.search(t)
+                    or re.search(r"deliver|भेज|डिलीवरी|டெலிவரி|அனுப்ப", t)
+                )
+            )
         ):
             return self.schedule(now, day, slot)
         if rules.ABUSE.search(t):
@@ -252,6 +310,16 @@ class Session(BaseModel):
             r"\d", t
         ):
             return await self.address(raw, check)
+        if (
+            model
+            and self.state in (State.AWAITING_INTENT, State.AWAITING_DATE_SLOT)
+            and self.action != "address"
+            and not rules.OFF_TOPIC.search(t)
+            and not rules.NO.fullmatch(t)
+        ):
+            suggestion = await self.fallback(raw, now, model)
+            if suggestion:
+                return suggestion
         self.failures += 1
         if self.failures >= 2:
             return self.handoff()

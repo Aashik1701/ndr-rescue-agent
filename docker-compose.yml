@@ -20,6 +20,10 @@ services:
       OUTBOX_KEY: ${OUTBOX_KEY:?Set OUTBOX_KEY}
       EVAL_HOOKS: ${EVAL_HOOKS:-false}
       TMS_API_KEY: ${TMS_API_KEY:-}
+      MODEL_PROVIDER_URL: ${MODEL_PROVIDER_URL:-}
+      MODEL_NAME: ${MODEL_NAME:-}
+      MODEL_API_KEY: ${MODEL_API_KEY:-}
+      MODEL_INR_PER_MILLION_TOKENS: ${MODEL_INR_PER_MILLION_TOKENS:-}
     depends_on:
       db:
         condition: service_healthy

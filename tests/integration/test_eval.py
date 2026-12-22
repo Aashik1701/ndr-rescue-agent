@@ -140,3 +140,83 @@ async def test_invalid_inputs_and_disabled_hooks(api, monkeypatch):
     for url in (ROOT, path):
         assert (await web.post(url, json={})).status_code == 404
     assert not fake.requests
+
+
+@pytest.mark.parametrize(
+    ("lang", "message", "confirmation", "marker"),
+    [
+        ("hi", "कल सुबह भेज दें", "हाँ, सही है", "पुष्टि"),
+        ("ta", "நாளை மறுநாள் மாலை வரவும்", "ஆம், சரி", "உறுதி"),
+    ],
+)
+async def test_native_hook_consent_after_restart(
+    api, lang, message, confirmation, marker
+):
+    from tests.fake_tms import event
+
+    web, fake, restart = api
+    row = event("A")
+    row["customer"]["preferred_language"] = lang
+    row["reason_code"] = "CUSTOMER_NOT_REACHABLE"
+    fake.ndrs["A"] = row
+    opened = await start(web)
+    assert ("डिलीवरी" if lang == "hi" else "நாள்") in opened["messages"][0]["text"]
+    chat = opened["conversation_id"]
+    assert marker in (await send(web, chat, message))[0]
+    assert fake.bookings == 0
+    restart()
+    await send(web, chat, confirmation)
+    assert fake.bookings == 1
+
+
+async def test_provider_hook_only_proposes_and_records_cost(api, engine, monkeypatch):
+    import json
+
+    from app.agent.machine import Session
+    from app.nlu.model import Model
+    from tests.fake_tms import event
+
+    web, fake, _ = api
+    row = event("A")
+    row["reason_code"] = "COD_NOT_READY"
+    fake.ndrs["A"] = row
+    calls = []
+
+    def classify(request):
+        calls.append(request)
+        prediction = {
+            "intent": "prepaid",
+            "date_expression": None,
+            "slot": None,
+            "confidence": 0.95,
+            "language": "en",
+        }
+        return httpx.Response(
+            200,
+            json={
+                "usage": {"total_tokens": 200},
+                "choices": [{"message": {"content": json.dumps(prediction)}}],
+            },
+        )
+
+    monkeypatch.setenv(
+        "MODEL_PROVIDER_URL", "https://model.invalid/v1/chat/completions"
+    )
+    monkeypatch.setenv("MODEL_NAME", "test-model")
+    monkeypatch.setenv("MODEL_API_KEY", "test-provider-key")
+    monkeypatch.setenv("MODEL_INR_PER_MILLION_TOKENS", "50")
+    async with httpx.AsyncClient(transport=httpx.MockTransport(classify)) as http:
+        service = app.state.conversations
+        service.model = Model.configured(http)
+        chat = (await start(web))["conversation_id"]
+        reply = await send(web, chat, "Can I transfer money using my wallet?")
+        assert "confirm" in reply[0] and not fake.applied
+        await send(web, chat, "yes")
+        assert len(calls) == len(fake.applied) == 1
+        assert KEY not in calls[0].content.decode()
+        assert calls[0].headers["Authorization"] == "Bearer test-provider-key"
+        assert fake.requests[-1].url.path.endswith("/payment-mode")
+        async with engine.connect() as conn:
+            sealed = await conn.scalar(select(chats.c.sealed))
+        saved = Session.model_validate_json(service.cipher.decrypt(sealed))
+        assert saved.model_tokens == 200 and str(saved.model_cost_inr) == "0.01"

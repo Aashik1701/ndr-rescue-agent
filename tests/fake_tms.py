@@ -36,6 +36,7 @@ def event(awb: str) -> dict:
 class FakeTms:
     def __init__(self, *faults):
         self.faults = deque(faults)
+        self.ndrs: dict[str, dict] = {}
         self.requests: list[httpx.Request] = []
         self.applied: dict[tuple[str, str], dict] = {}
         self.bookings = 0
@@ -72,7 +73,10 @@ class FakeTms:
             if path[-1] == "ndr":
                 params = request.url.params
                 if "awb" in params:
-                    row = {**event(params["awb"]), "status": "open"}
+                    row = {
+                        **self.ndrs.get(params["awb"], event(params["awb"])),
+                        "status": "open",
+                    }
                     return httpx.Response(200, json={"data": [row], "next_page": None})
                 page = int(params["page"])
                 return httpx.Response(

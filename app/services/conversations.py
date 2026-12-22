@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from app.agent.machine import Session, State
 from app.agent.templates import opening
 from app.db.conversations import Conversation, Event, Suppression
+from app.nlu.model import Model
 from app.services.outbox import Outbox
 from app.services.outbox import table as operations
 from app.tms.identity import tenant_hash
@@ -30,11 +31,13 @@ class Conversations:
         outbox: Outbox,
         secret: str,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        model: Model | None = None,
     ):
         self.outbox = outbox
         self.engine = outbox.engine
         self.tms = outbox.client
         self.clock = clock
+        self.model = model
         self.cipher = Fernet(secret)
         self.contact_key = hmac.digest(secret.encode(), b"contact", "sha256")
         self.locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
@@ -86,7 +89,7 @@ class Conversations:
                 awaiting_interest=row.reason_code == "CUSTOMER_REFUSED",
                 key=key,
                 city=row.address.city,
-                lang="hinglish" if preferred == "hinglish" else "en",
+                lang=preferred if preferred in ("hi", "ta", "hinglish") else "en",
                 state=State.OPTED_OUT if blocked else state,
             )
             chat = uuid4()
@@ -148,7 +151,10 @@ class Conversations:
                     ).one()
                     session.complete(result.status, result.error)
             reply = await session.receive(
-                text, self.clock(), lambda pin: self.tms.pincode(session.key, pin)
+                text,
+                self.clock(),
+                lambda pin: self.tms.pincode(session.key, pin),
+                self.model,
             )
             queued = False
             if (

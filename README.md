@@ -1,6 +1,6 @@
 # Dellivery NDR Rescue
 
-Milestone 3 adds a deterministic English and Hinglish conversation agent and two evaluation endpoints. The root page checks database readiness. Chat and ops workflows are scheduled for later milestones.
+Milestone 4 supports English, Hinglish, Hindi and Tamil, with local parsing and an optional model classifier. The root page checks database readiness. Chat and ops workflows are scheduled for later milestones.
 
 | Directory | Responsibility |
 | --- | --- |
@@ -37,7 +37,31 @@ Set `EVAL_HOOKS=true` in the local .env and recreate the app with `docker compos
 | `/api/eval/conversations` | `{"awb":"AWB","tms_api_key":"KEY"}` | `{"conversation_id":"UUID","messages":[{"text":"…"}]}` |
 | `/api/eval/conversations/{id}/messages` | `{"text":"kal shaam"}` | `{"messages":[{"text":"…"}]}` |
 
-Use the returned UUID in place of {id}. Keep it private. It grants access to the conversation. An empty messages list means the agent sent no reply. Calling start again for the same open NDR returns the existing ID without sending another greeting. Missing language preferences get an English and Hindi greeting. Full Hindi and Tamil handling is scheduled for milestone 4.
+Use the returned UUID in place of {id}. Keep it private. It grants access to the conversation. An empty messages list means the agent sent no reply. Calling start again for the same open NDR returns the existing ID without sending another greeting. Missing language preferences get an English and Hindi greeting.
+
+## Local evaluation
+
+With Docker running, the PostgreSQL image cached and the supplied pilot pack in `data/pack/`, run `uv run python scripts/eval.py`. It uses a temporary database, a local TMS double and a fixed Tuesday clock in India. It never contacts the TMS sandbox or a model provider. It refreshes [the evaluation report](docs/evaluation.md) and exits with status 1 if any strict check fails.
+
+| Dataset | Expected outcomes | All checks including language | Unexpected write requests |
+| --- | ---: | ---: | ---: |
+| Supplied conversations | 300/300 | 294/300 (98%) | 0 across 76 no-write cases |
+| Developer-written paraphrases | 64/64 | 64/64 (100%) | 0 across 16 no-write cases |
+
+The six strict failures are four silent customers and two who sent only STOP. The shipment data has no Hinglish preference. With no language signal, the agent used English for the reminder or opt-out acknowledgement. The harness checks the reminder state transition by simulating elapsed intervals. Persistent scheduling comes in milestone 5. The samples are templated and the paraphrases were used during development, so neither score estimates performance on unseen customers.
+
+## Optional model fallback
+
+Leave `MODEL_API_KEY` empty for rules-only operation. Two unsuccessful attempts route the conversation to the desk. To enable classification, set these variables in the local .env and recreate the app.
+
+| Variable | Value |
+| --- | --- |
+| `MODEL_PROVIDER_URL` | Full HTTPS chat completions endpoint supporting strict JSON schema. Plain HTTP is permitted only on loopback. |
+| `MODEL_NAME` | Provider model identifier |
+| `MODEL_API_KEY` | Provider bearer key |
+| `MODEL_INR_PER_MILLION_TOKENS` | Nonnegative blended input/output rate in INR per million tokens |
+
+Only recognized delivery words from unresolved intent and scheduling turns are eligible. The provider receives no shipment record or history. Address handling stays local. A valid prediction with confidence at least 0.85 can produce a confirmation request or handoff. Only deterministic rules accept consent. Missing usage data contributes zero recorded tokens, so usage-based costs can be incomplete. Provider integration tests use a local HTTP double.
 
 ## Development
 
