@@ -1,7 +1,8 @@
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, UniqueConstraint, func
+from sqlalchemy import DateTime, ForeignKey, Index, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base
@@ -9,13 +10,33 @@ from app.db.session import Base
 
 class Conversation(Base):
     __tablename__ = "conversations"
-    __table_args__ = (UniqueConstraint("tenant", "ndr", name="uq_tenant_ndr"),)
+    __table_args__ = (
+        UniqueConstraint("tenant", "ndr", name="uq_tenant_ndr"),
+        Index("ix_inbox", "tenant", "updated"),
+        Index("ix_reminders", "due"),
+        Index("ix_operation", "operation"),
+    )
     id: Mapped[UUID] = mapped_column(primary_key=True)
     tenant: Mapped[str]
     contact: Mapped[str]
     awb: Mapped[str]
     ndr: Mapped[str]
     sealed: Mapped[bytes]
+
+    brand: Mapped[str | None]
+    reason: Mapped[str | None]
+    language: Mapped[str | None]
+    status: Mapped[str | None]
+    outcome: Mapped[str | None]
+    operation: Mapped[str | None]
+    received: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    due: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    contacted: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resolved: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    handoff: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    delivered: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    model_cost: Mapped[Decimal] = mapped_column(server_default="0")
 
 
 class Suppression(Base):
@@ -32,5 +53,9 @@ class Event(Base):
     created: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    __table_args__ = (
+        UniqueConstraint("conversation", "role", "submission", name="uq_submission"),
+    )
+    submission: Mapped[UUID | None]
     role: Mapped[str]
     sealed: Mapped[bytes]

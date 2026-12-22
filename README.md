@@ -1,13 +1,13 @@
 # Dellivery NDR Rescue
 
-Milestone 4 supports English, Hinglish, Hindi and Tamil, with local parsing and an optional model classifier. The root page checks database readiness. Chat and ops workflows are scheduled for later milestones.
+Milestone 5 connects a multilingual customer chat to a live rescue desk. The local pilot uses FastAPI, PostgreSQL, React and a disposable TMS sandbox.
 
 | Directory | Responsibility |
 | --- | --- |
 | `app/agent/`, `app/nlu/` | Conversation state, local parsing and approved reply templates |
-| `app/api/` | Flag-gated evaluation routes |
+| `app/api/` | Chat, authenticated operations, webhook and flag-gated evaluation routes |
 | `app/tms/` | HTTP client, validated contracts, priority rate limits and operation keys |
-| `app/services/` | Conversation persistence, opt-out and durable dispatch |
+| `app/services/` | Intake, reminders, desk, opt-out and durable dispatch |
 | `app/db/` | SQLAlchemy models, sessions and Alembic migrations |
 | `tests/` | Fake TMS, client tests and PostgreSQL integration tests |
 | `web/` | React and TypeScript frontend |
@@ -22,11 +22,25 @@ umask 077
 touch .env
 grep -q '^POSTGRES_PASSWORD=' .env || printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" >> .env
 grep -q '^OUTBOX_KEY=' .env || printf 'OUTBOX_KEY=%s\n' "$(openssl rand -base64 32 | tr '+/' '-_')" >> .env
+for name in OPS_TOKEN WEBHOOK_TOKEN; do
+  grep -q "^$name=" .env || printf '%s=%s\n' "$name" "$(openssl rand -hex 32)" >> .env
+done
+# Set TMS_API_KEY in .env to a disposable sandbox tenant before starting.
 docker compose up --build -d --wait
 curl -fsS http://127.0.0.1:8000/api/health
 ```
 
-Open [the readiness page](http://127.0.0.1:8000). Stop with `docker compose down`. Compose applies migrations on startup. Keep both secrets stable for an existing volume. Losing OUTBOX_KEY prevents recovery of pending writes.
+Open [the pilot](http://127.0.0.1:8000). Stop with `docker compose down`. Compose applies migrations on startup. Keep both secrets stable for an existing volume. Losing OUTBOX_KEY prevents recovery of pending writes.
+
+## Chat and operations
+
+Open [Operations](http://localhost:8000/ops) and enter the local `OPS_TOKEN`. The tab keeps it in session storage. Every operations request requires bearer authentication. Choose a shipment and **Open chat**. Its private URL grants customer access. Never publish it. The homepage also accepts this link or the conversation UUID. **Take over** pauses automation and clears any unconfirmed action. **Hand back** resumes on the next message. Quick replies fill the composer for review. Send is explicit. Drafts and retry IDs survive errors and conversation switches in the same page, not reloads.
+
+Use a single app worker. Every three minutes after a scan, the worker polls open NDRs for `TMS_API_KEY`. Each new shipment needs a rate-limited opt-out check, so intake is gradual. Without this key automatic intake is disabled. For a webhook, send JSON `{"event":"ndr.created","data":{"awb":"..."}}` to `POST /webhooks/tms` with `X-Webhook-Token` matching `WEBHOOK_TOKEN`. The server re-fetches the NDR. For URL-only senders a token query parameter is supported, but avoid this anywhere URLs may be logged. Local Compose does not register a public webhook.
+
+The scheduler checks PostgreSQL every three seconds. `REMINDER_AFTER_MINUTES` defaults to 30. One more unanswered interval sends the case to the desk. Both screens refresh from PostgreSQL every four seconds. Inbox filters apply to the list. Metrics cover the tenant, counting first contact, first resolution, any handoff and median time from intake to resolution. The delivery check looks for exact TMS status `DELIVERED` on resolved non-return cases. Rescue is confirmed deliveries divided by contacted cases, unknown without delivery evidence. The timeline shows the newest 500 events. Historical cases may lack pre-migration audit detail.
+
+See [local UI verification](docs/milestone-5.md) for browser test commands, evidence and limitations.
 
 ## Evaluation endpoints
 
@@ -48,7 +62,7 @@ With Docker running, the PostgreSQL image cached and the supplied pilot pack in 
 | Supplied conversations | 300/300 | 294/300 (98%) | 0 across 76 no-write cases |
 | Developer-written paraphrases | 64/64 | 64/64 (100%) | 0 across 16 no-write cases |
 
-The six strict failures are four silent customers and two who sent only STOP. The shipment data has no Hinglish preference. With no language signal, the agent used English for the reminder or opt-out acknowledgement. The harness checks the reminder state transition by simulating elapsed intervals. Persistent scheduling comes in milestone 5. The samples are templated and the paraphrases were used during development, so neither score estimates performance on unseen customers.
+The six strict failures are four silent customers and two who sent only STOP. The shipment data has no Hinglish preference. With no language signal, the agent used English for the reminder or opt-out acknowledgement. The harness checks the reminder state transition by simulating elapsed intervals. The integration suite separately checks the persisted scheduler with a fake clock. The samples are templated and the paraphrases were used during development, so neither score estimates performance on unseen customers.
 
 ## Optional model fallback
 

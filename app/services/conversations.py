@@ -3,12 +3,12 @@ import hashlib
 import hmac
 import re
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 from weakref import WeakValueDictionary
 
 from cryptography.fernet import Fernet
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -18,7 +18,9 @@ from app.db.conversations import Conversation, Event, Suppression
 from app.nlu.model import Model
 from app.services.outbox import Outbox
 from app.services.outbox import table as operations
+from app.tms.contracts import Ndr
 from app.tms.identity import tenant_hash
+from app.tms.limit import Priority
 
 chats = Conversation.__table__
 events = Event.__table__
@@ -32,12 +34,15 @@ class Conversations:
         secret: str,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         model: Model | None = None,
+        interval: timedelta = timedelta(minutes=30),
     ):
         self.outbox = outbox
         self.engine = outbox.engine
         self.tms = outbox.client
         self.clock = clock
         self.model = model
+        self.interval = interval
+        self.tms.trace = self.trace
         self.cipher = Fernet(secret)
         self.contact_key = hmac.digest(secret.encode(), b"contact", "sha256")
         self.locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
@@ -45,12 +50,62 @@ class Conversations:
     def lock(self, contact: str) -> asyncio.Lock:
         return self.locks.setdefault(contact, asyncio.Lock())
 
-    async def record(self, conn: AsyncConnection, chat: UUID, role: str, text: str):
+    async def already_sent(
+        self, conn, chat: UUID, role: str, submission: UUID | None
+    ) -> bool:
+        if submission is None:
+            return False
+        return (
+            await conn.scalar(
+                select(events.c.id).where(
+                    events.c.conversation == chat,
+                    events.c.role == role,
+                    events.c.submission == submission,
+                )
+            )
+            is not None
+        )
+
+    async def record(
+        self,
+        conn: AsyncConnection,
+        chat: UUID,
+        role: str,
+        text: str,
+        submission: UUID | None = None,
+    ):
         await conn.execute(
             insert(events).values(
-                conversation=chat, role=role, sealed=self.cipher.encrypt(text.encode())
+                conversation=chat,
+                role=role,
+                submission=submission,
+                created=self.clock(),
+                sealed=self.cipher.encrypt(text.encode()),
             )
         )
+
+    async def trace(self, identity: str, detail: str):
+        async with self.engine.begin() as conn:
+            chat = await conn.scalar(
+                select(chats.c.id).where(chats.c.operation == identity)
+            )
+            if chat:
+                await self.record(conn, chat, "tms", detail)
+
+    async def suppress(self, conn: AsyncConnection, contact: str):
+        await conn.execute(
+            insert(stops).values(contact=contact).on_conflict_do_nothing()
+        )
+        affected = (
+            await conn.execute(
+                update(chats)
+                .where(chats.c.contact == contact)
+                .values(due=None, status=State.OPTED_OUT, updated=self.clock())
+                .returning(chats.c.id)
+            )
+        ).scalars()
+        for chat in affected:
+            await self.record(conn, chat, "opt_out", "Contact opted out")
 
     async def suppressed(self, conn: AsyncConnection, contact: str) -> bool:
         return (
@@ -60,6 +115,12 @@ class Conversations:
 
     async def start(self, key: str, awb: str) -> tuple[UUID, str | None]:
         row = await self.tms.lookup(key, awb)
+        return await self.ingest(key, row, Priority.LIVE)
+
+    async def ingest(
+        self, key: str, row: Ndr, priority: Priority
+    ) -> tuple[UUID, str | None]:
+        awb = row.awb
         tenant = tenant_hash(key)
         digits = re.sub(r"\D", "", row.customer.phone)[-10:]
         if len(digits) != 10:
@@ -78,7 +139,7 @@ class Conversations:
                     return existing, None
                 blocked = await self.suppressed(conn, contact)
             if not blocked:
-                blocked = (await self.tms.shipment(key, awb)).opted_out
+                blocked = (await self.tms.shipment(key, awb, priority)).opted_out
             preferred = row.customer.preferred_language
             state = {
                 "CUSTOMER_NOT_REACHABLE": State.AWAITING_DATE_SLOT,
@@ -93,15 +154,22 @@ class Conversations:
                 state=State.OPTED_OUT if blocked else state,
             )
             chat = uuid4()
+            now = self.clock()
             text = None if blocked else opening(row.reason_code, row.brand, preferred)
             async with self.engine.begin() as conn:
                 if blocked:
-                    await conn.execute(
-                        insert(stops).values(contact=contact).on_conflict_do_nothing()
-                    )
+                    await self.suppress(conn, contact)
                 await conn.execute(
                     insert(chats).values(
                         id=chat,
+                        brand=row.brand,
+                        reason=row.reason_code,
+                        language=session.lang,
+                        status=session.state,
+                        received=now,
+                        updated=now,
+                        contacted=now if text else None,
+                        due=now + self.interval if text else None,
                         tenant=tenant,
                         contact=contact,
                         awb=awb,
@@ -120,13 +188,45 @@ class Conversations:
             return chat, text
 
     async def save(self, conn: AsyncConnection, chat: UUID, session: Session):
-        await conn.execute(
-            update(chats)
-            .where(chats.c.id == chat)
-            .values(sealed=self.cipher.encrypt(session.model_dump_json().encode()))
-        )
+        now = self.clock()
+        values = {
+            "status": "HUMAN"
+            if session.human and session.state != State.OPTED_OUT
+            else session.state,
+            "language": session.lang,
+            "operation": session.identity,
+            "updated": now,
+            "outcome": session.outcome,
+            "model_cost": session.model_cost_inr,
+            "sealed": self.cipher.encrypt(session.model_dump_json().encode()),
+        }
+        if (
+            session.replied
+            or session.human
+            or session.state
+            in (State.HANDOFF, State.OPTED_OUT, State.RESOLVED, State.CLOSED)
+        ):
+            values["due"] = None
+        if session.state == State.RESOLVED:
+            values["resolved"] = func.coalesce(chats.c.resolved, now)
+        if session.human or session.state == State.HANDOFF:
+            values["handoff"] = func.coalesce(chats.c.handoff, now)
+        await conn.execute(update(chats).where(chats.c.id == chat).values(**values))
 
-    async def receive(self, chat: UUID, text: str) -> str | None:
+    async def incoming(self, conn, chat, text, session, submission):
+        await self.record(conn, chat, "customer", text, submission)
+        if session.human and session.action != "opt-out":
+            return
+        detail = f"{session.action or 'No action'} · {session.lang} · {session.state}"
+        await self.record(conn, chat, "parse", detail)
+        if session.state == State.EXECUTING and session.action != "opt-out":
+            await self.record(
+                conn, chat, "confirmation", "Customer confirmed " + session.action
+            )
+
+    async def receive(
+        self, chat: UUID, text: str, submission: UUID | None = None
+    ) -> str | None:
         async with self.engine.connect() as conn:
             contact = await conn.scalar(
                 select(chats.c.contact).where(chats.c.id == chat)
@@ -135,7 +235,9 @@ class Conversations:
             raise LookupError
         async with self.lock(contact):
             async with self.engine.connect() as conn:
-                if await self.suppressed(conn, contact):
+                if await self.suppressed(conn, contact) or await self.already_sent(
+                    conn, chat, "customer", submission
+                ):
                     return None
                 row = (
                     await conn.execute(select(chats).where(chats.c.id == chat))
@@ -167,12 +269,8 @@ class Conversations:
                     nonlocal queued
                     session.identity = identity
                     if session.action == "opt-out":
-                        await conn.execute(
-                            insert(stops)
-                            .values(contact=contact)
-                            .on_conflict_do_nothing()
-                        )
-                    await self.record(conn, chat, "customer", text)
+                        await self.suppress(conn, contact)
+                    await self.incoming(conn, chat, text, session, submission)
                     await self.record(conn, chat, "operation", identity)
                     await self.save(conn, chat, session)
                     queued = True
@@ -188,7 +286,14 @@ class Conversations:
                 reply = session.complete(result.status, result.error)
             async with self.engine.begin() as conn:
                 if not queued:
-                    await self.record(conn, chat, "customer", text)
+                    await self.incoming(conn, chat, text, session, submission)
+                if queued:
+                    await self.record(
+                        conn,
+                        chat,
+                        "result",
+                        result.status + (" · " + result.error if result.error else ""),
+                    )
                 await self.save(conn, chat, session)
                 if reply and (
                     session.state == State.OPTED_OUT

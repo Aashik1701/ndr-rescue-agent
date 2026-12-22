@@ -1,45 +1,15 @@
 import asyncio
-from datetime import datetime
 from uuid import uuid4
 
 import httpx
 import pytest
-from cryptography.fernet import Fernet
-from sqlalchemy import delete, select
+from sqlalchemy import select
 
-from app.agent.machine import IST
 from app.main import app
-from app.services.conversations import Conversations, chats, events, stops
-from app.services.outbox import Outbox
-from app.tms.client import TmsClient
-from tests.fake_tms import FakeTms
+from app.services.conversations import chats
 
 ROOT = "/api/eval/conversations"
 KEY = "private-test-key"
-
-
-@pytest.fixture
-async def api(monkeypatch, engine):
-    monkeypatch.setenv("EVAL_HOOKS", "true")
-    async with engine.begin() as conn:
-        for table in (events, chats, stops):
-            await conn.execute(delete(table))
-    fake = FakeTms()
-    secret = Fernet.generate_key().decode()
-    fixed = datetime(2026, 12, 22, 10, tzinfo=IST)
-    async with httpx.AsyncClient(transport=httpx.MockTransport(fake)) as http:
-
-        def restart():
-            client = TmsClient(http)
-            app.state.conversations = Conversations(
-                Outbox(engine, client, secret), secret, lambda: fixed
-            )
-
-        restart()
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://test"
-        ) as web:
-            yield web, fake, restart
 
 
 async def start(web, awb="A", key=KEY):

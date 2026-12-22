@@ -55,6 +55,7 @@ class TmsClient:
     ):
         if attempts < 1:
             raise ValueError("At least one attempt is required")
+        self.trace: Callable[[str, str], Awaitable[None]] | None = None
         self.http = http
         self.attempts = attempts
         self.sleep = sleep
@@ -95,6 +96,11 @@ class TmsClient:
             headers["Idempotency-Key"] = identity
         for i in range(self.attempts):
             await bucket.acquire(priority)
+            if identity and self.trace:
+                await self.trace(
+                    identity,
+                    f"{'Retry' if i else 'Request'} · POST {path.split('/')[-1]} · attempt {i + 1}",
+                )
             error = TmsError("TRANSPORT", True)
             try:
                 response = await self.http.request(
@@ -107,6 +113,8 @@ class TmsClient:
                     timeout=6,
                 )
                 status = response.status_code
+                if identity and self.trace:
+                    await self.trace(identity, f"Response · HTTP {status}")
                 if response.is_success:
                     try:
                         result = schema.model_validate_json(response.content)
@@ -137,6 +145,8 @@ class TmsClient:
                     raise TmsError(code, False)
             except httpx.TransportError:
                 pass
+            if identity and self.trace:
+                await self.trace(identity, error.code)
             # Leave time to persist Retry-After when a live request cannot wait.
             if (
                 expires_at is not None
@@ -173,17 +183,21 @@ class TmsClient:
                 raise TmsError("INVALID_PAGE", False)
             page = result.next_page
 
-    async def lookup(self, key: str, awb: str) -> Ndr:
+    async def lookup(
+        self, key: str, awb: str, priority: Priority = Priority.LIVE
+    ) -> Ndr:
         identifier.validate_python(awb)
-        page = await self._request(key, "ndr", Page, Priority.LIVE, params={"awb": awb})
+        page = await self._request(key, "ndr", Page, priority, params={"awb": awb})
         for row in page.data:
             if row.awb == awb and row.status == "open":
                 return row
         raise TmsError("NOT_FOUND", False)
 
-    async def shipment(self, key: str, awb: str) -> Shipment:
+    async def shipment(
+        self, key: str, awb: str, priority: Priority = Priority.LIVE
+    ) -> Shipment:
         identifier.validate_python(awb)
-        result = await self._request(key, "shipments/" + awb, Shipment, Priority.LIVE)
+        result = await self._request(key, "shipments/" + awb, Shipment, priority)
         if result.awb != awb:
             raise TmsError("WRONG_SHIPMENT", False)
         return result

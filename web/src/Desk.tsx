@@ -1,0 +1,253 @@
+import { useState, useRef } from "react";
+import {
+  base,
+  languages,
+  logout,
+  reasons,
+  statuses,
+  time,
+  useFeed,
+  type Shipment,
+} from "./api";
+import { Thread, Logo } from "./Thread";
+type Inbox = {
+  items: Shipment[];
+  count: number;
+  brands: string[];
+  sync: string;
+  pending: number;
+  metrics: {
+    contacted: number;
+    resolved: number;
+    scheduled: number;
+    rescued: number | null;
+    median: number | null;
+    handoffs: number;
+    cost: number;
+  };
+};
+function Metrics({ metrics: m }: { metrics: Inbox["metrics"] }) {
+  const [expanded, expand] = useState(false);
+  const values = {
+    Contacted: m.contacted,
+    Resolved: m.resolved,
+    "Re-attempt scheduled": m.scheduled,
+    Rescued: m.rescued === null ? "Not yet known" : m.rescued.toFixed(1) + "%",
+    "Median resolution":
+      m.median === null
+        ? "—"
+        : m.median < 60
+          ? Math.round(m.median) + "s"
+          : Math.round(m.median / 60) + "m",
+    Handoffs: m.handoffs,
+    "Model cost": "₹" + m.cost.toFixed(2),
+  };
+  return (
+    <div className={"metrics " + (expanded ? "expanded" : "")}>
+      {Object.entries(values).map(([k, v]) => (
+        <div key={k}>
+          <small>{k}</small>
+          <b className={v === "Not yet known" ? "unknown" : ""}>{v}</b>
+        </div>
+      ))}
+      <button aria-expanded={expanded} onClick={() => expand(!expanded)}>
+        {expanded ? "Less ↑" : "Metrics ↓"}
+      </button>
+    </div>
+  );
+}
+export function Desk({ token }: { token: string }) {
+  const [filters, filter] = useState({
+    status: "",
+    language: "",
+    brand: "",
+    reason: "",
+    q: "",
+  });
+  const [offset, page] = useState(0);
+  const [selected, select] = useState("");
+  const { data, error, refresh, loading } = useFeed<Inbox>(
+    base + "?" + new URLSearchParams({ ...filters, offset: String(offset) }),
+    token,
+  );
+  const options = {
+    status: statuses,
+    reason: reasons,
+    language: languages,
+    brand: Object.fromEntries((data?.brands ?? []).map((b) => [b, b])),
+  };
+  const active = selected;
+  const list = useRef<HTMLDivElement>(null);
+  function reset() {
+    filter({ status: "", language: "", brand: "", reason: "", q: "" });
+    page(0);
+    select("");
+  }
+  function change(key: string, value: string) {
+    filter({ ...filters, [key]: value });
+    page(0);
+    select("");
+  }
+  return (
+    <div className="desk">
+      <nav>
+        <Logo />
+        <strong>Dellivery</strong>
+        <span>Rescue desk</span>
+        <a href="/" className="pilot">
+          Sandbox
+        </a>
+        <small title={data?.pending + " queued shipments"}>
+          {error ? "Reconnecting" : "TMS · " + (data?.sync ?? "Starting")}
+        </small>
+        <button onClick={logout}>Sign out</button>
+      </nav>
+      {error && (
+        <div className="feedback" role="alert">
+          {error} <button onClick={() => refresh()}>Retry</button>
+        </div>
+      )}
+      {data ? (
+        <>
+          <Metrics metrics={data.metrics} />
+          <div className={"workspace " + (selected ? "opened" : "")}>
+            <aside>
+              <div className="filters">
+                <h2>
+                  Inbox{" "}
+                  <span>{loading ? "…" : data.count.toLocaleString()}</span>
+                  {Object.values(filters).some(Boolean) && (
+                    <button className="clear" onClick={reset}>
+                      Clear filters
+                    </button>
+                  )}
+                </h2>
+                <input
+                  type="search"
+                  aria-label="Search shipments"
+                  placeholder="Search AWB or brand"
+                  value={filters.q}
+                  maxLength={100}
+                  onChange={(e) => change("q", e.target.value)}
+                />
+                {(Object.keys(options) as (keyof typeof options)[]).map((k) => (
+                  <select
+                    key={k}
+                    aria-label={k}
+                    value={filters[k]}
+                    onChange={(e) => change(k, e.target.value)}
+                  >
+                    <option value="">
+                      All {k === "status" ? "statuses" : k + "s"}
+                    </option>
+                    {Object.entries(options[k]).map(([v, label]) => (
+                      <option key={v} value={v}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                ))}
+              </div>
+              <div className="rows" ref={list} aria-busy={loading}>
+                {!loading &&
+                  data.items.map((s) => (
+                    <button
+                      className="row"
+                      key={s.id}
+                      aria-current={active === s.id}
+                      onClick={() => select(s.id)}
+                    >
+                      <strong>{s.brand}</strong>
+                      <small>{time(s.updated)}</small>
+                      <small>
+                        {s.awb} · {languages[s.language]}
+                      </small>
+                      <span>{reasons[s.reason]}</span>
+                      <em className={s.status}>{statuses[s.status]}</em>
+                    </button>
+                  ))}
+                {loading ? (
+                  <p role="status">
+                    {error ? "Waiting for connection…" : "Finding shipments…"}
+                  </p>
+                ) : (
+                  !data.items.length && (
+                    <p>
+                      {Object.values(filters).some(Boolean)
+                        ? "No matching shipments. Try clearing the filters."
+                        : "No shipments yet. Incoming cases will appear here."}
+                    </p>
+                  )
+                )}
+              </div>
+              <footer>
+                <button
+                  disabled={loading || !offset}
+                  onClick={() => {
+                    list.current?.scrollTo(0, 0);
+                    page(offset - 40);
+                    select("");
+                  }}
+                >
+                  Previous
+                </button>
+                {loading
+                  ? "Updating…"
+                  : (data.count ? offset + 1 : 0) +
+                    "–" +
+                    (offset + data.items.length) +
+                    " of " +
+                    data.count}
+                <button
+                  disabled={loading || offset + 40 >= data.count}
+                  onClick={() => {
+                    list.current?.scrollTo(0, 0);
+                    page(offset + 40);
+                    select("");
+                  }}
+                >
+                  Next
+                </button>
+              </footer>
+            </aside>
+            {active ? (
+              <Thread
+                key={active}
+                id={active}
+                token={token}
+                back={() => {
+                  select("");
+                  requestAnimationFrame(() =>
+                    list.current
+                      ?.querySelectorAll("button")
+                      [
+                        data.items.findIndex((item) => item.id === active)
+                      ]?.focus(),
+                  );
+                }}
+                changed={refresh}
+              />
+            ) : (
+              <div className="empty">
+                <Logo />
+                <h2>Delivery conversations</h2>
+                <p>
+                  Choose a shipment from the inbox to review messages, open the
+                  customer chat or take over.
+                </p>
+                <small>
+                  {data.pending
+                    ? data.pending.toLocaleString() +
+                      " shipments queued for verification"
+                    : "Intake · " + data.sync}
+                </small>
+              </div>
+            )}
+          </div>
+        </>
+      ) : (
+        !error && <p>Loading shipments…</p>
+      )}
+    </div>
+  );
+}
