@@ -1,0 +1,12 @@
+**
+!app/
+!app/**
+!alembic.ini
+!pyproject.toml
+!uv.lock
+!web/
+!web/src/
+!web/src/**
+!web/*.json
+!web/index.html
+**/__pycache__

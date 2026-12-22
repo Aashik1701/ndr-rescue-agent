@@ -1,24 +1,37 @@
 # Dellivery NDR Rescue
 
-Milestone 1 includes the sandbox probe and the local FastAPI, PostgreSQL and React foundation. The root page checks database readiness.
+Milestone 2 adds the async TMS client and encrypted PostgreSQL outbox. The root page checks database readiness. Chat and ops workflows are scheduled for later milestones.
+
+| Directory | Responsibility |
+| --- | --- |
+| `app/tms/` | HTTP client, validated contracts, priority rate limits and operation keys |
+| `app/services/` | Durable dispatch and recovery worker |
+| `app/db/` | SQLAlchemy models, sessions and Alembic migrations |
+| `tests/` | Fake TMS, client tests and PostgreSQL integration tests |
+| `web/` | React and TypeScript frontend |
+| `scripts/`, `docs/` | Probe, observations and decisions |
 
 ## Local run
 
-Use Docker Compose v2. If no local environment file exists, create one with a random password.
+Use Docker Compose v2. Run these commands from the project root. They append missing secrets without replacing existing values. If starting from .env.example, fill the blank values first.
 
 ```sh
-test -f .env || (umask 077 && printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env)
+umask 077
+touch .env
+grep -q '^POSTGRES_PASSWORD=' .env || printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" >> .env
+grep -q '^OUTBOX_KEY=' .env || printf 'OUTBOX_KEY=%s\n' "$(openssl rand -base64 32 | tr '+/' '-_')" >> .env
 docker compose up --build -d --wait
 curl -fsS http://127.0.0.1:8000/api/health
 ```
 
-Open [the readiness page](http://127.0.0.1:8000). Stop with `docker compose down`. Keep the password unchanged for an existing database volume.
+Open [the readiness page](http://127.0.0.1:8000). Stop with `docker compose down`. Compose applies migrations on startup. Keep both secrets stable for an existing volume. Losing OUTBOX_KEY prevents recovery of pending writes.
 
 ## Development
 
-Use uv with Python 3.12 and Node 22. The local test suite uses no live tenant.
+Use uv with Python 3.12 and Node 22. The local test suite uses a fake TMS and a disposable PostgreSQL container on a random loopback port. Start Docker and ensure the image is cached first. The fixture only touches its own database.
 
 ```sh
+docker pull postgres:16-alpine
 uv sync --locked
 npm --prefix web ci
 npm --prefix web run build
