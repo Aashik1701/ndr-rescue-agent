@@ -187,6 +187,84 @@ async def test_other_writes_lost_response(engine, action, body):
         assert len(fake.applied) == 1 and len(fake.requests) == 2
 
 
+WRITES = [
+    (
+        "address",
+        {
+            "line1": "House 1",
+            "landmark": "Park",
+            "pincode": "600001",
+            "city": "Chennai",
+        },
+    ),
+    ("payment-mode", {"mode": "prepaid"}),
+    ("rto", {"reason": "Customer refused"}),
+]
+
+
+class VisibleTms(FakeTms):
+    """Like the sandbox, a read shows address, payment and return changes."""
+
+    async def __call__(self, request):
+        response = await super().__call__(request)
+        awb = request.url.path.split("/")[-1]
+        if request.method == "GET" and response.is_success and awb == "A":
+            state = response.json()
+            for saved in self.applied.values():
+                if saved["awb"] == awb:
+                    state |= {
+                        k: saved[k] for k in ("address", "payment_mode", "status")
+                    }
+            return httpx.Response(200, json=state)
+        return response
+
+
+async def due_now(engine, outbox):
+    """Make pending rows due and let the quota refill on the test clock."""
+    outbox.client.clock.now += 60
+    async with engine.begin() as conn:
+        await conn.execute(update(table).values(due=func.now()))
+
+
+@pytest.mark.parametrize(("action", "body"), WRITES)
+async def test_landed_write_is_not_resent_after_the_tms_forgets_its_key(
+    engine, action, body
+):
+    fake = VisibleTms("lost", "lost", "lost", "lost")
+    async with dispatcher(engine, fake) as outbox:
+        result = await outbox.submit(KEY, "A", "N", action, body)
+        assert result.status == "pending"
+        # The change stays on the shipment. Only the remembered key is gone.
+        fake.applied = {
+            (auth, "forgotten"): saved for (auth, _), saved in fake.applied.items()
+        }
+        sent = len(fake.requests)
+        fake.faults.append(500)
+        await due_now(engine, outbox)
+        await outbox.drain()
+        await due_now(engine, outbox)
+        await outbox.drain()
+    assert (await stored(engine)).status == "confirmed"
+    later = [r.method for r in fake.requests[sent:]]
+    assert set(later) == {"GET"} and len(fake.applied) == 1
+
+
+@pytest.mark.parametrize(("action", "body"), WRITES)
+async def test_write_that_never_landed_is_sent_after_the_read(engine, action, body):
+    fake = VisibleTms(*["connection"] * 4)
+    async with dispatcher(engine, fake) as outbox:
+        assert (
+            await outbox.submit(KEY, "A", "N", action, body)
+        ).status == "pending" and not fake.applied
+        sent = len(fake.requests)
+        await due_now(engine, outbox)
+        await outbox.drain()
+    assert (await stored(engine)).status == "confirmed"
+    assert [r.method for r in fake.requests[sent:]] == ["GET", "POST"]
+    keys = {r.headers["Idempotency-Key"] for r in fake.requests if r.method == "POST"}
+    assert len(keys) == 1
+
+
 async def test_application_lifespan_recovers_pending_operation(
     engine, postgres, monkeypatch
 ):
@@ -318,3 +396,37 @@ async def test_distinct_workers_claim_one_replay(engine):
         assert (await stored(engine)).status == "confirmed"
     assert [r.method for r in fake.requests] == ["GET", "GET", "POST"]
     assert fake.bookings == 1
+
+
+async def test_recovery_after_an_outage_runs_in_turn_and_sends_stop_first(engine):
+    fake = FakeTms(*["connection"] * 6)
+    active = most = 0
+    async with dispatcher(engine, fake, attempts=1) as outbox:
+        for i in range(6):
+            action, body = (
+                ("opt-out", {}) if i == 5 else ("payment-mode", {"mode": "prepaid"})
+            )
+            result = await outbox.submit(KEY, f"A{i}", f"N{i}", action, body)
+            assert result.status == "pending"
+            outbox.client.clock.now += 60
+        fake.faults.clear()
+        sent = len(fake.requests)
+        resume = outbox._resume
+
+        async def counted(row):
+            nonlocal active, most
+            active += 1
+            most = max(most, active)
+            await asyncio.sleep(0)
+            outbox.client.clock.now += 60
+            await resume(row)
+            active -= 1
+
+        outbox._resume = counted
+        await due_now(engine, outbox)
+        await outbox.drain()
+    async with engine.connect() as conn:
+        assert set(await conn.scalars(select(table.c.status))) == {"confirmed"}
+    assert most == 1
+    first = next(r for r in fake.requests[sent:] if r.method == "POST")
+    assert first.url.path.endswith("/opt-out")

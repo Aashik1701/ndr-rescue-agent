@@ -131,7 +131,8 @@ async def test_contended_bucket_guarantees_progress_and_cooldown():
         await bucket.acquire(priority)
         order.append(priority)
 
-    tasks = [asyncio.create_task(wait(level)) for level in Priority for _ in range(24)]
+    levels = (Priority.LIVE, Priority.INTAKE, Priority.BACKFILL)
+    tasks = [asyncio.create_task(wait(level)) for level in levels for _ in range(24)]
     await asyncio.sleep(0)
     assert not order
     for i in range(80):
@@ -154,3 +155,30 @@ async def test_pagination_rejects_repeated_page():
     async with httpx.AsyncClient(transport=httpx.MockTransport(repeat)) as http:
         with pytest.raises(TmsError, match="INVALID_PAGE"):
             _ = [page async for page in TmsClient(http).event_pages("key")]
+
+
+async def test_recovered_writes_overtake_intake_without_starving_it():
+    clock = Clock()
+    bucket = Bucket(clock)
+    await bucket.cooldown(3)
+    order = []
+
+    async def wait(priority):
+        await bucket.acquire(priority)
+        order.append(priority)
+
+    # Intake was there first. Requests a customer confirmed still go ahead of it.
+    crowd = [Priority.INTAKE] * 12 + [Priority.BACKFILL] * 12
+    crowd += [Priority.RECOVERY] * 9 + [Priority.LIVE]
+    tasks = [asyncio.create_task(wait(level)) for level in crowd]
+    await asyncio.sleep(0)
+    assert not order
+    for _ in range(40):
+        clock.now += 2.5
+        await bucket.cooldown(0)
+        await asyncio.sleep(0)
+    await asyncio.wait_for(asyncio.gather(*tasks), 1)
+    assert order[:4] == [Priority.LIVE] + [Priority.RECOVERY] * 3
+    assert order[4] in (Priority.INTAKE, Priority.BACKFILL)
+    last = max(i for i, level in enumerate(order) if level == Priority.RECOVERY)
+    assert last <= 12

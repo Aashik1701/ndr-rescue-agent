@@ -1,5 +1,7 @@
 # Milestone 7 verification
 
+Latest results, including hosted faults and steady arrivals: [recheck](recheck-m7-m9.md).
+
 22 December 2026 IST, macOS, Python 3.12.13, Docker PostgreSQL 16. Each Python command below uses a disposable database and the repository virtual environment. No public server, external model, deployment or submission.
 
 ## Real hosted TMS, local FastAPI

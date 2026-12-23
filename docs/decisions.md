@@ -73,3 +73,5 @@ Additional local checks on 22 December 2026 IST
 - A PostgreSQL session lock enforces the single-worker rule. Losing it turns the health check red. It does not stop work already running, where booking leases still prevent two workers claiming one booking.
 - Retention removes text and keeps the case row. Deleting the row would let the poller open the same NDR and message the customer again. The 90-day default is an assumption.
 - After a restore, every case is read back from the TMS before the app starts. Without this step a restored database could repeat a reminder, ignore a recent STOP or make a second booking.
+- Recovered writes have their own quota priority, after live chat and before intake. Up to three go ahead of each intake call, one request at a time for each tenant, opt-outs first. Sharing the quota among many at once made each of them time out.
+- Any write that may already have left is read back before it is sent again. If the shipment shows the change, it is confirmed without another POST.

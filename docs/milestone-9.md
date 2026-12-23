@@ -2,6 +2,8 @@
 
 23 December 2026, IST. macOS, Docker PostgreSQL 16, Python 3.12. **Everything here ran locally against a fake TMS and disposable databases.** No sandbox write, deployment or real customer was involved. No delivery is claimed: a scheduled re-attempt stays "not yet known" until the TMS reports `DELIVERED`.
 
+Rechecked later the same day, with two recovery fixes: [recheck](recheck-m7-m9.md).
+
 ## Gates
 
 | Gate | Status | Evidence |

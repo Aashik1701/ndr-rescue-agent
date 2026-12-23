@@ -18,7 +18,7 @@ from app.agent.slots import available_slots
 from app.config.brands import policy_for
 from app.db.conversations import Conversation
 from app.db.outbox import OutboxRow
-from app.tms.client import TmsClient, TmsError, identifier
+from app.tms.client import TmsClient, TmsError, applied, identifier
 from app.tms.contracts import PAYLOADS
 from app.tms.identity import compact, operation_id, tenant_hash
 from app.tms.limit import Priority
@@ -294,11 +294,25 @@ class Outbox:
                     raise TmsError("OPT_OUT_UNVERIFIED", True, exc.retry_after) from exc
                 return shipment.opted_out
 
+            async def already_applied() -> bool:
+                try:
+                    shipment = await self.client.shipment(key, row.awb, priority)
+                except TmsError as exc:
+                    raise TmsError("WRITE_UNVERIFIED", True, exc.retry_after) from exc
+                if shipment.opted_out:
+                    raise TmsError("CONTACT_OPTED_OUT", False)
+                return applied(shipment, row.action, body)
+
             stop = row.action == "opt-out"
-            recovering = stop and (priority == Priority.BACKFILL or row.attempts > 0)
+            recovering = stop and (priority == Priority.RECOVERY or row.attempts > 0)
             if row.action == "reattempt":
                 await self._book(row, key, body, priority, expires_at, fresh, version)
-            elif not recovering or not await remote_stop_confirmed():
+            elif stop and recovering and await remote_stop_confirmed():
+                pass
+            elif not stop and row.sent_at and await already_applied():
+                # An earlier send landed. Do not rely on the TMS remembering its key.
+                pass
+            else:
                 try:
                     await self.client.send_stored(
                         key,
@@ -370,7 +384,7 @@ class Outbox:
         try:
             async with asyncio.timeout(15) as budget:
                 async with contact, lock:
-                    await self._deliver(row.identity, Priority.BACKFILL, budget.when())
+                    await self._deliver(row.identity, Priority.RECOVERY, budget.when())
         except TimeoutError:
             # Preserve a slow operation but let other due rows advance.
             async with self.engine.begin() as conn:
@@ -401,13 +415,24 @@ class Outbox:
                         & (Conversation.ndr == table.c.ndr),
                     )
                     .where(table.c.status == "pending", table.c.due <= func.now())
-                    .order_by(table.c.due)
+                    .order_by((table.c.action == "opt-out").desc(), table.c.due)
                     .limit(16)
                 )
             ).all()
+        # Finish one request before starting the next. Sharing one tenant's quota
+        # among many would let each of them run out of time.
+        queues: dict[str, list] = {}
+        for row in rows:
+            queues.setdefault(row.tenant, []).append(row)
+
+        async def work(queue):
+            for row in queue:
+                await self._resume(row)
+                self.beat = time.monotonic()
+
         async with asyncio.TaskGroup() as tasks:
-            for row in rows:
-                tasks.create_task(self._resume(row))
+            for queue in queues.values():
+                tasks.create_task(work(queue))
 
     async def run(self) -> None:
         while True:
