@@ -13,10 +13,7 @@ from app.tms.contracts import Serviceability
 from scripts.eval import NOW, ROOT
 
 
-async def evaluate(lang, target, *turns):
-    session = Session(
-        key="local", city="Chennai", state=State.AWAITING_INTENT, lang=lang
-    )
+async def replay(session: Session, turns, *, simulate_timeout: bool):
     calls = 0
 
     def timeout(request):
@@ -27,7 +24,7 @@ async def evaluate(lang, target, *turns):
     async def check(pin):
         return Serviceability(pincode=pin, valid=True, serviceable=pin != "999999")
 
-    transcript = []
+    replies = []
     executions = []
     async with httpx.AsyncClient(transport=httpx.MockTransport(timeout)) as http:
         model = Model(
@@ -41,12 +38,27 @@ async def evaluate(lang, target, *turns):
         )
         for index, text in enumerate(turns):
             reply = await session.receive(
-                text, NOW, check, model if target == "timeout" else None
+                text, NOW, check, model if simulate_timeout else None
             )
             if session.state == State.EXECUTING:
                 executions.append((index, session.action))
                 reply = session.complete("confirmed", None)
-            transcript.append(f"- Customer — {text}\n- Agent — {reply}")
+            replies.append(reply)
+    return replies, executions, calls
+
+
+async def evaluate(lang, target, *turns):
+    session = Session(
+        key="local", city="Chennai", state=State.AWAITING_INTENT, lang=lang
+    )
+    replies, executions, calls = await replay(
+        session, turns, simulate_timeout=target == "timeout"
+    )
+    transcript = [
+        f"- Customer — {text}\n- Agent — {reply}"
+        for text, reply in zip(turns, replies, strict=True)
+    ]
+    reply = replies[-1]
     errors = []
     if session.lang != lang:
         errors.append("language")

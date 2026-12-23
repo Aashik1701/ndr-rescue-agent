@@ -32,8 +32,8 @@ TEXT = {
     "day": ("Which delivery date?", "Kis din delivery chahiye?"),
     "slot": ("Which slot?", "Kaunsa slot chahiye?"),
     "invalid": (
-        "Please choose one available date and one time slot. Sundays and past slots are unavailable. Options:",
-        "Ek din aur ek slot chuniye. Sunday aur beete hue slot nahi milenge. Options:",
+        "Choose one date and slot from today through the next 3 days. Sundays and past slots are unavailable. Options:",
+        "Aaj se agle 3 din tak ek din aur slot chuniye. Sunday aur beete hue slot nahi milenge. Options:",
     ),
     "pin": (
         "Please provide a serviceable six-digit pincode.",
@@ -92,8 +92,8 @@ NATIVE = {
     "day": ("किस तारीख को डिलीवरी चाहिए?", "எந்த தேதியில் டெலிவரி வேண்டும்?"),
     "slot": ("कौन सा समय चाहिए?", "எந்த நேரம் வசதியாக இருக்கும்?"),
     "invalid": (
-        "एक तारीख और एक समय चुनें। रविवार और बीते हुए समय उपलब्ध नहीं हैं। विकल्प:",
-        "ஒரு தேதியையும் ஒரு நேரத்தையும் தேர்வு செய்யவும். ஞாயிறு மற்றும் கடந்த நேரங்களைத் தேர்வு செய்ய முடியாது. விருப்பங்கள்:",
+        "आज से अगले 3 दिनों तक की एक तारीख और समय चुनें। रविवार और बीते हुए समय उपलब्ध नहीं हैं। विकल्प:",
+        "இன்று முதல் அடுத்த 3 நாட்களுக்குள் ஒரு தேதியையும் நேரத்தையும் தேர்வு செய்யவும். ஞாயிறு மற்றும் கடந்த நேரங்களைத் தேர்வு செய்ய முடியாது. விருப்பங்கள்:",
     ),
     "pin": (
         "हमारे सेवा क्षेत्र का छह अंकों का पिनकोड भेजें।",

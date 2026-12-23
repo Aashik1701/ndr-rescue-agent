@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from app.nlu.rules import ADDRESS
 
 _LOCATION = re.compile(
-    r"\d|@|://|[,/#]|\b(?:road|rd|lane|street|sector|block|floor|apt|apartment\w*|building|colony|nagar|gali|marg|opposite|behind|beside|residency|tower|park|society|mandir|temple|school|hospital|pin|village|locality)\b"
+    r"\d|@|://|[/#]|\b(?:road|rd|lane|street|sector|block|floor|apt|apartment\w*|building|colony|nagar|gali|marg|opposite|behind|beside|residency|tower|park|society|mandir|temple|school|hospital|pin|village|locality)\b"
     r"|गली|सड़क|नगर|मंजिल|पिन|வீடு|நகர்|சாலை|தெரு|கோவில்|அஞ்சல்|மாடி"
 )
 # Unknown words (including arbitrary names) never go to the provider.
@@ -29,10 +29,45 @@ khana waqt nashta मुझे मेरा पार्सल फिर दो�
 _WORDS = frozenset(_VOCABULARY.split())
 
 
+# Commas can delimit an address. Only accept complete help-only utterances
+# from a narrower vocabulary and emit a constant, never the input tokens.
+_HELP_VOCABULARY = """
+please help guidance guide support i me need can could you some what do should
+i'm am a bit lost here someone anyone out still really use
+thodi thoda thi kuch yaar guide karo na bas mil sakti hai kya samajh nahi aa raha rahi chahiye mujhe kar do
+ज़रा कुछ थोड़ी करेंगे देंगे सकते हैं
+मुझे मेरी मदद बताइए बताओ ना अब मैं क्या करूँ करूं समझ नहीं आ रहा है कृपया
+எனக்கு எனக்குக் யாராவது வேணும் வேணுங்க முடியுமா செய்யணும்னே காட்டுங்க காட்டுங்களேன்
+என்ன பண்றதுன்னே செய்வது தெரியல தெரியவில்லை கொஞ்சம் வழி சொல்லுங்க உதவி வேண்டும்
+"""
+# Normalize like the input: NFKC splits letters such as ज़ into two code points.
+_HELP_WORDS = frozenset(unicodedata.normalize("NFKC", _HELP_VOCABULARY).split())
+_TAMIL_GUIDE = {"சொல்லுங்க", "காட்டுங்க", "காட்டுங்களேன்"}
+
+
+def _help_feature(text: str) -> str | None:
+    text = text.replace("’", "'").replace(",", " ")
+    words = [word.strip(".!?।:;") for word in text.split()]
+    if not words or len(words) > 32 or not _HELP_WORDS.issuperset(words):
+        return None
+    if "मदद" in words or "बताइए" in words or "बताओ" in words:
+        return "मदद"
+    if "உதவி" in words or (
+        _TAMIL_GUIDE.intersection(words)
+        and ("தெரியல" in words or "தெரியவில்லை" in words)
+    ):
+        return "உதவி"
+    if {"help", "guidance", "guide"}.intersection(words):
+        return "help"
+    return None
+
+
 def safe_features(raw: str) -> str | None:
     text = unicodedata.normalize("NFKC", raw).casefold()
     if ADDRESS.search(text) or _LOCATION.search(text):
         return None
+    if "," in text:
+        return _help_feature(text)
     tokens = [word.strip(".!?।:;") for word in text.split()]
     words = [word for word in tokens if word in _WORDS]
     return " ".join(words[:64]) if words else None

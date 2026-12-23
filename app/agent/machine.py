@@ -170,6 +170,9 @@ class Session(BaseModel):
             if re.search(r"\d", raw):
                 return self.handoff()
             return self.text("address")
+        if "line1" in parts:
+            # A replacement address needs its own landmark and verified PIN.
+            self.fields.clear()
         self.fields.update(parts)
         pin = self.fields.get("pincode")
         if pin and not re.fullmatch("[1-9][0-9]{5}", pin):
@@ -246,27 +249,28 @@ class Session(BaseModel):
         model: Model | None = None,
     ) -> str | None:
         t = raw.lower().replace("’", "'").strip()
-        if rules.STOP.search(t):
+        stop = rules.requests_opt_out(t)
+        if stop:
             self.apply_language_fallback()
         self.replied = True
         self.lang = self.policy.language(rules.language(t, self.lang))
         if self.state == State.OPTED_OUT:
             return None
-        if rules.STOP.search(t):
+        if stop:
             self.select("opt-out")
             self.state = State.EXECUTING
             return None
         if self.human or self.state == State.HANDOFF:
             return None
         if self.state in (State.RESOLVED, State.CLOSED):
-            return None if rules.YES.fullmatch(t) else self.handoff()
+            return None if rules.confirms(t, self.action) else self.handoff()
         if self.state == State.EXECUTING:
             return self.text("pending")
         now = now.astimezone(IST)
         if self.state == State.AWAITING_CONFIRM:
             if not self.action or not self.policy.permits(self.action):
                 return self.unavailable()
-            if rules.YES.fullmatch(t):
+            if rules.confirms(t, self.action):
                 if self.action == "reattempt":
                     return self.schedule(now, None, None, confirm=True)
                 self.state = State.EXECUTING
@@ -285,10 +289,7 @@ class Session(BaseModel):
             self.state = State.AWAITING_INTENT
             self.select(None)
             return self.text("finance")
-        if re.search(
-            r"वापस मत|रद्द मत|रद्द नहीं|ऑनलाइन नहीं|रोकना मत|திருப்பி அனுப்பாத|ரத்து செய்யாத|ஆன்லைனில் வேண்டாம்|(?:don't|do not|cannot|can't|never) (?:want to )?(?:cancel|return|pay online|stop)|cancel mat|not prepaid",
-            t,
-        ):
+        if rules.NEGATED_ACTION.search(t):
             self.select(None)
             self.state = State.AWAITING_INTENT
             return self.text("redirect")
@@ -311,9 +312,8 @@ class Session(BaseModel):
             return await self.address(raw, check)
         if re.search(r"\bnot (?:today|tomorrow|morning|afternoon|evening)\b", t):
             self.fields.clear()
-        clean = re.sub(r"[,!?.।]", " ", t)
         try:
-            day, slot = rules.schedule(clean, now.date())
+            day, slot = rules.schedule(t, now.date())
         except (ValueError, OverflowError):
             return self.schedule(now, None, None, invalid=True)
         if (
@@ -327,8 +327,19 @@ class Session(BaseModel):
                 )
             )
         ):
-            return self.schedule(now, day, slot)
+            # A correction needs a fresh proposal, even if it begins with yes.
+            confirm = (
+                self.state == State.AWAITING_CONFIRM
+                and self.action == "reattempt"
+                and day is not None
+                and day.isoformat() == self.fields.get("date")
+                and slot is not None
+                and slot == self.fields.get("slot")
+                and rules.restates_slot(t)
+            )
+            return self.schedule(now, day, slot, confirm=confirm)
         if rules.ABUSE.search(t):
+            self.select(None)
             self.state = State.CLOSED
             self.outcome = "close_politely"
             return self.text("close")

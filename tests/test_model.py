@@ -197,3 +197,64 @@ async def test_fallback_cannot_execute_without_explicit_consent(intent, action):
         assert c.state == State.AWAITING_CONFIRM and c.action == action
         await c.receive("no", NOW, AsyncMock())
         assert c.state == State.AWAITING_INTENT and not c.action
+
+
+@pytest.mark.parametrize(
+    "text,feature",
+    [
+        ("Please help, I need guidance.", "help"),
+        ("I’m still a bit lost, could someone help me out?", "help"),
+        ("ज़रा मदद करेंगे, कुछ समझ नहीं आ रहा", "मदद"),
+        ("Yaar kuch samajh nahi aa raha, thoda guide karo", "help"),
+        ("எனக்கு தெரியல, யாராவது வழி காட்டுங்க", "உதவி"),
+        ("मुझे बताइए, मैं क्या करूँ?", "मदद"),
+        ("Help chahiye, samajh nahi aa raha.", "help"),
+        ("என்ன செய்வது தெரியல, வழி சொல்லுங்க.", "உதவி"),
+    ],
+)
+async def test_help_only_timeout_sends_fixed_feature_and_hands_off(text, feature):
+    payloads = []
+
+    def timeout(request):
+        payloads.append(json.loads(request.content)["messages"][-1])
+        raise httpx.ReadTimeout("offline")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(timeout)) as http:
+        c = session()
+        model = Model(http, settings())
+        await c.receive(text, NOW, AsyncMock(), model)
+        assert c.state == State.AWAITING_INTENT and not c.action
+        await c.receive(text, NOW, AsyncMock(), model)
+        assert c.state == State.HANDOFF and not c.action
+        assert payloads == [{"role": "user", "content": feature}] * 2
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Help, Rose Lane",
+        "Please help, Example Tester",
+        "Help, ६००००१",
+        "Help, me@example.com",
+        "Help, +91 9000000000",
+        "Help, delivery tomorrow",
+        "I'm lost, someone help Priya",
+        "Guide karo, Ramesh yaar",
+        "ज़रा मदद करेंगे, सुनीता",
+        "வழி காட்டுங்க, முருகன்",
+        "I'm a bit lost here",
+        "I'm lost, still here",
+        "मदद, गली",
+        "मुझे बताइए, मोहन",
+        "வழி சொல்லுங்க, காந்தி தெரு",
+        "Help chahiye, Green Park",
+        "Please help, #",
+        "Help, https://example.com",
+    ],
+)
+async def test_comma_with_unknown_or_private_content_never_calls_provider(text):
+    def forbidden(request):
+        pytest.fail("private or unrecognized input reached the classifier")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(forbidden)) as http:
+        await Model(http, settings()).classify(text)
