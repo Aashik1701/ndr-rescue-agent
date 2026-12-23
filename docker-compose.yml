@@ -1,6 +1,7 @@
 services:
   db:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: rescue
       POSTGRES_USER: rescue
@@ -14,11 +15,29 @@ services:
       retries: 15
   app:
     build: .
-    command: ["sh", "-ec", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1 --no-access-log"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Migrate as the owner, then serve traffic with the restricted login if one is set.
+    command:
+      - sh
+      - -ec
+      - |
+        alembic upgrade head
+        if [ -n "$$APP_DB_PASSWORD" ]; then
+          python -m app.db.roles
+          export DATABASE_URL="postgresql+asyncpg://rescue_app:$$APP_DB_PASSWORD@db:5432/rescue"
+        fi
+        unset APP_DB_PASSWORD
+        exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1 --no-access-log
     environment:
       DATABASE_URL: postgresql+asyncpg://rescue:${POSTGRES_PASSWORD}@db:5432/rescue
       OUTBOX_KEY: ${OUTBOX_KEY:?Set OUTBOX_KEY}
       EVAL_HOOKS: ${EVAL_HOOKS:-false}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-}
+      OPS_OPERATORS: ${OPS_OPERATORS:-}
+      RETENTION_DAYS: ${RETENTION_DAYS:-90}
       OPS_TOKEN: ${OPS_TOKEN:-}
       WEBHOOK_TOKEN: ${WEBHOOK_TOKEN:-}
       REMINDER_AFTER_MINUTES: ${REMINDER_AFTER_MINUTES:-30}
@@ -36,6 +55,6 @@ services:
       timeout: 4s
       retries: 10
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
 volumes:
   rescue_data:

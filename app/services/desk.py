@@ -1,8 +1,9 @@
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 
 from app.agent.machine import Session, State
+from app.config.operators import SHARED, Operator
 from app.nlu.rules import FINANCE
 from app.services.channel import stage_metrics
 from app.services.conversations import Conversations, chats, events, operations
@@ -41,7 +42,19 @@ columns = [
     chats.c.opened_at,
     chats.c.replied_at,
     chats.c.delivered,
+    chats.c.owner,
+    chats.c.purged,
+    chats.c.ref,
 ]
+
+
+def visible(row, operator: Operator) -> dict:
+    """The case id opens the customer's own chat. Viewers get a desk-only one."""
+    case = dict(row)
+    ref = case.pop("ref")
+    if not operator.can("agent"):
+        case["id"] = ref
+    return case
 
 
 class Conflict(Exception):
@@ -53,7 +66,9 @@ class Desk:
         self.svc = svc
         self.tenant = tenant
 
-    async def list_cases(self, filters: dict, query: str, offset: int):
+    async def list_cases(
+        self, filters: dict, query: str, offset: int, operator: Operator = SHARED
+    ):
         scope = chats.c.tenant == self.tenant
         conditions = [scope]
         for name, value in filters.items():
@@ -139,13 +154,16 @@ class Desk:
             "metrics": metrics,
             "brands": brands,
             "count": count,
-            "items": [dict(row) for row in rows],
+            "items": [visible(row, operator) for row in rows],
         }
 
-    async def detail(self, chat: UUID, *, ops: bool):
-        condition = chats.c.id == chat
-        if ops:
-            condition &= chats.c.tenant == self.tenant
+    def scope(self, chat: UUID):
+        return ((chats.c.id == chat) | (chats.c.ref == chat)) & (
+            chats.c.tenant == self.tenant
+        )
+
+    async def detail(self, chat: UUID, *, ops: bool, operator: Operator = SHARED):
+        condition = self.scope(chat) if ops else chats.c.id == chat
         async with self.svc.engine.connect() as conn:
             row = (
                 (await conn.execute(select(*columns).where(condition)))
@@ -154,14 +172,14 @@ class Desk:
             )
             if not row:
                 raise LookupError
-            items = select(events).where(events.c.conversation == chat)
+            items = select(events).where(events.c.conversation == row["id"])
             if not ops:
                 items = items.where(events.c.role.in_(("customer", "agent", "desk")))
             history = (
                 await conn.execute(items.order_by(events.c.id.desc()).limit(500))
             ).all()
         case = (
-            dict(row)
+            visible(row, operator)
             if ops
             else {k: row[k] for k in ("awb", "brand", "status", "language")}
         )
@@ -174,31 +192,42 @@ class Desk:
                 "role": event.role,
                 "at": event.created,
                 "text": self.svc.cipher.decrypt(event.sealed).decode(),
+                **({"actor": event.actor} if ops else {}),
             }
             for event in reversed(history)
         ]
         return case
 
     async def act(
-        self, chat: UUID, action: str, text: str | None, submission: UUID | None = None
+        self,
+        chat: UUID,
+        action: str,
+        text: str | None,
+        submission: UUID | None = None,
+        operator: Operator = SHARED,
     ):
         svc = self.svc
         async with svc.engine.connect() as conn:
-            contact = await conn.scalar(
-                select(chats.c.contact).where(
-                    chats.c.id == chat, chats.c.tenant == self.tenant
+            found = (
+                await conn.execute(
+                    select(chats.c.id, chats.c.contact).where(self.scope(chat))
                 )
-            )
-        if not contact:
+            ).first()
+        if not found:
             raise LookupError
+        chat, contact = found
         async with svc.lock(contact), svc.engine.begin() as conn:
             if action == "reply" and await svc.already_sent(
                 conn, chat, "desk", submission
             ):
                 return
-            sealed = await conn.scalar(
-                select(chats.c.sealed).where(chats.c.id == chat).with_for_update()
-            )
+            sealed, owner = (
+                await conn.execute(
+                    select(chats.c.sealed, chats.c.owner)
+                    .where(chats.c.id == chat)
+                    .with_for_update()
+                )
+            ).one()
             session = Session.model_validate_json(svc.cipher.decrypt(sealed))
             if await svc.suppressed(conn, contact) or session.state in (
                 State.OPTED_OUT,
@@ -207,12 +236,28 @@ class Desk:
                 State.CLOSED,
             ):
                 raise Conflict("Conversation unavailable for takeover")
-            if action == "take" and not session.human:
+            other = session.human and owner not in (None, operator.name)
+            # Only a lead may move or end somebody else's takeover.
+            if other and (action == "reply" or not operator.can("lead")):
+                raise Conflict(f"{owner} is handling this conversation.")
+            if action == "take" and other:
+                await svc.record(
+                    conn,
+                    chat,
+                    "takeover",
+                    f"Desk control moved from {owner}.",
+                    actor=operator.name,
+                )
+            elif action == "take" and not session.human:
                 session.human = True
                 session.select(None)
                 session.state = State.HANDOFF
                 await svc.record(
-                    conn, chat, "takeover", "Desk took control. Automation paused."
+                    conn,
+                    chat,
+                    "takeover",
+                    "Desk took control. Automation paused.",
+                    actor=operator.name,
                 )
             elif action == "release" and session.human:
                 session.human = False
@@ -225,13 +270,22 @@ class Desk:
                 )
                 if session.outcome == "no_reply":
                     session.outcome = None
-                await svc.record(conn, chat, "release", "Automation resumed")
+                await svc.record(
+                    conn, chat, "release", "Automation resumed", actor=operator.name
+                )
             elif action == "reply" and session.human and text:
                 if FINANCE.search(text.casefold()):
                     raise Conflict(
                         "Refunds, discounts and free delivery cannot be offered."
                     )
-                await svc.record(conn, chat, "desk", text, submission)
+                await svc.record(
+                    conn, chat, "desk", text, submission, actor=operator.name
+                )
             else:
                 raise Conflict("Refresh the conversation and check who has control.")
             await svc.save(conn, chat, session)
+            await conn.execute(
+                update(chats)
+                .where(chats.c.id == chat)
+                .values(owner=operator.name if session.human else None)
+            )

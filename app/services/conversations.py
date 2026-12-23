@@ -74,6 +74,7 @@ class Conversations:
         role: str,
         text: str,
         submission: UUID | None = None,
+        actor: str | None = None,
     ):
         return await conn.scalar(
             insert(events)
@@ -82,6 +83,7 @@ class Conversations:
                 conversation=chat,
                 role=role,
                 submission=submission,
+                actor=actor,
                 created=self.clock(),
                 sealed=self.cipher.encrypt(text.encode()),
             )

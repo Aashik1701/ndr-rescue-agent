@@ -7,15 +7,18 @@ import {
   statuses,
   time,
   useFeed,
+  type Operator,
   type Shipment,
 } from "./api";
 import { Thread, Logo } from "./Thread";
+import { Queue } from "./Queue";
 type Inbox = {
   items: Shipment[];
   count: number;
   brands: string[];
   sync: string;
   pending: number;
+  operator: Operator;
   metrics: {
     eligible: number;
     opened: number;
@@ -112,6 +115,7 @@ export function Desk({ token }: { token: string }) {
   });
   const [offset, page] = useState(0);
   const [selected, select] = useState("");
+  const [view, show] = useState<"inbox" | "queue">("inbox");
   const { data, error, refresh, loading } = useFeed<Inbox>(
     base + "?" + new URLSearchParams({ ...filters, offset: String(offset) }),
     token,
@@ -140,20 +144,40 @@ export function Desk({ token }: { token: string }) {
         <Logo />
         <strong>Dellivery</strong>
         <span>Rescue desk</span>
+        <div className="views">
+          {(["inbox", "queue"] as const).map((v) => (
+            <button key={v} aria-pressed={view === v} onClick={() => show(v)}>
+              {v === "inbox" ? "Inbox" : "Queue"}
+            </button>
+          ))}
+        </div>
         <a href="/" className="pilot">
           Sandbox
         </a>
         <small title={data?.pending + " queued shipments"}>
           {error ? "Reconnecting" : "TMS · " + (data?.sync ?? "Starting")}
         </small>
-        <button onClick={logout}>Sign out</button>
+        <button
+          onClick={logout}
+          title={data && `${data.operator.name} · ${data.operator.role}`}
+        >
+          Sign out{data && " " + data.operator.name}
+        </button>
       </nav>
       {error && (
         <div className="feedback" role="alert">
           {error} <button onClick={() => refresh()}>Retry</button>
         </div>
       )}
-      {data ? (
+      {view === "queue" ? (
+        <Queue
+          token={token}
+          open={(id) => {
+            select(id);
+            show("inbox");
+          }}
+        />
+      ) : data ? (
         <>
           <Metrics metrics={data.metrics} />
           <Reach metrics={data.metrics} />
@@ -213,7 +237,9 @@ export function Desk({ token }: { token: string }) {
                       <em className={s.status}>
                         {s.remote_opt_out
                           ? "TMS opt-out " + s.remote_opt_out
-                          : statuses[s.status]}
+                          : s.status === "HUMAN" && s.owner
+                            ? "With " + s.owner
+                            : statuses[s.status]}
                       </em>
                     </button>
                   ))}
@@ -266,6 +292,7 @@ export function Desk({ token }: { token: string }) {
                 key={active}
                 id={active}
                 token={token}
+                operator={data.operator}
                 back={() => {
                   select("");
                   requestAnimationFrame(() =>

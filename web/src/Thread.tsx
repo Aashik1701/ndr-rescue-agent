@@ -9,6 +9,7 @@ import {
   useFeed,
   type Message,
   type Detail,
+  type Operator,
 } from "./api";
 import { useReceipt } from "./PilotInbox";
 export function Logo() {
@@ -35,10 +36,45 @@ const speakers: Record<string, string> = {
   desk: "Support team",
   customer: "Customer",
 };
+const steps: Record<string, string> = {
+  ndr: "Delivery failed",
+  dispatch: "Greeting sent (simulated)",
+  chat_delivery: "Greeting delivered (simulated)",
+  chat_open: "Chat opened (simulated)",
+  parse: "Understood as",
+  confirmation: "Customer agreed",
+  operation: "TMS request created",
+  tms: "TMS",
+  result: "Result",
+  takeover: "Takeover",
+  release: "Handed back",
+  handoff: "Sent to the desk",
+  opt_out: "Opted out",
+  recovery: "Recovery",
+  review: "Reviewed",
+  retention: "Data deleted",
+};
 function TimelineText({ event }: { event: Message }) {
+  if (event.role === "operation")
+    return (
+      <>
+        Saved before sending · key <code>{event.text.slice(0, 12)}…</code>
+      </>
+    );
   if (event.role !== "ndr") return <>{event.text}</>;
   try {
-    return <pre>{JSON.stringify(JSON.parse(event.text), null, 2)}</pre>;
+    const n = JSON.parse(event.text);
+    const failed = new Date(n.attempted_at).toLocaleString("en-IN");
+    return (
+      <pre>
+        {[
+          reasons[n.reason_code] ?? n.reason_code,
+          "Delivery failed " + failed,
+          "Reference " + n.ndr_id,
+          "Payment " + n.payment_mode,
+        ].join("\n")}
+      </pre>
+    );
   } catch {
     return <>{event.text}</>;
   }
@@ -90,10 +126,19 @@ function History({
                 className={(e.role === "customer") !== ops ? "mine" : ""}
               >
                 {(ops || timeline) && (
-                  <b>{speakers[e.role] || e.role.replaceAll("_", " ")}</b>
+                  <b>
+                    {speakers[e.role] ||
+                      steps[e.role] ||
+                      e.role.replaceAll("_", " ")}
+                    {e.actor && <span className="actor"> by {e.actor}</span>}
+                  </b>
                 )}
                 <TimelineText event={e} />
-                <time dateTime={e.at}>{time(e.at)}</time>
+                <time dateTime={e.at}>
+                  {timeline
+                    ? new Date(e.at).toLocaleTimeString("en-IN")
+                    : time(e.at)}
+                </time>
               </article>
             </div>
           );
@@ -111,11 +156,13 @@ export function Thread({
   token,
   back,
   changed,
+  operator,
 }: {
   id: string;
   token?: string;
   back?: () => void;
   changed?: () => void;
+  operator?: Operator;
 }) {
   const url = token ? base + "/" + id : "/api/chat/" + id;
   const { data: s, error, refresh } = useFeed<Detail>(url, token);
@@ -186,6 +233,10 @@ export function Thread({
       </div>
     );
   const human = s.status === "HUMAN";
+  const agent = operator?.role !== "viewer";
+  const other = !!s.owner && s.owner !== operator?.name;
+  const lead = operator?.role === "lead";
+  const mine = human && !other;
   const stopped = s.status === "OPTED_OUT";
   const closed =
     stopped || ["EXECUTING", "RESOLVED", "CLOSED"].includes(s.status);
@@ -205,19 +256,21 @@ export function Thread({
         </div>
         {token ? (
           <>
-            {!stopped && s.opening_id && (
+            {agent && !stopped && s.opening_id && (
               <a href={"/inbox/" + id} target="_blank" rel="noopener noreferrer">Pilot inbox ↗</a>
             )}
-            <a href={"/chat/" + id} target="_blank" rel="noopener noreferrer">
-              Open chat ↗
-            </a>
-            {!closed && (
+            {agent && (
+              <a href={"/chat/" + id} target="_blank" rel="noopener noreferrer">
+                Open chat ↗
+              </a>
+            )}
+            {agent && !closed && (!other || lead) && (
               <button
                 className="primary"
                 disabled={busy}
-                onClick={() => send(human ? "release" : "take")}
+                onClick={() => send(mine ? "release" : "take")}
               >
-                {human ? "Hand back" : "Take over"}
+                {mine ? "Hand back" : "Take over"}
               </button>
             )}
           </>
@@ -228,7 +281,9 @@ export function Thread({
       {token && (
         <>
           <div className="meta">
-            <em className={s.status}>{statuses[s.status]}</em>
+            <em className={s.status}>
+              {human && s.owner ? "With " + s.owner : statuses[s.status]}
+            </em>
             {reasons[s.reason]} · {languages[s.language]}
             {s.outcome && " · " + s.outcome.replaceAll("_", " ")}
             {s.remote_opt_out && " · TMS opt-out " + s.remote_opt_out}
@@ -292,7 +347,7 @@ export function Thread({
         </div>
       )}
       {!timeline &&
-        (stopped || (token && !human) ? (
+        (stopped || (token && !(mine && agent)) ? (
           <footer>
             {stopped
               ? "Messaging stopped"
@@ -300,7 +355,11 @@ export function Thread({
                 ? statuses[s.status]
                 : s.status === "HANDOFF"
                   ? "Waiting for a team member"
-                  : "Assistant active · Take over to reply"}
+                  : human
+                    ? `${s.owner ?? "The desk"} is handling this conversation`
+                    : agent
+                      ? "Assistant active · Take over to reply"
+                      : "Assistant active · Read only"}
           </footer>
         ) : (
           <form

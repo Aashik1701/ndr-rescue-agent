@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, Index, UniqueConstraint, func
+from sqlalchemy import DateTime, ForeignKey, Index, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base
@@ -12,6 +12,7 @@ class Conversation(Base):
     __tablename__ = "conversations"
     __table_args__ = (
         UniqueConstraint("tenant", "ndr", name="uq_tenant_ndr"),
+        UniqueConstraint("ref", name="uq_ref"),
         Index("ix_inbox", "tenant", "updated"),
         Index("ix_reminders", "due"),
         Index("ix_operation", "operation"),
@@ -43,6 +44,10 @@ class Conversation(Base):
     handoff: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     delivered: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     model_cost: Mapped[Decimal] = mapped_column(server_default="0")
+    owner: Mapped[str | None]
+    purged: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The id opens the customer's chat. Read-only operators receive this instead.
+    ref: Mapped[UUID] = mapped_column(server_default=text("gen_random_uuid()"))
 
 
 class Suppression(Base):
@@ -65,3 +70,10 @@ class Event(Base):
     submission: Mapped[UUID | None]
     role: Mapped[str]
     sealed: Mapped[bytes]
+    actor: Mapped[str | None]
+
+
+class KeyCheck(Base):
+    __tablename__ = "key_check"
+    name: Mapped[str] = mapped_column(primary_key=True)
+    fingerprint: Mapped[str]

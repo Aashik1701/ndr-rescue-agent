@@ -62,3 +62,14 @@ Additional local checks on 22 December 2026 IST
 | `npm --prefix web run build` | TypeScript and Vite passed |
 | `docker compose build app` | Image built without restarting the running service |
 | `.venv/bin/python scripts/eval.py` | Exit 1 with fake TMS. 300/300 outcomes, 294/300 strict, six known Hinglish mismatches. 64/64 paraphrases passed. See [evaluation](evaluation.md). |
+
+## Milestone 9
+
+- Operators authenticate with individual random tokens and three roles. Only SHA-256 digests are configured, which is safe for 256-bit random tokens and would not be for passwords. Single sign-on is out of scope. The shared token stops working once an individual entry exists.
+- The conversation UUID is also the customer's credential. Viewers receive a separate desk reference, so read access cannot become customer consent. Agents still receive the link for sandbox testing.
+- A write records `sent_at` just before it leaves. That separates "never sent" from "may have landed" when STOP cancels a pending request.
+- Recovery actions never create a TMS operation. Retry only makes the existing row due, so the read-back and idempotency rules still apply. Rejected rows are never replayed.
+- Starting with a different `OUTBOX_KEY` would change every contact hash and silently ignore stored opt-outs. The app now stores a keyed fingerprint and refuses to start on a mismatch.
+- A PostgreSQL session lock enforces the single-worker rule. Losing it turns the health check red. It does not stop work already running, where booking leases still prevent two workers claiming one booking.
+- Retention removes text and keeps the case row. Deleting the row would let the poller open the same NDR and message the customer again. The 90-day default is an assumption.
+- After a restore, every case is read back from the TMS before the app starts. Without this step a restored database could repeat a reminder, ignore a recent STOP or make a second booking.

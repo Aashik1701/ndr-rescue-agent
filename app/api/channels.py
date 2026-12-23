@@ -1,27 +1,47 @@
 import hmac
+import logging
 import os
-from typing import Literal
+import time
+from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from app.api.eval import Message
+from app.config.operators import Operator, identify
 from app.services.channel import dispatch, mailbox, receipt
 from app.services.desk import Conflict
+from app.services.pilot import measures
+from app.services.recovery import alerts
 from app.tms.client import TmsError, identifier
 
 router = APIRouter()
+log = logging.getLogger(__name__)
 
 
-def authenticate(request: Request):
-    token = os.getenv("OPS_TOKEN")
-    if not token or not hmac.compare_digest(
-        request.headers.get("Authorization", "").encode(), ("Bearer " + token).encode()
-    ):
+def authenticate(request: Request) -> Operator:
+    operator = identify(request.headers.get("Authorization", ""))
+    if operator is None:
+        log.warning("Operations sign-in rejected")
         raise HTTPException(401, "Sign in to the rescue desk")
+    return operator
 
 
+def require(role: str):
+    def check(operator: Annotated[Operator, Depends(authenticate)]) -> Operator:
+        if not operator.can(role):
+            raise HTTPException(403, f"This needs the {role} role")
+        return operator
+
+    return check
+
+
+Viewer = Annotated[Operator, Depends(authenticate)]
+Agent = Annotated[Operator, Depends(require("agent"))]
+Lead = Annotated[Operator, Depends(require("lead"))]
+
+# Every route here needs a token, even one that forgets to name a role.
 ops = APIRouter(prefix="/api/ops", dependencies=[Depends(authenticate)])
 
 
@@ -39,6 +59,7 @@ class DeskAction(BaseModel):
 @ops.get("/conversations")
 async def inbox(
     request: Request,
+    operator: Viewer,
     status: str = "",
     reason: str = "",
     language: str = "",
@@ -51,37 +72,99 @@ async def inbox(
         {"status": status, "reason": reason, "language": language, "brand": brand},
         q.strip(),
         offset,
+        operator,
     )
-    return {**result, "sync": state.intake.sync, "pending": len(state.intake.pending)}
+    return {
+        **result,
+        "sync": state.intake.sync,
+        "pending": len(state.intake.pending),
+        "operator": {"name": operator.name, "role": operator.role},
+    }
 
 
-async def detail(request, chat, ops):
+async def detail(request, chat, operator: Operator | None):
     try:
-        return await request.app.state.desk.detail(chat, ops=ops)
+        if operator is None:
+            return await request.app.state.desk.detail(chat, ops=False)
+        return await request.app.state.desk.detail(chat, ops=True, operator=operator)
     except LookupError:
         raise HTTPException(404, "Conversation unavailable") from None
 
 
 @ops.get("/conversations/{chat}")
-async def shipment(request: Request, chat: UUID):
-    return await detail(request, chat, True)
+async def shipment(request: Request, chat: UUID, operator: Viewer):
+    return await detail(request, chat, operator)
 
 
 @ops.post("/conversations/{chat}")
-async def change(request: Request, chat: UUID, body: DeskAction):
+async def change(request: Request, chat: UUID, body: DeskAction, operator: Agent):
     try:
-        await request.app.state.desk.act(chat, body.action, body.text, body.submission)
+        await request.app.state.desk.act(
+            chat, body.action, body.text, body.submission, operator
+        )
     except LookupError:
         raise HTTPException(404, "Conversation unavailable") from None
     except Conflict as exc:
         raise HTTPException(409, str(exc)) from None
-    return await detail(request, chat, True)
+    return await detail(request, chat, operator)
+
+
+@ops.get("/queue")
+async def queue(request: Request, operator: Viewer):
+    state = request.app.state
+    intake, now = state.intake, time.monotonic()
+    report = await state.recovery.queue(operator)
+    report["workers"] = {
+        "writes": {"seconds": now - intake.service.outbox.beat},
+        "reminders": {"seconds": now - intake.beat},
+    }
+    report["restarts"] = getattr(state, "restarts", 0)
+    report["intake"] = {"sync": intake.sync, "waiting": len(intake.pending)}
+    report["operator"] = {"name": operator.name, "role": operator.role}
+    report["alerts"] = alerts(report)
+    return report
+
+
+class QueueAction(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    action: Literal["retry", "check", "resolve"]
+    note: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+@ops.post("/queue/{identity}")
+async def recover(
+    request: Request,
+    identity: Annotated[str, Path(pattern=r"^[0-9a-f]{64}$")],
+    body: QueueAction,
+    operator: Lead,
+):
+    try:
+        await request.app.state.recovery.act(identity, body.action, body.note, operator)
+    except LookupError:
+        raise HTTPException(404, "Request unavailable") from None
+    except Conflict as exc:
+        raise HTTPException(409, str(exc)) from None
+    except TmsError:
+        raise HTTPException(503, "The TMS did not answer. Nothing changed.") from None
+    return await queue(request, operator)
+
+
+@ops.get("/pilot")
+async def pilot(
+    request: Request,
+    operator: Viewer,
+    start: AwareDatetime | None = None,
+    end: AwareDatetime | None = None,
+    brand: str = Query("", max_length=100),
+):
+    state = request.app.state
+    return await measures(state.conversations, state.desk.tenant, start, end, brand)
 
 
 @router.get("/api/chat/{chat}")
 async def customer(request: Request, chat: UUID):
     await dispatch(request.app.state.conversations, only=chat)
-    return await detail(request, chat, False)
+    return await detail(request, chat, None)
 
 
 @router.post("/api/chat/{chat}")
@@ -94,7 +177,7 @@ async def message(request: Request, chat: UUID, body: ChatMessage):
         raise HTTPException(404, "Conversation unavailable") from None
     except TmsError:
         raise HTTPException(503, "Please retry in a moment") from None
-    return await detail(request, chat, False)
+    return await detail(request, chat, None)
 
 
 class Receipt(BaseModel):
@@ -132,6 +215,7 @@ async def webhook(request: Request, body: dict):
         or not intake.key
         or not hmac.compare_digest(secret.encode(), supplied.encode())
     ):
+        log.warning("Webhook rejected")
         raise HTTPException(401, "Invalid webhook credentials")
     if body.get("event", body.get("type", "ndr.created")) != "ndr.created":
         raise HTTPException(422, "Expected ndr.created")

@@ -28,6 +28,21 @@ khana waqt nashta मुझे मेरा पार्सल फिर दो�
 """
 _WORDS = frozenset(_VOCABULARY.split())
 
+# Constant messages without data. Every other application log line is redacted.
+SAFE_LOGS = {
+    "app.services.outbox": (
+        "Outbox encryption key mismatch",
+        "Outbox recovery interrupted. Retrying shortly.",
+    ),
+    "app.api.channels": ("Operations sign-in rejected", "Webhook rejected"),
+    "app.main": ("Background worker failed. Restarting it.",),
+    "app.services.retention": ("Unreadable case not expired",),
+    "app.services.intake": (
+        "Unreadable case skipped",
+        "Expired customer text deleted",
+    ),
+}
+
 
 # Commas can delimit an address. Only accept complete help-only utterances
 # from a narrower vocabulary and emit a constant, never the input tokens.
@@ -98,10 +113,7 @@ def private_logs():
             or record.exc_info
             or record.stack_info
         ):
-            if record.name != "app.services.outbox" or record.msg not in (
-                "Outbox encryption key mismatch",
-                "Outbox recovery interrupted. Retrying shortly.",
-            ):
+            if record.msg not in SAFE_LOGS.get(record.name, ()):
                 record.msg = f"Redacted {record.levelname.lower()} event ({record.module}:{record.lineno})"
             record.args = ()
             record.exc_info = record.exc_text = record.stack_info = None

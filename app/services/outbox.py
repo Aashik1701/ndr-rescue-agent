@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import random
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -57,6 +58,7 @@ class Outbox:
         )
 
         self.contacts: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
+        self.beat = time.monotonic()
 
     def contact_lock(self, contact: str) -> asyncio.Lock:
         return self.contacts.setdefault(contact, asyncio.Lock())
@@ -128,6 +130,20 @@ class Outbox:
         except TimeoutError:
             return Result("pending", identity, "DEADLINE")
 
+    async def _mark_sent(self, identity: str, *claim) -> None:
+        """Record that the TMS may have seen this write, unless it was cancelled."""
+        async with self.engine.begin() as conn:
+            active = await conn.scalar(
+                update(table)
+                .where(
+                    table.c.identity == identity, table.c.status == "pending", *claim
+                )
+                .values(sent_at=func.now())
+                .returning(table.c.identity)
+            )
+        if not active:
+            raise TmsError("BOOKING_CLAIM_LOST", True)
+
     async def _book(
         self,
         row,
@@ -143,19 +159,11 @@ class Outbox:
                 raise TmsError("SLOT_EXPIRED", False)
 
         async def validate_dispatch() -> None:
-            # STOP can revoke a lease while a different worker waits for a token.
-            async with self.engine.connect() as conn:
-                active = await conn.scalar(
-                    select(table.c.identity).where(
-                        table.c.identity == row.identity,
-                        table.c.status == "pending",
-                        table.c.due == lease,
-                        table.c.due > func.now(),
-                    )
-                )
-            if not active:
-                raise TmsError("BOOKING_CLAIM_LOST", True)
             check_slot()
+            # STOP can revoke a lease while a different worker waits for a token.
+            await self._mark_sent(
+                row.identity, table.c.due == lease, table.c.due > func.now()
+            )
 
         async def reconcile() -> bool:
             try:
@@ -301,6 +309,7 @@ class Outbox:
                         identity,
                         priority,
                         expires_at,
+                        before_send=lambda: self._mark_sent(identity),
                     )
                 except TmsError as exc:
                     if not stop or not exc.retryable or exc.code == "RATE_LIMIT":
@@ -404,6 +413,7 @@ class Outbox:
         while True:
             try:
                 await self.drain()
+                self.beat = time.monotonic()
             except* (SQLAlchemyError, OSError, TimeoutError):
                 log.error("Outbox recovery interrupted. Retrying shortly.")
             await asyncio.sleep(2)

@@ -42,11 +42,11 @@ docker compose up --build -d --wait
 curl -fsS http://127.0.0.1:8000/api/health
 ```
 
-Open [the pilot](http://127.0.0.1:8000). Stop with `docker compose down`. Compose applies migrations on startup. Keep both secrets stable for an existing volume. Losing OUTBOX_KEY prevents recovery of pending writes.
+Open [the pilot](http://127.0.0.1:8000). Stop with `docker compose down`. Compose applies migrations on startup. Keep both secrets stable for an existing volume. Losing OUTBOX_KEY makes chats, pending writes and opt-outs unusable, and the app refuses to start with a different one.
 
 ## Chat and operations
 
-Open [Operations](http://localhost:8000/ops) and enter the local `OPS_TOKEN`. The tab keeps it in session storage. Every operations request requires bearer authentication. Choose a shipment and **Open chat**. Its private URL grants customer access. Never publish it. The homepage also accepts this link or the conversation UUID. **Take over** pauses automation and clears any unconfirmed action. **Hand back** resumes on the next message. Quick replies fill the composer for review. Send is explicit. Drafts and retry IDs survive errors and conversation switches in the same page, not reloads.
+Open [Operations](http://localhost:8000/ops) and enter the local `OPS_TOKEN`. For more than one person, give each their own token and role in `OPS_OPERATORS`, which disables the shared token ([how](docs/runbook.md#operators-and-tokens)). The tab keeps it in session storage. Every operations request requires bearer authentication. Choose a shipment and **Open chat**. Its private URL grants customer access. Never publish it. The homepage also accepts this link or the conversation UUID. **Take over** pauses automation and clears any unconfirmed action. **Hand back** resumes on the next message. Quick replies fill the composer for review. Send is explicit. Drafts and retry IDs survive errors and conversation switches in the same page, not reloads.
 
 Use a single app worker. Every three minutes after a scan, the worker polls open NDRs for `TMS_API_KEY`. Each new shipment needs a rate-limited opt-out check, so intake is gradual. Without this key automatic intake is disabled. For a webhook, send JSON `{"event":"ndr.created","data":{"awb":"..."}}` to `POST /webhooks/tms` with `X-Webhook-Token` matching `WEBHOOK_TOKEN`. The server re-fetches the NDR. For URL-only senders a token query parameter is supported, but avoid this anywhere URLs may be logged. Local Compose does not register a public webhook.
 
@@ -139,6 +139,8 @@ Compose builds the frontend and serves it from one FastAPI worker. Keep one repl
 
 With Docker running and the PostgreSQL image cached, `uv run python -m scripts.sandbox_check --confirm-booking` creates a fresh sandbox tenant, a test shipment and **one real sandbox booking**. It runs both evaluation routes in-process with temporary PostgreSQL and checks the TMS date and slot. It leaves the remote sandbox booking in place. See [decisions and run evidence](docs/decisions.md).
 
-Remaining gaps include external webhook delivery, a full hosted backlog run, individual operator attribution, independent review, restore testing and measured delivery outcomes.
+The **Queue** view shows waiting, failed and uncertain TMS requests. See the [runbook](docs/runbook.md) for recovery, secrets, backup and restore, [Milestone 9](docs/milestone-9.md) for what was tested, and [pilot measures](docs/pilot-measures.md) for definitions.
+
+Remaining gaps include external webhook delivery, a full hosted backlog run, independent review, `OUTBOX_KEY` rotation, automatic alerts and measured delivery outcomes.
 
 See [Milestone 7 verification](docs/milestone-7.md) for local recovery tests, the accelerated backlog and the opt-in hosted sandbox journeys.

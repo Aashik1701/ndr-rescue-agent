@@ -7,6 +7,7 @@ from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.agent.machine import IST
+from app.db.conversations import KeyCheck
 from app.db.outbox import OutboxRow
 from app.main import app
 from app.services.conversations import Conversations, chats, events, stops
@@ -27,7 +28,9 @@ async def engine(postgres):
     db = create_async_engine(postgres, hide_parameters=True)
     try:
         async with db.begin() as conn:
-            await conn.execute(delete(OutboxRow))
+            # Each test brings its own key, so start without data from another one.
+            for table in (OutboxRow, events, chats, stops, KeyCheck):
+                await conn.execute(delete(table))
         yield db
     finally:
         await db.dispose()

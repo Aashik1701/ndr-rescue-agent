@@ -42,6 +42,23 @@ def retry_seconds(header: str | None) -> float:
     return 60
 
 
+def applied(result: Shipment, action: str, body: dict) -> bool:
+    """Whether the shipment already shows the effect of this write."""
+    match action:
+        case "reattempt":
+            return result.matches_booking(body)
+        case "address":
+            return all(getattr(result.address, k, None) == v for k, v in body.items())
+        case "payment-mode":
+            return result.payment_mode == "PREPAID_PENDING"
+        case "rto":
+            return result.status == "RTO_CONFIRMED"
+        case "opt-out":
+            return result.opted_out
+        case _:
+            return False
+
+
 class TmsClient:
     """One instance per process. API keys are supplied per request."""
 
@@ -250,23 +267,7 @@ class TmsClient:
             raise TmsError("CORRUPT_OPERATION", False)
 
         def accepted(result: Shipment) -> bool:
-            if result.awb != awb:
-                return False
-            match action:
-                case "reattempt":
-                    return result.matches_booking(body)
-                case "address":
-                    return all(
-                        getattr(result.address, k, None) == v for k, v in body.items()
-                    )
-                case "payment-mode":
-                    return result.payment_mode == "PREPAID_PENDING"
-                case "rto":
-                    return result.status == "RTO_CONFIRMED"
-                case "opt-out":
-                    return result.opted_out
-                case _:
-                    return False
+            return result.awb == awb and applied(result, action, body)
 
         return await self._request(
             key,

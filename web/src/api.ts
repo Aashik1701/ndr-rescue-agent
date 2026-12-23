@@ -1,5 +1,21 @@
 import { useEffect, useState, useRef } from "react";
-export const base = "/api/ops/conversations";
+export const ops = "/api/ops";
+export const base = ops + "/conversations";
+export type Operator = { name: string; role: "viewer" | "agent" | "lead" };
+export const actions: Record<string, string> = {
+  reattempt: "Book re-attempt",
+  address: "Change address",
+  "payment-mode": "Switch to prepaid",
+  rto: "Return to sender",
+  "opt-out": "Record opt-out",
+};
+export function age(seconds: number | null) {
+  if (seconds === null) return "—";
+  if (seconds < 90) return Math.max(0, Math.round(seconds)) + "s";
+  if (seconds < 5400) return Math.round(seconds / 60) + "m";
+  if (seconds < 172800) return Math.round(seconds / 3600) + "h";
+  return Math.round(seconds / 86400) + "d";
+}
 export const languages: Record<string, string> = {
   en: "English",
   hi: "Hindi",
@@ -39,8 +55,16 @@ export type Shipment = {
   receipt_delivered?: boolean;
   remote_opt_out?: "pending" | "confirmed" | "rejected" | null;
   updated: string;
+  owner?: string | null;
+  purged?: string | null;
 };
-export type Message = { id: number; role: string; text: string; at: string };
+export type Message = {
+  id: number;
+  role: string;
+  text: string;
+  at: string;
+  actor?: string | null;
+};
 export type Detail = Shipment & { events: Message[]; outcome?: string };
 export function logout() {
   sessionStorage.removeItem("ops");
@@ -72,7 +96,7 @@ export async function request<T>(
     );
   return res.json();
 }
-export function useFeed<T>(url: string, token?: string) {
+export function useFeed<T>(url: string, token?: string, every = 4000) {
   const [data, set] = useState<T>();
   const [loaded, loadedUrl] = useState("");
   const revision = useRef(0);
@@ -99,14 +123,14 @@ export function useFeed<T>(url: string, token?: string) {
         if (!ctl.signal.aborted)
           fail(e instanceof Error ? e.message : "Connection lost");
       }
-      if (!ctl.signal.aborted) timer = window.setTimeout(poll, 4000);
+      if (!ctl.signal.aborted) timer = window.setTimeout(poll, every);
     }
     void poll();
     return () => {
       ctl.abort();
       clearTimeout(timer);
     };
-  }, [url, token, version]);
+  }, [url, token, version, every]);
   function reload(next?: T) {
     revision.current++;
     if (next) set(next);

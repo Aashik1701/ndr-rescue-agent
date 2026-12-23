@@ -1,9 +1,11 @@
 import asyncio
 import json
 import logging
+import time
 from collections import deque
 from datetime import timedelta
 
+from cryptography.fernet import InvalidToken
 from sqlalchemy import select, update
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -11,6 +13,7 @@ from app.agent.machine import Session, State
 from app.config.brands import policy_for
 from app.services.channel import dispatch
 from app.services.conversations import Conversations, chats, events, operations
+from app.services.retention import purge
 from app.tms.client import TmsError
 from app.tms.contracts import Ndr
 from app.tms.identity import tenant_hash
@@ -35,6 +38,8 @@ class Intake:
         self.delivery_cursor = None
         self.sync = "Starting" if key else "Disabled"
         self.wake = asyncio.Event()
+        self.beat = time.monotonic()
+        self.retention: timedelta | None = None
 
     async def hydrate(self):
         """Project pre-migration encrypted sessions without sending retroactive messages."""
@@ -162,44 +167,57 @@ class Intake:
             lock = svc.lock(contact)
             if lock.locked():
                 continue
-            async with lock, svc.engine.begin() as conn:
-                row = (
+            try:
+                await self.advance(chat, contact, lock, now)
+            except (InvalidToken, ValueError, KeyError):
+                # One damaged case must not stop reminders for everybody else.
+                log.error("Unreadable case skipped")
+        self.beat = time.monotonic()
+
+    async def advance(self, chat, contact, lock, now):
+        svc = self.service
+        async with lock, svc.engine.begin() as conn:
+            row = (
+                await conn.execute(
+                    select(chats).where(chats.c.id == chat).with_for_update()
+                )
+            ).first()
+            if not row or await svc.suppressed(conn, contact):
+                return
+            session = Session.model_validate_json(svc.cipher.decrypt(row.sealed))
+            session.restrict(policy_for(row.brand))
+            if session.state == State.EXECUTING:
+                result = (
                     await conn.execute(
-                        select(chats).where(chats.c.id == chat).with_for_update()
+                        select(operations.c.status, operations.c.error).where(
+                            operations.c.identity == session.identity
+                        )
                     )
                 ).first()
-                if not row or await svc.suppressed(conn, contact):
-                    continue
-                session = Session.model_validate_json(svc.cipher.decrypt(row.sealed))
-                session.restrict(policy_for(row.brand))
-                if session.state == State.EXECUTING:
-                    result = (
-                        await conn.execute(
-                            select(operations.c.status, operations.c.error).where(
-                                operations.c.identity == session.identity
-                            )
-                        )
-                    ).first()
-                    if not result or result.status == "pending":
-                        continue
-                    reply = session.complete(result.status, result.error)
-                    await svc.record(conn, chat, "result", result.status)
-                elif row.due and row.due <= now:
-                    reply = session.on_silence()
-                    await conn.execute(
-                        update(chats)
-                        .where(chats.c.id == chat)
-                        .values(due=now + svc.interval if reply else None)
+                if not result or result.status == "pending":
+                    return
+                reply = session.complete(result.status, result.error)
+                await svc.record(conn, chat, "result", result.status)
+            elif row.due and row.due <= now:
+                reply = session.on_silence()
+                await conn.execute(
+                    update(chats)
+                    .where(chats.c.id == chat)
+                    .values(due=now + svc.interval if reply else None)
+                )
+                if session.outcome == "no_reply":
+                    await svc.record(
+                        conn, chat, "handoff", "No reply after one reminder"
                     )
-                    if session.outcome == "no_reply":
-                        await svc.record(
-                            conn, chat, "handoff", "No reply after one reminder"
-                        )
-                else:
-                    continue
-                await svc.save(conn, chat, session)
-                if reply and not session.human:
-                    await svc.record(conn, chat, "agent", reply)
+            else:
+                return
+            await svc.save(conn, chat, session)
+            if reply and not session.human:
+                await svc.record(conn, chat, "agent", reply)
+
+    async def expire(self):
+        if self.retention and await purge(self.service, self.retention):
+            log.warning("Expired customer text deleted")
 
     async def delivery_check(self):
         svc = self.service
@@ -251,6 +269,7 @@ class Intake:
     async def run(self):
         async with asyncio.TaskGroup() as group:
             group.create_task(self.repeat(self.tick, 3))
+            group.create_task(self.repeat(self.expire, 3600))
             if self.key:
                 group.create_task(self.repeat(self.poll, 180))
                 group.create_task(self.backfill())

@@ -823,3 +823,133 @@ nav small::before {
     flex-wrap: wrap;
   }
 }
+
+.views {
+  display: flex;
+  gap: 4px;
+}
+.views [aria-pressed="true"] {
+  background: #ffffff2b;
+}
+.actor {
+  font-weight: 400;
+  text-transform: none;
+  color: var(--muted);
+}
+.queue {
+  width: 94%;
+  margin: 20px auto;
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+}
+.queue section,
+.queue dl {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  margin: 0 0 16px;
+}
+.queue h2 {
+  padding: 16px 18px 4px;
+}
+.queue ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.queue dl {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  padding: 14px 18px;
+  gap: 14px;
+}
+.queue dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.queue dd {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+.queue .alerts,
+.queue .calm {
+  border-radius: 10px;
+  padding: 12px 18px;
+  margin-bottom: 16px;
+}
+.alerts {
+  background: #fce3de;
+  color: #7f2620;
+  font-weight: 600;
+}
+.calm {
+  background: #d6f5e7;
+  color: #086049;
+}
+.work > li {
+  padding: 14px 18px;
+  border-top: 1px solid var(--line);
+}
+.work li > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+.work small {
+  margin-left: auto;
+}
+.work p {
+  padding: 6px 0;
+}
+.work .finding {
+  color: #192f36;
+  font-weight: 600;
+}
+.work form {
+  margin-top: 8px;
+}
+.work form input {
+  flex: 1;
+}
+.state {
+  justify-self: auto;
+}
+.state.uncertain,
+.state.failed,
+.state.blocked {
+  background: #fce3de;
+  color: #952c28;
+}
+.scroll {
+  overflow-x: auto;
+}
+.queue table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.queue :is(th, td) {
+  text-align: left;
+  vertical-align: top;
+  padding: 10px 18px;
+  border-top: 1px solid var(--line);
+  white-space: nowrap;
+}
+.queue tbody th {
+  white-space: normal;
+  min-width: 240px;
+}
+.queue th small {
+  font-weight: 400;
+}
+@media (max-width: 760px) {
+  .queue dl {
+    grid-template-columns: 1fr 1fr;
+  }
+  .desk nav small {
+    display: none;
+  }
+}
