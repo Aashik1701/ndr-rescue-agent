@@ -1,0 +1,16 @@
+--- a/app/nlu/rules.py
++++ b/app/nlu/rules.py
+@@ -151,9 +151,10 @@
+ # at the reader. Roman "bewakoof" is a pilot brand, so it is never abuse by itself.
+ ABUSE = re.compile(
+     r"\b(?:brainless|morons?|imbeciles?|nikamm[aeio]n?|nalayak|kaamchor)\b|निकम्म|नालायक"
+-    r"|\byou (?:are|guys are|people are|all are|lot are) (?:(?:all|just|such|really|a|bunch|pack|of|total|complete) )*(?:clowns?|donkeys?)\b"
+-    r"|\b(?:clowns|donkeys) you (?:all )?are\b"
+-    r"|गध(?:ा|े|ी) (?:हो|हैं आप)|(?:तुम|आप) (?:(?:सब|लोग|सारे|एकदम|बिल्कुल) )*गध(?:ा|े|ी)(?!\S)"
++    r"|\byou (?:are|guys are|people are|all are|lot are) (?:(?:all|just|such|really|a|bunch|pack|of|total|complete) )*(?:clowns?|donkeys?)(?=\s*(?:[,.;!?]|$))"
++    r"|\b(?:clowns|donkeys) you (?:all )?are(?=\s*(?:[,.;!?]|$))"
++    r"|गध(?:ा|े|ी) (?:हो|हैं) (?:तुम|आप)"
++    r"|(?:तुम|आप) (?:(?:सब|लोग|सारे|एकदम|बिल्कुल) )*गध(?:ा|े|ी)(?: (?:हो|हैं))?(?=\s*(?:[,.;!?।]|$))"
+     r"|"
+     r"बेकार|पागल|बेवकूफ|பயனற்ற|முட்டாள(?:்|ுங்க|்கள்)|தொல்லை|\b(?:idiots?|useless|hell|stupid|fuck\w*|bastard|bekaar|bekar|pagal|chutiya|bakwaas)\b"
+ )

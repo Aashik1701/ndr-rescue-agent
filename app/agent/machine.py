@@ -249,6 +249,7 @@ class Session(BaseModel):
         model: Model | None = None,
     ) -> str | None:
         t = raw.lower().replace("’", "'").strip()
+        t = re.sub(r"\b(don|can|won|didn|doesn)t\b", r"\1't", t)
         stop = rules.requests_opt_out(t)
         if stop:
             self.apply_language_fallback()
@@ -289,15 +290,33 @@ class Session(BaseModel):
             self.state = State.AWAITING_INTENT
             self.select(None)
             return self.text("finance")
-        if rules.NEGATED_ACTION.search(t):
+        confirming = self.state == State.AWAITING_CONFIRM
+        # Read what the customer still wants after ruling options out.
+        wanted = rules.drop_rejected(t, confirming=confirming)
+        declined = self.awaiting_interest and rules.NO.fullmatch(t)
+        self.awaiting_interest = False
+        refusal = rules.REFUSAL.search(wanted)
+        payment = rules.PAY.search(wanted)
+        try:
+            timed = any(rules.schedule(t, now.date()))
+        except (ValueError, OverflowError):
+            timed = True
+        address = rules.mentions_address(
+            t, self.state in (State.AWAITING_ADDRESS, State.AWAITING_PINCODE)
+        )
+        if (
+            confirming
+            and rules.HOLD.search(t)
+            and not (refusal or payment or timed or address)
+        ):
             self.select(None)
             self.state = State.AWAITING_INTENT
             return self.text("redirect")
-        declined = self.awaiting_interest and rules.NO.fullmatch(t)
-        self.awaiting_interest = False
-        refusal = rules.REFUSAL.search(t)
-        payment = rules.PAY.search(t)
-        if (refusal and payment) or ((refusal or payment) and rules.SCHEDULE.search(t)):
+        if (
+            (refusal and payment)
+            or ((refusal or payment) and rules.SCHEDULE.search(wanted))
+            or (refusal and timed and rules.DELIVER.search(wanted))
+        ):
             self.select(None)
             self.state = State.AWAITING_INTENT
             return self.text("redirect")
@@ -305,20 +324,23 @@ class Session(BaseModel):
             return self.simple_proposal("rto")
         if payment:
             return self.simple_proposal("payment-mode")
-        if rules.ADDRESS.search(t) or (
+        if address or (
             self.action == "address"
             and (t.isdecimal() or re.match(r"^[a-z]?-?\d+[, ]", t))
         ):
             return await self.address(raw, check)
-        if re.search(r"\bnot (?:today|tomorrow|morning|afternoon|evening)\b", t):
-            self.fields.clear()
+        if re.search(r"\bnot (?:today|tomorrow)\b", t):
+            self.fields.pop("date", None)
+        if re.search(r"\bnot (?:\w+ )?(?:morning|afternoon|evening)\b", t):
+            self.fields.pop("slot", None)
         try:
             day, slot = rules.schedule(t, now.date())
         except (ValueError, OverflowError):
             return self.schedule(now, None, None, invalid=True)
         if (
             slot
-            or rules.SCHEDULE.search(t)
+            or rules.SCHEDULE.search(wanted)
+            or (rules.DELIVER.search(wanted) and not rules.OFF_TOPIC.search(t))
             or (
                 day
                 and (
@@ -338,6 +360,10 @@ class Session(BaseModel):
                 and rules.restates_slot(t)
             )
             return self.schedule(now, day, slot, confirm=confirm)
+        if wanted != t and not rules.ABUSE.search(t):
+            self.select(None)
+            self.state = State.AWAITING_INTENT
+            return self.text("redirect")
         if rules.ABUSE.search(t):
             self.select(None)
             self.state = State.CLOSED

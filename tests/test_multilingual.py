@@ -620,7 +620,9 @@ async def test_safe_reply_cancels_pending_action_without_inference(lang, text, k
     [
         ("en", "You are all just a bunch of clowns"),
         ("en", "Absolute morons, every one"),
+        ("en", "Donkeys you are!"),
         ("hi", "तुम सब गधे हो"),
+        ("hi", "गधे हैं आप लोग"),
         ("hi", "कितने निकम्मे लोग हैं"),
         ("hinglish", "Tum log bilkul nikamme ho"),
     ],
@@ -638,7 +640,11 @@ async def test_insults_close_politely_and_clear_the_proposal(lang, text):
     [
         "I ordered a clown costume",
         "You are sending me two clowns and a donkey toy, right?",
+        "The clowns you are sending are broken",
+        "You are clowns supplier, right?",
         "मेरे पार्सल में गधे का खिलौना है",
+        "तुम गधे का खिलौना लाओ",
+        "खिलौने में गधे हो तो बताना",
         "Mera Bewakoof ka order kahan hai",
     ],
 )

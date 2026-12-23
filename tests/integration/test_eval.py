@@ -1,12 +1,16 @@
 import asyncio
+import json
 from uuid import uuid4
 
 import httpx
 import pytest
 from sqlalchemy import select
 
+from app.agent.templates import say
 from app.main import app
+from app.nlu.model import Model, Settings
 from app.services.conversations import chats
+from tests.fake_tms import event
 
 ROOT = "/api/eval/conversations"
 KEY = "private-test-key"
@@ -129,7 +133,6 @@ async def test_invalid_inputs_and_disabled_hooks(api, monkeypatch):
 async def test_native_hook_consent_after_restart(
     api, lang, message, confirmation, marker
 ):
-    from tests.fake_tms import event
 
     web, fake, restart = api
     row = event("A")
@@ -147,11 +150,7 @@ async def test_native_hook_consent_after_restart(
 
 
 async def test_provider_hook_only_proposes_and_records_cost(api, engine, monkeypatch):
-    import json
-
     from app.agent.machine import Session
-    from app.nlu.model import Model
-    from tests.fake_tms import event
 
     web, fake, _ = api
     row = event("A")
@@ -464,3 +463,111 @@ async def test_stop_after_sunday_and_corrected_slot(api):
     assert [r.url.path for r in fake.requests if r.method == "POST"] == [
         "/v1/shipments/A/opt-out"
     ]
+
+
+@pytest.mark.parametrize(
+    "first,second,secret_word",
+    [
+        ("Can someone help, I'm lost", "Still lost, some guidance please", "lost"),
+        ("ज़रा मदद करेंगे, कुछ समझ नहीं आ रहा", "बताइए, मैं क्या करूँ", "समझ"),
+        ("Yaar thodi help chahiye", "Kuch samajh nahi aa raha, guide karo", "samajh"),
+        ("கொஞ்சம் உதவி வேணும்", "என்ன செய்வது தெரியல, வழி காட்டுங்க", "தெரியல"),
+    ],
+)
+async def test_help_timeouts_hand_off_without_writes_after_restart(
+    api, first, second, secret_word
+):
+    web, fake, restart = api
+    # Address cases never reach the provider, so use one that may.
+    fake.ndrs["A"] = {**event("A"), "reason_code": "COD_NOT_READY"}
+    prompts = []
+
+    def timeout(request):
+        prompts.append(json.loads(request.content)["messages"][-1]["content"])
+        raise httpx.ReadTimeout("offline")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(timeout)) as http:
+        model = Model(
+            http,
+            Settings(
+                provider="https://model.test/v1", key="test", model="test", price=1
+            ),
+        )
+        app.state.conversations.model = model
+        chat = (await start(web))["conversation_id"]
+        assert len(await send(web, chat, first)) == 1
+        restart()
+        app.state.conversations.model = model
+        assert len(await send(web, chat, second)) == 1
+        assert len(prompts) == 2 and all(secret_word not in p for p in prompts)
+        # The desk owns the case now. Consent and further help do nothing.
+        assert await send(web, chat, "yes") == []
+        assert await send(web, chat, second) == []
+        assert len(prompts) == 2
+    assert not [r for r in fake.requests if r.method == "POST"]
+    assert len(await send(web, chat, "STOP")) == 1
+    posts = [r.url.path for r in fake.requests if r.method == "POST"]
+    assert posts == ["/v1/shipments/A/opt-out"]
+
+
+@pytest.mark.parametrize(
+    "lang,insult",
+    [
+        ("en", "You are such brainless clowns"),
+        ("hi", "तुम सब निकम्मे हो"),
+        ("hinglish", "Tum log bilkul nikamme ho"),
+        ("ta", "நீங்க முட்டாளுங்க!"),
+    ],
+)
+async def test_abuse_closes_pending_action_without_writes_after_restart(
+    api, lang, insult
+):
+    web, fake, restart = api
+    chat = (await start(web))["conversation_id"]
+    assert await send(web, chat, "pay online")
+    restart()
+    assert await send(web, chat, insult) == [say(lang, "close")]
+    restart()
+    assert await send(web, chat, "yes") == []
+    # The English "yes" also switched the reply language.
+    assert await send(web, chat, "🤔") == [say("en", "handoff")]
+    assert await send(web, chat, "yes") == []
+    assert not [r for r in fake.requests if r.method == "POST"]
+    assert len(await send(web, chat, "STOP")) == 1
+    assert await send(web, chat, insult) == []
+    posts = [r.url.path for r in fake.requests if r.method == "POST"]
+    assert posts == ["/v1/shipments/A/opt-out"]
+
+
+async def test_stop_beats_abuse_and_negated_stop_does_not_opt_out(api):
+    web, fake, _ = api
+    a = (await start(web))["conversation_id"]
+    await send(web, a, "Don't stop my delivery, you morons")
+    assert not fake.applied
+    await send(web, a, "Stop messaging me, you brainless clowns")
+    posts = [r.url.path for r in fake.requests if r.method == "POST"]
+    assert posts == ["/v1/shipments/A/opt-out"]
+
+
+async def test_everyday_replies_write_once_or_not_at_all_after_restart(api):
+    web, fake, restart = api
+    posts = lambda: [r for r in fake.requests if r.method == "POST"]
+    chat = (await start(web))["conversation_id"]
+    await send(web, chat, "send it back and bring it tomorrow evening")
+    await send(web, chat, "yes")
+    await send(web, chat, "tomorrow evening")
+    restart()
+    # A question, a condition and a hesitation are not consent.
+    for reply in ("is this right", "ok but only after lunch", "no wait"):
+        await send(web, chat, reply)
+        await send(web, chat, "tomorrow evening")
+    assert not posts()
+    await send(web, chat, "tomorrow evening")
+    await send(web, chat, "not evening, morning please")
+    restart()
+    await asyncio.gather(*(send(web, chat, "great, please go ahead") for _ in range(3)))
+    assert [r.url.path for r in posts()] == ["/v1/shipments/A/reattempt"]
+    body = json.loads(posts()[0].content)
+    assert (body["date"], body["slot"]) == ("2026-12-23", "morning")
+    await send(web, chat, "delete my number from your records")
+    assert [r.url.path for r in posts()][1:] == ["/v1/shipments/A/opt-out"]

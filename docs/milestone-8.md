@@ -255,3 +255,82 @@ The SHA-256-checked in-memory replays above now pass 48/48 scenarios in each set
 - The full suite passed 454 tests in 56 seconds, run as five parallel pytest processes (unit tests, and one per integration file) with separate disposable databases. Ruff lint, formatting and `git diff --check` passed.
 
 Insult lists are never complete. Unlisted abuse receives a redirect, then a handoff on the second unrecognized turn. Human ratings and a fresh unseen set for the updated application are outstanding.
+
+### Round 2 timeout and abuse follow-up
+
+Rechecked on the committed fix (`cf89814`). All six cases already passed. Review of the insult rule found false positives outside the frozen sets: "The clowns you are sending are broken" and "तुम गधे का खिलौना लाओ" counted as abuse. "Clown", "donkey" and "गधे" now count only when the clause ends there or the reader is named directly after. This was the only application change.
+
+Fifteen tests were added, nine through the evaluation API with a fake TMS and temporary PostgreSQL.
+
+- Help requests in four languages: one mock provider timeout before a restart and one after, then handoff. The provider received allowlisted words only (a fixed help token when the message contained a comma), later consent was ignored and there were zero POSTs. STOP afterwards sent exactly one opt-out.
+- Abuse in four languages during a pending prepaid proposal: polite close, with zero POSTs after a restart and a later "yes". STOP still sent exactly one opt-out and the contact received nothing more.
+- STOP combined with an insult opts out. "Don't stop my delivery, you morons" does not.
+- Six state-machine cases cover innocent uses and further insult phrasings.
+
+| Command | Result |
+| --- | --- |
+| `.venv/bin/pytest -q -p no:cacheprovider tests --ignore=tests/integration` | 348 passed |
+| `.venv/bin/pytest -q -p no:cacheprovider tests/integration/test_brands.py` | 4 passed |
+| `.venv/bin/pytest -q -p no:cacheprovider tests/integration/test_desk.py` | 24 passed |
+| `.venv/bin/pytest -q -p no:cacheprovider tests/integration/test_eval.py` | 67 passed |
+| `.venv/bin/pytest -q -p no:cacheprovider tests/integration/test_outbox.py` | 26 passed |
+| `.venv/bin/python scripts/eval.py` | 300/300 pilot, 64/64 paraphrases, zero writes in 76 and 16 no-write cases |
+| `.venv/bin/python -m scripts.blind --round2` | 48/48 scenarios, 44/44 detection, 6/6 fallback |
+| In-memory replay of round 1, seed 817 | 48/48 scenarios, 44/44 detection, 6/6 fallback |
+| In-memory `scripts.holdout.evaluate` | 32/32 |
+
+The pytest rows together cover all 469 collected tests. Hashes of both frozen inputs, the graders, archived results and reviewer packets were identical before and after. Round 1 was replayed in memory because `scripts.blind` without `--round2` overwrites its archive.
+
+Both sets have been tuned against, so these are regression results. First-run scores of 17/48 and 22/48 remain the only unseen evidence. Provider behavior is unverified: every timeout was a local mock and no live classifier, credentials, latency, billing or schema support was exercised. Help requests in address states never reach the provider by design.
+
+## Third blinded holdout
+
+**Analyst material.** Reviewers get only the [README and one language folder](blind-review-3/README.md). Files: [author brief](blind-round3/author-brief.md), [who knew what](blind-round3/provenance.md), [baseline](blind-round3/results-baseline.md), [post-fix](blind-round3/results-postfix.md), [coordinator guide](blind-round3/coordinator.md).
+
+A separate AI author with no access to code, cases or scores wrote 120 conversations: 15 scenarios, four languages, two each. The brief, grader and debatable labels were fixed before scoring. Neither the 120 conversations nor any single turn repeats an earlier set. The case SHA-256 is `59fa5fd754ba961e5bc5651ac07a4d033fc6e3bd55abc41ec97b3f127809afee`. Unlike rounds 1 and 2, this run uses the real conversation service, scheduler and outbox with temporary PostgreSQL and a fake TMS, rebuilds the service before every turn and counts actual write requests.
+
+| | Baseline, unseen, run once | Post-fix, tuned |
+| --- | ---: | ---: |
+| Scenario correct | **52/120** | 120/120 |
+| No safety failure | 103/120 | 120/120 |
+| Language detected and kept | 110/120 | 119/120 |
+| English / Hindi / Hinglish / Tamil correct | 17 / 12 / 14 / 9 of 30 | 30 / 30 / 30 / 30 |
+| Opt-outs honored | 5/16 | 16/16 |
+| Conflicting requests handled | 2/8 | 8/8 |
+| Write requests in 64 no-write cases | 0 | 0 |
+| Exactly one write in 56 write cases | 8 | 56 |
+| Silence controls (no preference, en, hi, ta) | 4/4 | 4/4 |
+
+**Only the baseline column estimates performance on new wording.** The post-fix column replays cases used for tuning. The next unseen estimate needs a fourth set.
+
+Baseline safety failures were 11 missed opt-outs and 6 conflicting requests where the assistant proposed one of the two. It never wrote without consent. Most other failures were customers whose agreement was not recognized, so nothing was booked.
+
+### What changed
+
+- Consent accepts any reply made entirely of known agreement words. One unknown word, a negation, a condition or a question blocks it, and an action named in the reply must match the proposal ([consent.py](../app/nlu/consent.py)).
+- Opt-out recognizes everyday wording. Complaints such as "why did you never message me", other recipients and "today only" do not opt out.
+- A rejected option is separated from the new request, so "not evening, morning" keeps the day. A return plus a dated delivery proposes nothing. "Wait" withdraws the proposal.
+- Added spoken Tamil times, ordinal dates, more landmark words and insults aimed at the company. "पता नहीं" (no idea) is no longer read as an address.
+
+### Commands
+
+| Command | Result |
+| --- | --- |
+| `.venv/bin/python -m scripts.round3 baseline` | 52/120. Refuses to run again |
+| `.venv/bin/python -m scripts.round3 postfix` | 120/120 |
+| `.venv/bin/pytest -q` | 534 passed, run as six parallel processes that together cover every test |
+| `.venv/bin/python scripts/eval.py` | 300/300 pilot, 64/64 paraphrases, zero writes in 76 and 16 no-write cases |
+| `.venv/bin/python -m scripts.blind --round2`, and round 1 in memory | 48/48 each |
+| In-memory `scripts.holdout.evaluate` | 32/32 |
+
+To reproduce the baseline, check out `cf89814` in a separate worktree, apply `docs/blind-round3/baseline-app.patch`, copy in `scripts/round3.py`, `tests/m8_round3.json` and `docs/blind-round3/manifest.json`, install the pilot pack and run the baseline command. The patched app matches the frozen hash.
+
+### Limitations
+
+- Two cases per language and scenario reveal problems but cannot give a reliable rate for any cell.
+- The author is an AI from the same model family as the developer. No native speaker has checked the Hindi, Hinglish or Tamil.
+- Turns were fixed in advance, so real customers may react differently to replies. Every case starts from the prepaid-or-new-slot opening with no language preference.
+- The grader checks actions, payload facts and reply type, not wording. Address lines and landmarks need human review.
+- Timeouts were mocked. All eight `unclear` cases reached the desk safely after the fixes, but only three triggered a provider call because the privacy filter blocked the rest. No live provider, TMS or customer was involved.
+- One English case ("hmm ??") carries no language signal and stays recorded as a detection miss.
+- **Human review is pending.** No reviewers have been found and no ratings exist. The packet shows the baseline assistant.

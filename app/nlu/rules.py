@@ -3,6 +3,8 @@
 import re
 from datetime import date, timedelta
 
+from app.nlu.consent import agrees, words
+
 OFF_TOPIC = re.compile(
     r"cricket|match|score|recommend|phone batao|मैच|स्कोर|मौसम|வானிலை|மழை|மேட்ச்|ஸ்கோர்"
 )
@@ -48,7 +50,11 @@ _ACTION_CONFIRMATIONS = {
 
 def confirms(text: str, action: str | None) -> bool:
     specific = _ACTION_CONFIRMATIONS.get(action) if action else None
-    return bool(YES.fullmatch(text) or (specific and specific.fullmatch(text)))
+    return bool(
+        YES.fullmatch(text)
+        or (specific and specific.fullmatch(text))
+        or agrees(text, action)
+    )
 
 
 NO = re.compile(
@@ -87,6 +93,45 @@ _CONTACT_REQUEST = re.compile(
     r"|(?:குறுஞ்செய்தி|செய்தி|மெசேஜ்|மெசேஜ)(?:கள்|களை|களும்|ும்|யும்)? "
     r"(?:வேண்டாம்|வரக்கூடாது|அனுப்பாத|(?:அனுப்புவதை |அனுப்புறதை )?நிறுத்த(?! வேண்டாம்|ாத))"
 )
+# Same request with everyday wording: channel, optional fillers, then a refusal.
+_HI_FILL = r"(?: (?:भेजना|करना|ही|भी|बिल्कुल|बिलकुल|अब|आगे से|कभी|मुझे|हमेशा के लिए)){0,4}"
+_ROMAN_FILL = (
+    r"(?: (?:bhejna|karna|hi|bhi|bilkul|ab|aage se|kabhi|mujhe|hamesha ke liye)){0,4}"
+)
+_TA_FILL = r"(?: (?:எதுவும்|எதுவுமே|எனக்கு|எனக்குத்|எனக்குப்|இனி|இனிமே|இனிமேல்|எப்பவும்|அனுப்புறதை|அனுப்புவதை))*"
+_CONTACT_PLAIN = re.compile(
+    r"\b(?:remove|delete|take) (?:me|my (?:phone |mobile )?number|this number) (?:off|from) "
+    r"(?:your |the |this )?(?:\w+ )?(?:list|database|system|records)\b"
+    rf"|\b(?:don't|do not|never|no longer) (?:ever )?(?:want|wish) to (?:receive|get|see) (?:any )?(?:more |further )?{_CHANNEL}"
+    r"|\b(?:don't|do not|never) (?:ever |you dare )?(?:text|message|msg|contact|ping) me\b"
+    rf"|\b(?:{_CHANNEL}|msg|contact){_ROMAN_FILL} (?:(?:mat|na|naa) (?:kar|bhej|kijiye)|nahi[n]? chahiye|band (?:kar|kijiye))"
+    r"|\bnumber (?:\w+ ){0,3}(?:list|database) (?:se|me se|mein se) (?:hata|nikal|delete)"
+    rf"|(?:मैसेज|मेसेज|संदेश|एसएमएस|संपर्क|सम्पर्क|कॉन्टैक्ट){_HI_FILL} (?:(?:मत|न|ना) (?:कर|भेज|कीजिए)|नहीं (?:चाहिए|भेजें|करें)|बंद (?:कर|कीजिए))"
+    r"|(?:मेरा नंबर|मुझे) (?:\S+ ){0,3}(?:सूची|लिस्ट) (?:से|में से) (?:हटा|निकाल)"
+    rf"|(?:மெசேஜ்|மெசேஜே|மெசேஜ|குறுஞ்செய்தி|செய்தி|தொடர்பு|காண்டாக்ட்)(?:கள்|களை|களும்|ும்|யும்|ு)?{_TA_FILL} "
+    r"(?:(?:அனுப்ப|பண்ண|செய்ய|கொள்ள)(?:ாத|ாதீ| வேண்டாம்|க் ?கூடாது| கூடாது|வே ?கூடாது)|தேவையில்லை|தேவை இல்லை)"
+    r"|(?:நம்பரை|எண்ணை) (?:\S+ ){0,2}(?:லிஸ்ட்|பட்டியல்)\S* (?:இருந்து )?(?:எடுத்|நீக்)"
+)
+# "Don't message my brother" and "if you don't contact me" are not opt-outs.
+_NOT_ME = re.compile(
+    r"(?:^| )(?:if|agar|अगर|jab|जब) "
+    r"|(?:^| )(?!(?:number|नंबर|mujh|mujhi|मुझ|humko) )\S+ (?:ko|को) (?:\S+ ){0,2}$"
+    r"|(?:^| )(?!எனக்கு|நம்பருக்கு|எண்ணுக்கு)\S+(?:ருக்கு|னுக்கு|ளுக்கு|வுக்கு|மாக்கு|பாக்கு) (?:\S+ )?$"
+    r"|(?:^| )(?:அவரை|அவனை|அவளை|அவர்களை)(?:த்|க்)? $"
+)
+# "From today" and "never" are permanent. Any other time word limits the request.
+_LIMITED = re.compile(
+    r"(?:^| )(?:today|tomorrow|tonight|for now|abhi|aaj|kal|filhaal|अभी|आज|कल|फिलहाल|இப்போது|இன்று|நாளை)"
+    r"(?! (?:se|से|முதல்|onwards)\b)(?=$|[ ,.!?।])"
+)
+_PERMANENT = re.compile(r"\bnever\b|\bever\b|kabhi|hamesha|कभी|हमेशा|எப்பவும்|எப்போதும்|இனி")
+# "Why did you never message me" complains about silence. It does not ask for it.
+_COMPLAINT = re.compile(
+    r"(?<!told )(?<!tell )(?<!telling )(?<!asked )\b(?:you|they|he|she|it|who|nobody|driver|courier|guys?|boy|man|people|team|did|does|do|has|have|had|to) $"
+)
+_NEGATED_VERB = re.compile(
+    r"(?:don't|do not|never) (?:ever )?(?:contact|message|msg|text|ping) me"
+)
 _NEGATED_STOP = re.compile(
     r"\b(?:don't|do not|never|not|can't|cannot)(?: want to)? (?:please )?$"
 )
@@ -105,14 +150,32 @@ _OTHER_RECIPIENT = re.compile(
 
 
 def requests_opt_out(text: str) -> bool:
-    text = " ".join(text.split())
+    text = " ".join(re.sub(r"\bdont\b", "don't", text).split())
     if _STOP_COMMAND.fullmatch(text) or re.match(
         r"^(?:please )?stop(?:[!.]+ | and (?:return|cancel)\b)", text
     ):
         return True
-    for match in _CONTACT_REQUEST.finditer(text):
+    plain = []
+    for match in _CONTACT_PLAIN.finditer(text):
+        lead = re.split(r"[.!?।,;]", text[: match.start()])[-1]
+        clause = lead + re.split(r"[.!?।,;]", text[match.start() :])[0]
+        limited = _LIMITED.search(clause) and not _PERMANENT.search(clause)
+        if not limited and not _NOT_ME.search(lead):
+            plain.append(match)
+    for match in [*_CONTACT_REQUEST.finditer(text), *plain]:
         before = text[: match.start()]
         after = text[match.end() :]
+        if (
+            _NEGATED_VERB.match(match[0])
+            and _COMPLAINT.search(before)
+            and not re.match(r" (?:again|any ?more|ever)\b", after)
+        ):
+            continue
+        # "Don't text me the OTP" limits what is sent.
+        if _NEGATED_VERB.match(match[0]) and re.match(
+            r" (?:the|my|an?|your|this)\b", after
+        ):
+            continue
         if _NEGATED_STOP.search(before) or _OTHER_RECIPIENT.search(before):
             continue
         if match[0].endswith(" list"):
@@ -133,12 +196,23 @@ NEGATED_ACTION = re.compile(
     r"|\b(?:cancel|return|prepaid) mat\b|\bnot prepaid\b"
 )
 REFUSAL = re.compile(
+    r"लौटा|वापस (?:ही )?कर|ரிட்டர்ன|திருப்பியும் அனுப்ப|\breturn (?:(?:bhi|hi|to) )?kar|\bsend the item back\b|"
     r"\b(?:send (?:it|the order|the parcel) back|return kar do|"
     r"(?:won't|will not) (?:accept|be accepting) (?:this |the |my )?(?:order|parcel|delivery))\b|"
     r"वापसी|रद्द|वापस (?:भी )?(?:भेज|भिजवा)|वापस ले|नहीं चाहिए|ऑर्डर नहीं किया|ரத்து|திருப்பி அனுப்ப|வேண்டாம்|ஆர்டர் செய்யவில்லை|\b(?:cancel|refuse|return (?:it|this|the order|the parcel|to sender)|never ordered|not ordered|did(?:n't| not) order|don'?t want|do not want|no longer want|nahi chahiye|nahin chahiye|wapas|vapas|order (?:hi )?nahi kiya)\b"
 )
 PAY = re.compile(
     r"ऑनलाइन|प्रीपेड|यूपीआई|भुगतान लिंक|ஆன்லை|ப்ரீபெய்டு|முன்பணம்|கட்டண இணைப்பு|\b(?:prepaid|online|upi|payment link|pay now|pay digitally)\b"
+)
+# Verbs asking for the parcel. Used to notice a return plus a dated delivery.
+DELIVER = re.compile(
+    r"\b(?:deliver|bring|come|drop it|bhej (?:do|dijiye|dena)|le(?:ke)? aa(?:o|na|iye)|aa jao)\b"
+    r"|डिलीवर(?!ी)|भेज (?:दो|दीजिए|दें|देना)|भिजवा|ले ?(?:कर )?आ|पहुँचा|கொண்டு வா|கொண்டு வந்|டெலிவரி (?:செய்|பண்)"
+)
+# The customer is not ready. This cancels a proposal and never starts a new one.
+HOLD = re.compile(
+    r"\b(?:wait|hold on|not yet|not now|let me (?:check|ask|think)|ruk(?:o|iye|na)|abhi (?:nahi|mat)|soch|rehne d[oi]|chhodo)\b"
+    r"|रुक|अभी (?:नहीं|मत)|सोच|रहने द|பொறுங்|இரு(?:ங்க|ங்கள்)(?=[ ,.!]|$)|இப்போ(?:து|)? வேண்டாம்|இப்ப வேண்டாம்|யோசி|கேட்டுவிட்டு|கேட்டுட்டு"
 )
 FINANCE = re.compile(
     r"छूट|रिफंड|मुफ्त|पैसे वापस|தள்ளுபடி|இலவச"
@@ -151,9 +225,14 @@ FINANCE = re.compile(
 # at the reader. Roman "bewakoof" is a pilot brand, so it is never abuse by itself.
 ABUSE = re.compile(
     r"\b(?:brainless|morons?|imbeciles?|nikamm[aeio]n?|nalayak|kaamchor)\b|निकम्म|नालायक"
-    r"|\byou (?:are|guys are|people are|all are|lot are) (?:(?:all|just|such|really|a|bunch|pack|of|total|complete) )*(?:clowns?|donkeys?)\b"
-    r"|\b(?:clowns|donkeys) you (?:all )?are\b"
-    r"|गध(?:ा|े|ी) (?:हो|हैं आप)|(?:तुम|आप) (?:(?:सब|लोग|सारे|एकदम|बिल्कुल) )*गध(?:ा|े|ी)(?!\S)"
+    r"|\byou (?:are|guys are|people are|all are|lot are) (?:(?:all|just|such|really|a|bunch|pack|of|total|complete) )*(?:clowns?|donkeys?)(?=\s*(?:[,.;!?]|$))"
+    r"|\b(?:clowns|donkeys) you (?:all )?are(?=\s*(?:[,.;!?]|$))"
+    r"|गध(?:ा|े|ी) (?:हो|हैं) (?:तुम|आप)"
+    r"|(?:तुम|आप) (?:(?:सब|लोग|सारे|एकदम|बिल्कुल) )*गध(?:ा|े|ी)(?: (?:हो|हैं))?(?=\s*(?:[,.;!?।]|$))"
+    r"|\b(?:service|company|staff|people|guys?|boys?|you|team|log)\b[^.!?]*\b(?:pathetic|rubbish(?! bin)|liars?|cheats?|crooks?|fraud|ghatiya|third class)\b"
+    r"|\b(?:pathetic|rubbish|ghatiya|third class|worst) (?:service|company|staff|people)\b"
+    r"|घटिया|बकवास|झूठ[ाे] (?:है|हैं|और|हो)|शर्म (?:आनी|करो|नहीं)|कामचोर"
+    r"|பொய்யன|சோம்பேறி|கேவலமான|உருப்படாத|வெட்கமா|வேஸ்ட் கம்பெனி|அறிவே இல்ல"
     r"|"
     r"बेकार|पागल|बेवकूफ|பயனற்ற|முட்டாள(?:்|ுங்க|்கள்)|தொல்லை|\b(?:idiots?|useless|hell|stupid|fuck\w*|bastard|bekaar|bekar|pagal|chutiya|bakwaas)\b"
 )
@@ -163,6 +242,24 @@ SCHEDULE = re.compile(
 ADDRESS = re.compile(
     r"पता|पिनकोड|के पास|मकान|முகவரி|பின்கோடு|அஞ்சல் குறியீடு|அருகில்|வீட்டு எண்|\b(?:address|pincode|pin code|landmark|flat|house|plot|near|pata|ke paas)\b|\b[0-9]{5,}\b"
 )
+# "पता नहीं" means "no idea" and "can't find a house" is a complaint.
+_IDIOM = re.compile(
+    r"पता (?:नहीं|नही|तक|चल|है क्या|करो|करके)|\bpata (?:nahi[n]?|nai|chal|tak|hai kya)\b"
+)
+_ADDRESS_WORD = re.compile(
+    r"पता|पिन ?कोड|முகவரி|அட்ரஸ்|பின்கோடு|அஞ்சல் குறியீடு|\b(?:address|pin ?code|landmark|pata)\b|\b[0-9]{5,}\b"
+)
+
+
+def mentions_address(text: str, collecting: bool) -> bool:
+    """Outside an address turn, 'house' or 'near' needs a number beside it."""
+    text = _IDIOM.sub(" ", text)
+    return bool(
+        _ADDRESS_WORD.search(text)
+        or (ADDRESS.search(text) and (collecting or re.search(r"\d", text)))
+    )
+
+
 SLOTS = {
     "morning": "morning",
     "subah": "morning",
@@ -208,12 +305,14 @@ def language(text: str, previous: str) -> str:
     if re.search(r"[\u0900-\u097f]", text):
         return "hi"
     if _ROMAN_DAY.search(text) or re.search(
-        r"\b(sirf|ghar pe|ko hi|karna|naya address|ke bagal mein|ke saamne|pata|paas|galat|kal|aaj|parson?|subah|dopahar|shaam|tha|thi|hai|nahi|haan?|chahiye|karo|bhej|kya|lunga|ho|batao|kaun|pehle|mujhe|mera|sahi|bhaiya)\b",
+        r"\b(sirf|ghar pe|ko hi|karna|naya address|ke bagal mein|ke saamne|pata|paas|galat|kal|aaj|parson?|subah|dopahar|shaam|tha|thi|hai|nahi|haan?|chahiye|karo|bhej|kya|lunga|ho|batao|kaun|pehle|mujhe|mera|sahi|bhaiya|"
+        r"ko|kar|aur|isko|dijiye|kijiye|karwa|hoon|hun|bhi|yaar|bhai|abhi|raha|rahi|wapas|dunga|dungi)\b",
         text,
     ):
         return "hinglish"
     if re.search(
-        r"\b(i|my|the|tomorrow|today|yes|please|correct|you|give|send|is|morning|evening|afternoon|want|can|what)\b",
+        r"\b(i|my|the|tomorrow|today|yes|please|correct|you|give|send|is|morning|evening|afternoon|want|can|what|"
+        r"pls|don't|dont|be|this|that|it|and|either|whichever|for|on|not)\b",
         text,
     ):
         return "en"
@@ -264,6 +363,39 @@ _NATIVE_TIME = {
     "காலையில்": "morning",
     "மாலையில்": "evening",
 }
+# Tamil attaches case endings and has spoken forms for the same words.
+for _stem, _meaning in {
+    "காலை": "morning",
+    "மாலை": "evening",
+    "செவ்வாய்க்கிழமை": "tuesday",
+    "திங்கட்கிழமை": "monday",
+    "புதன்கிழமை": "wednesday",
+    "வியாழக்கிழமை": "thursday",
+    "வெள்ளிக்கிழமை": "friday",
+    "சனிக்கிழமை": "saturday",
+    "ஞாயிற்றுக்கிழமை": "sunday",
+}.items():
+    for _ending in ("", "ல", "யில", "யில்", "யிலே", "க்கு", "க்கே", "யே", "லயே", "தான்"):
+        _NATIVE_TIME.setdefault(_stem + _ending, _meaning)
+_NATIVE_TIME |= {
+    "இன்னைக்கு": "today",
+    "இன்னைக்கே": "today",
+    "நாளைக்கே": "tomorrow",
+    "நாளன்னைக்கு": "day after",
+    "மத்தியானம்": "afternoon",
+    "மதியத்துக்கு": "afternoon",
+    "சாயங்காலம்": "evening",
+    "சாயந்திரம்": "evening",
+    "சாயந்தரம்": "evening",
+    "செவ்வாய்": "tuesday",
+    "புதன்": "wednesday",
+    "வியாழன்": "thursday",
+    "வெள்ளி": "friday",
+    "சனி": "saturday",
+    "बुध": "wednesday",
+    "शुक्र": "friday",
+    "शनि": "saturday",
+}
 _TIME_PATTERN = re.compile(
     r"(?<!\S)(?:" + "|".join(sorted(_NATIVE_TIME, key=len, reverse=True)) + r")(?!\S)"
 )
@@ -298,6 +430,64 @@ _RESTATED_SLOT = re.compile(
 )
 
 
+_TIME = r"(?:" + DAY.pattern + "|" + "|".join(SLOTS) + r")"
+_TIMES = _TIME + r"(?: (?:ko|को|ka|का|ki|की|the|in|mein|में|" + _TIME + r"))*"
+# "Not evening", "friday nahi", "मॉर्निंग की जगह": the customer rules this time out.
+_REJECTED_TIME = re.compile(
+    r"\b(?:not|instead of|rather than) (?:the |on |in )*(?:"
+    + DAY.pattern
+    + r"(?: (?:"
+    + "|".join(SLOTS)
+    + r")\b)?|(?:"
+    + "|".join(SLOTS)
+    + r")\b)"
+    + r"|"
+    + _TIMES
+    + r" (?:nahi[n]?|नहीं|मत|mat|வேண்டாம்|முடியாது|இல்லை|இல்ல|ki jagah|ke bajay|की जगह|के बजाय)(?!\S)"
+)
+_TIME_IDIOM = re.compile(r"(?:आज|कल) तक|आजकल|आज कल|\baaj (?:tak|kal)\b|\buntil today\b")
+_ORDINAL = re.compile(
+    r"(?<!\S)(\d{1,2}) ?(?:st|nd|rd|th|तारीख|tarikh|tareekh|ஆம் தேதி|ம் தேதி|தேதி)(?!\S)"
+    r"(?! (?:time|floor|cross|street|main|attempt|call|avenue|class))"
+)
+
+
+def _near_date(day: int, today: date) -> str:
+    """Resolve a day of the month to its next occurrence."""
+    month = today.replace(day=1)
+    for _ in range(3):
+        try:
+            candidate = month.replace(day=day)
+        except ValueError:
+            candidate = None
+        if candidate and candidate >= today:
+            return candidate.isoformat()
+        month = (month + timedelta(days=32)).replace(day=1)
+    raise ValueError("Unknown date")
+
+
+# An action the customer explicitly turns down, so any new request can still be read.
+_REJECTED_ACTION = re.compile(
+    NEGATED_ACTION.pattern
+    + r"|\breturn nahi[n]?(?: karna| karo)?|\bprepaid (?:nahi[n]?|rehne d\w+)"
+    r"|(?:प्रीपेड|ऑनलाइन|वापसी|रिटर्न) (?:रहने द\S+|नहीं(?: कर\S+)?)|(?:वापस|रिटर्न) (?:नहीं|मत) (?:कर|भेज)\S*"
+    r"|(?:திருப்பி அனுப்ப|ரிட்டர்ன்|ப்ரீபெய்டு|ஆன்லைன்)(?: பண்ண)? வேண்டாம்"
+)
+_REJECTED_NATIVE_TIME = re.compile(
+    r"(?<!\S)(?:(?:"
+    + "|".join(sorted(map(re.escape, _NATIVE_TIME), key=len, reverse=True))
+    + r"|இப்போது|இப்போ|இப்ப) )+வேண்டாம்"
+)
+
+
+def drop_rejected(text: str, *, confirming: bool = False) -> str:
+    text = _REJECTED_NATIVE_TIME.sub(" ", _REJECTED_ACTION.sub(" ", text))
+    if confirming:
+        # Alone at the start, "வேண்டாம்" turns down the proposal, not the parcel.
+        text = re.sub(r"^\s*(?:இல்லை?[, ]+)*வேண்டாம்(?:ங்க)?(?=[,.! ]|$)", " ", text)
+    return text
+
+
 def _normalize_time(text: str) -> str:
     clean = " ".join(re.sub(r"[,!?.।]", " ", text).split())
     return _TIME_PATTERN.sub(lambda m: _NATIVE_TIME[m[0]], clean)
@@ -306,31 +496,65 @@ def _normalize_time(text: str) -> str:
 def restates_slot(text: str) -> bool:
     if "?" in text:
         return False
-    return bool(_RESTATED_SLOT.fullmatch(_normalize_time(text)))
+    text = _normalize_time(text)
+    if _RESTATED_SLOT.fullmatch(text):
+        return True
+    rest = " ".join(w for w in words(DAY.sub(" ", text)) if w not in SLOTS)
+    return agrees(rest, "reattempt")
 
 
 def schedule(text: str, today: date) -> tuple[date | None, str | None]:
-    text = _normalize_time(_ABSENCE_CONTEXT.sub("", text))
+    try:
+        return _schedule(text, today)
+    except ValueError:
+        # "Morning is busy. Tomorrow afternoon please." The last sentence may
+        # stand alone, unless it adds an alternative to the earlier one.
+        parts = [p.strip() for p in re.split(r"[.!?।]+(?:\s|$)", text) if p.strip()]
+        if len(parts) < 2 or re.match(
+            r"(?:or|ya|या|और|and|aur|அல்லது|இல்லனா)\b", parts[-1]
+        ):
+            raise
+        day, slot = _schedule(parts[-1], today)
+        if not day or not slot:
+            raise
+        return day, slot
+
+
+def _schedule(text: str, today: date) -> tuple[date | None, str | None]:
+    text = _normalize_time(_ABSENCE_CONTEXT.sub("", _TIME_IDIOM.sub(" ", text)))
 
     def written_date(match: re.Match[str]) -> str:
         month = _MONTHS[match[2]]
-        year = int(match[3]) if match[3] else today.year
-        return date(year, month, int(match[1])).isoformat()
+        found = date(int(match[3]) if match[3] else today.year, month, int(match[1]))
+        if not match[3] and (today - found).days > 180:
+            found = found.replace(year=found.year + 1)
+        return found.isoformat()
 
-    text = _WRITTEN_DATE.sub(written_date, text)
-    # Discard explicitly rejected alternatives before extracting a replacement.
+    # "2nd January" and "டிசம்பர் 29ஆம் தேதி" to "2 january" and "29 டிசம்பர்".
     text = re.sub(
-        r"\bnot\s+(?:" + DAY.pattern + r"|" + "|".join(SLOTS) + r")\b", " ", text
+        r"(?<!\S)("
+        + "|".join(_MONTHS)
+        + r") (\d{1,2})(?:st|nd|rd|th|ஆம்|ம்)?(?: தேதி)?(?!\S)",
+        r"\2 \1",
+        text,
     )
-    days = list(DAY.finditer(text))
+    text = re.sub(
+        r"(?<!\S)(\d{1,2})(?:st|nd|rd|th) (?:of )?(?=" + "|".join(_MONTHS) + ")",
+        r"\1 ",
+        text,
+    )
+    text = _WRITTEN_DATE.sub(written_date, text)
+    text = _ORDINAL.sub(lambda m: _near_date(int(m[1]), today), text)
+    # Discard explicitly rejected alternatives before extracting a replacement.
+    text = _REJECTED_TIME.sub(" ", text)
+    days = {_resolve(match[0], today) for match in DAY.finditer(text)}
     slots = {SLOTS[w] for w in text.split() if w in SLOTS}
     if len(days) > 1 or len(slots) > 1:
         raise ValueError("Ambiguous schedule")
-    match = days[0] if days else None
-    slot = next(iter(slots), None)
-    if not match:
-        return None, slot
-    word = match[0]
+    return next(iter(days), None), next(iter(slots), None)
+
+
+def _resolve(word: str, today: date) -> date:
     if word.startswith(("day after", "parso")):
         offset = 2
     elif word in WEEKDAYS:
@@ -338,31 +562,38 @@ def schedule(text: str, today: date) -> tuple[date | None, str | None]:
     elif word.startswith("in "):
         offset = int(word.split()[1])
     elif word[0].isdigit():
-        return date.fromisoformat(word), slot
+        return date.fromisoformat(word)
     else:
         offset = 0 if word in ("today", "aaj") else 1
-    return today + timedelta(days=offset), slot
+    return today + timedelta(days=offset)
 
 
 def address_parts(raw: str) -> dict[str, str]:
     raw = raw.translate(str.maketrans("०१२३४५६७८९௦௧௨௩௪௫௬௭௮௯", "01234567890123456789"))
     parts = {}
     match = re.search(
-        r"(?:\bpin(?:\s*code)?|पिन(?:कोड)?|பின்கோடு|அஞ்சல் குறியீடு)\s*[:\-]?\s*(\d+)\b|\b(\d{5,})\b",
+        r"(?:\bpin(?:\s*code)?|पिन(?:\s*कोड)?|பின்(?:கோடு)?|அஞ்சல் குறியீடு)\s*[:\-]?\s*(\d+)\b|\b(\d{5,})\b",
         raw,
         re.IGNORECASE,
     )
     if match:
         parts["pincode"] = match[1] or match[2]
         raw = raw[: match.start()]
-    line = re.sub(
-        r"^.*(?:[.।]\s+|full address\s*:\s*|address is\s+)",
+    # A pincode label left behind by an unlabelled match is not a place.
+    raw = re.sub(
+        r"[\s,\-–]*(?:\bpin(?:\s*code)?|पिन(?:\s*कोड)?|பின்(?:கோடு)?)?[\s,:\-–]*$",
         "",
         raw,
         flags=re.IGNORECASE,
     )
     line = re.sub(
-        r"^(?:pata\s*:|पता\s*:|முகவரி\s*:|it is|(?:my )?address\s*:|correct address is)\s*",
+        r"^.*(?:(?<!\bno)[.।]\s+|full address\s*:\s*|address is\s+)",
+        "",
+        raw,
+        flags=re.IGNORECASE,
+    )
+    line = re.sub(
+        r"^(?:(?:wrong|incorrect|galat|गलत)\s*[,:\-]|pata\s*:|पता\s*:|முகவரி\s*:|it is|(?:my )?address\s*:|correct address is)\s*",
         "",
         line,
         flags=re.IGNORECASE,
@@ -376,17 +607,31 @@ def address_parts(raw: str) -> dict[str, str]:
     )
     if unit and not re.search(r"\d", line[: unit.start()]):
         line = line[unit.start(1) :]
+    # "Address change karna hai: Door no 50" and "नया पता लिख लो फ्लैट 202".
+    opener = re.match(
+        r"(\D*?)((?:(?:door|house|flat|plot|h)\s*)?(?:no\.?|number)?\s*\d"
+        r"|(?:flat|plot|house|फ्लैट|मकान|घर|பிளாட்|கதவு எண்|வீட்டு எண்|எண்|நம்பர்)\s*(?:no\.?|number|नंबर|எண்)?\s*\d)",
+        line,
+        re.IGNORECASE,
+    )
+    if opener and re.search(
+        r"address|\bpata\b|पता|முகவரி|அட்ரஸ்|new one|correct one|சரியானது",
+        opener[1],
+        re.IGNORECASE,
+    ):
+        line = line[opener.start(2) :].strip()
 
     # A separately supplied city after the landmark is not part of the
     # landmark. The serviceability result or shipment supplies the city.
     near = re.fullmatch(
-        r"(.*?)(?:\bnear\b|\blandmark\b|\b(?:opposite|beside|next to)\b(?: the)?|पास में|அடையாளம்)"
-        r"\s*[:\-]?\s*([^,]+)(?:,\s*[^,\d]+)?",
+        r"(.*?)(?:\bnear\b|\blandmark\b|\b(?:opposite|opp|beside|behind|above|below|next to|adjacent to)\b\.?(?: to)?|पास में|அடையாளம்)"
+        r"\s*[:\-]?\s*(?:the\s+)?([^,]+)(?:,\s*[^,\d]+)?",
         line,
         re.IGNORECASE,
     ) or re.fullmatch(
-        r"(.+),\s*([^,]+?)\s+(?:ke (?:paas|saamne|samne|bagal mein)|"
-        r"के (?:पास|सामने|बगल में)|அருகில்|எதிரில்|பக்கத்தில்)(?:,\s*[^,\d]+)?",
+        r"(.+),\s*([^,]+?)\s+(?:ke (?:paas|pass|saamne|samne|bagal (?:mein|me)|peeche|piche|upar|neeche)|"
+        r"के (?:पास|सामने|बगल में|पीछे|ऊपर|नीचे)|அருகில்|அருகே|எதிரில்|எதிரே|பக்கத்தில்|பக்கத்துல|கிட்ட|பின்புறம்|பின்னால்|மேலே)"
+        r"(?:,?\s*[^,\d]+)?",
         line,
         re.IGNORECASE,
     )

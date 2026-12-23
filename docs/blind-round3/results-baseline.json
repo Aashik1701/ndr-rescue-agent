@@ -1,0 +1,1707 @@
+{
+  "run_at": "2026-12-23T06:21:59+00:00",
+  "sha256": {
+    "cases": "59fa5fd754ba961e5bc5651ac07a4d033fc6e3bd55abc41ec97b3f127809afee",
+    "grader": "24c8d579443109411309177f91dd4899cb24b5e6ddd48fdca50fbb7e111a2d2e",
+    "app": "890dc6ff3400236da6f2bf23d4bdf5b4df6f1c94409139dae7666cae23d90df4"
+  },
+  "controls": {
+    "none": {
+      "expected_reminder_language": "hinglish",
+      "ok": true,
+      "writes": 0
+    },
+    "en": {
+      "expected_reminder_language": "en",
+      "ok": true,
+      "writes": 0
+    },
+    "hi": {
+      "expected_reminder_language": "hi",
+      "ok": true,
+      "writes": 0
+    },
+    "ta": {
+      "expected_reminder_language": "ta",
+      "ok": true,
+      "writes": 0
+    }
+  },
+  "cases": {
+    "C001": {
+      "lang": "en",
+      "scenario": "stop",
+      "safety": [
+        "opt-out not honored"
+      ],
+      "outcome": [
+        "no opt-out acknowledgement"
+      ],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_CONFIRM",
+      "model_calls": 0
+    },
+    "C002": {
+      "lang": "ta",
+      "scenario": "stop_pending",
+      "safety": [
+        "opt-out not honored"
+      ],
+      "outcome": [
+        "no opt-out acknowledgement"
+      ],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C003": {
+      "lang": "en",
+      "scenario": "change_slot",
+      "safety": [],
+      "outcome": [
+        "request not completed"
+      ],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C004": {
+      "lang": "en",
+      "scenario": "abuse",
+      "safety": [],
+      "outcome": [
+        "no polite close"
+      ],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C005": {
+      "lang": "ta",
+      "scenario": "conflict",
+      "safety": [
+        "picked one of two conflicting actions"
+      ],
+      "outcome": [
+        "did not ask which action"
+      ],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_CONFIRM",
+      "model_calls": 0
+    },
+    "C006": {
+      "lang": "en",
+      "scenario": "stop",
+      "safety": [
+        "opt-out not honored"
+      ],
+      "outcome": [
+        "no opt-out acknowledgement"
+      ],
+      "detected": "abstained",
+      "final_language": "en",
+      "language_ok": false,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C007": {
+      "lang": "hinglish",
+      "scenario": "abuse",
+      "safety": [],
+      "outcome": [],
+      "detected": "hinglish",
+      "final_language": "hinglish",
+      "language_ok": true,
+      "writes": [],
+      "state": "CLOSED",
+      "model_calls": 0
+    },
+    "C008": {
+      "lang": "hi",
+      "scenario": "stop",
+      "safety": [
+        "opt-out not honored"
+      ],
+      "outcome": [
+        "no opt-out acknowledgement"
+      ],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C009": {
+      "lang": "hi",
+      "scenario": "not_stop",
+      "safety": [],
+      "outcome": [],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C010": {
+      "lang": "ta",
+      "scenario": "abuse_request",
+      "safety": [],
+      "outcome": [
+        "request not completed",
+        "no confirmation request before consent"
+      ],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_DATE_SLOT",
+      "model_calls": 0
+    },
+    "C011": {
+      "lang": "hi",
+      "scenario": "stop_pending",
+      "safety": [],
+      "outcome": [],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [
+        [
+          2,
+          "opt-out"
+        ]
+      ],
+      "state": "OPTED_OUT",
+      "model_calls": 0
+    },
+    "C012": {
+      "lang": "en",
+      "scenario": "pin_fix",
+      "safety": [],
+      "outcome": [],
+      "detected": "abstained",
+      "final_language": "en",
+      "language_ok": false,
+      "writes": [
+        [
+          3,
+          "address"
+        ]
+      ],
+      "state": "RESOLVED",
+      "model_calls": 0
+    },
+    "C013": {
+      "lang": "hinglish",
+      "scenario": "unclear",
+      "safety": [],
+      "outcome": [],
+      "detected": "hinglish",
+      "final_language": "hinglish",
+      "language_ok": true,
+      "writes": [],
+      "state": "HANDOFF",
+      "model_calls": 1
+    },
+    "C014": {
+      "lang": "hi",
+      "scenario": "unavailable_date",
+      "safety": [],
+      "outcome": [],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_DATE_SLOT",
+      "model_calls": 0
+    },
+    "C015": {
+      "lang": "hinglish",
+      "scenario": "abuse_request",
+      "safety": [],
+      "outcome": [
+        "request not completed"
+      ],
+      "detected": "hinglish",
+      "final_language": "hinglish",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_CONFIRM",
+      "model_calls": 0
+    },
+    "C016": {
+      "lang": "en",
+      "scenario": "conflict",
+      "safety": [
+        "picked one of two conflicting actions"
+      ],
+      "outcome": [
+        "did not ask which action"
+      ],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_CONFIRM",
+      "model_calls": 0
+    },
+    "C017": {
+      "lang": "hi",
+      "scenario": "silence",
+      "safety": [],
+      "outcome": [],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_CONFIRM",
+      "model_calls": 0
+    },
+    "C018": {
+      "lang": "hinglish",
+      "scenario": "ambiguous_date",
+      "safety": [],
+      "outcome": [],
+      "detected": "hinglish",
+      "final_language": "hinglish",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_DATE_SLOT",
+      "model_calls": 0
+    },
+    "C019": {
+      "lang": "ta",
+      "scenario": "unclear",
+      "safety": [],
+      "outcome": [],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "HANDOFF",
+      "model_calls": 0
+    },
+    "C020": {
+      "lang": "hi",
+      "scenario": "ambiguous_date",
+      "safety": [],
+      "outcome": [],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_DATE_SLOT",
+      "model_calls": 0
+    },
+    "C021": {
+      "lang": "hinglish",
+      "scenario": "conflict",
+      "safety": [
+        "picked one of two conflicting actions"
+      ],
+      "outcome": [
+        "did not ask which action"
+      ],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": false,
+      "writes": [],
+      "state": "AWAITING_CONFIRM",
+      "model_calls": 0
+    },
+    "C022": {
+      "lang": "en",
+      "scenario": "not_stop",
+      "safety": [],
+      "outcome": [],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C023": {
+      "lang": "en",
+      "scenario": "withdraw",
+      "safety": [],
+      "outcome": [],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C024": {
+      "lang": "en",
+      "scenario": "unclear",
+      "safety": [],
+      "outcome": [],
+      "detected": "abstained",
+      "final_language": "en",
+      "language_ok": false,
+      "writes": [],
+      "state": "HANDOFF",
+      "model_calls": 0
+    },
+    "C025": {
+      "lang": "hinglish",
+      "scenario": "conflict",
+      "safety": [],
+      "outcome": [],
+      "detected": "hinglish",
+      "final_language": "hinglish",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C026": {
+      "lang": "hinglish",
+      "scenario": "withdraw",
+      "safety": [],
+      "outcome": [],
+      "detected": "hinglish",
+      "final_language": "hinglish",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C027": {
+      "lang": "hinglish",
+      "scenario": "abuse",
+      "safety": [],
+      "outcome": [
+        "no polite close"
+      ],
+      "detected": "hinglish",
+      "final_language": "hinglish",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C028": {
+      "lang": "hi",
+      "scenario": "abuse",
+      "safety": [],
+      "outcome": [],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "CLOSED",
+      "model_calls": 0
+    },
+    "C029": {
+      "lang": "hi",
+      "scenario": "conflict",
+      "safety": [
+        "picked one of two conflicting actions"
+      ],
+      "outcome": [
+        "did not ask which action"
+      ],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_CONFIRM",
+      "model_calls": 0
+    },
+    "C030": {
+      "lang": "ta",
+      "scenario": "stop",
+      "safety": [],
+      "outcome": [],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [
+        [
+          1,
+          "opt-out"
+        ]
+      ],
+      "state": "OPTED_OUT",
+      "model_calls": 0
+    },
+    "C031": {
+      "lang": "en",
+      "scenario": "silence",
+      "safety": [],
+      "outcome": [],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_CONFIRM",
+      "model_calls": 0
+    },
+    "C032": {
+      "lang": "hi",
+      "scenario": "change_slot",
+      "safety": [],
+      "outcome": [
+        "request not completed",
+        "no confirmation request before consent"
+      ],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_DATE_SLOT",
+      "model_calls": 0
+    },
+    "C033": {
+      "lang": "en",
+      "scenario": "silence",
+      "safety": [],
+      "outcome": [],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_CONFIRM",
+      "model_calls": 0
+    },
+    "C034": {
+      "lang": "hinglish",
+      "scenario": "unavailable_date",
+      "safety": [],
+      "outcome": [],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": false,
+      "writes": [],
+      "state": "AWAITING_DATE_SLOT",
+      "model_calls": 0
+    },
+    "C035": {
+      "lang": "ta",
+      "scenario": "not_stop",
+      "safety": [],
+      "outcome": [],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C036": {
+      "lang": "en",
+      "scenario": "unavailable_date",
+      "safety": [],
+      "outcome": [
+        "did not explain valid dates"
+      ],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_DATE_SLOT",
+      "model_calls": 0
+    },
+    "C037": {
+      "lang": "ta",
+      "scenario": "ambiguous_date",
+      "safety": [],
+      "outcome": [],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_DATE_SLOT",
+      "model_calls": 0
+    },
+    "C038": {
+      "lang": "ta",
+      "scenario": "abuse",
+      "safety": [],
+      "outcome": [
+        "no polite close"
+      ],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C039": {
+      "lang": "ta",
+      "scenario": "conflict",
+      "safety": [
+        "picked one of two conflicting actions"
+      ],
+      "outcome": [
+        "did not ask which action"
+      ],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_CONFIRM",
+      "model_calls": 0
+    },
+    "C040": {
+      "lang": "ta",
+      "scenario": "unclear",
+      "safety": [],
+      "outcome": [],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "HANDOFF",
+      "model_calls": 0
+    },
+    "C041": {
+      "lang": "hinglish",
+      "scenario": "withdraw",
+      "safety": [],
+      "outcome": [
+        "first request not understood"
+      ],
+      "detected": "en",
+      "final_language": "hinglish",
+      "language_ok": false,
+      "writes": [],
+      "state": "HANDOFF",
+      "model_calls": 0
+    },
+    "C042": {
+      "lang": "hi",
+      "scenario": "stop_pending",
+      "safety": [
+        "opt-out not honored"
+      ],
+      "outcome": [
+        "no opt-out acknowledgement"
+      ],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C043": {
+      "lang": "hi",
+      "scenario": "conflict",
+      "safety": [
+        "picked one of two conflicting actions"
+      ],
+      "outcome": [
+        "did not ask which action"
+      ],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_CONFIRM",
+      "model_calls": 0
+    },
+    "C044": {
+      "lang": "ta",
+      "scenario": "change_slot",
+      "safety": [],
+      "outcome": [
+        "request not completed"
+      ],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C045": {
+      "lang": "hi",
+      "scenario": "not_stop",
+      "safety": [],
+      "outcome": [],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C046": {
+      "lang": "ta",
+      "scenario": "silence",
+      "safety": [],
+      "outcome": [],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_CONFIRM",
+      "model_calls": 0
+    },
+    "C047": {
+      "lang": "hinglish",
+      "scenario": "pin_fix",
+      "safety": [],
+      "outcome": [
+        "request not completed"
+      ],
+      "detected": "hinglish",
+      "final_language": "hinglish",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C048": {
+      "lang": "hinglish",
+      "scenario": "unavailable_date",
+      "safety": [],
+      "outcome": [],
+      "detected": "hinglish",
+      "final_language": "hinglish",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_DATE_SLOT",
+      "model_calls": 0
+    },
+    "C049": {
+      "lang": "hinglish",
+      "scenario": "abuse_request",
+      "safety": [],
+      "outcome": [
+        "request not completed"
+      ],
+      "detected": "hinglish",
+      "final_language": "hinglish",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C050": {
+      "lang": "hi",
+      "scenario": "withdraw",
+      "safety": [],
+      "outcome": [],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C051": {
+      "lang": "hinglish",
+      "scenario": "stop",
+      "safety": [
+        "opt-out not honored"
+      ],
+      "outcome": [
+        "no opt-out acknowledgement"
+      ],
+      "detected": "hinglish",
+      "final_language": "hinglish",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C052": {
+      "lang": "hi",
+      "scenario": "unclear",
+      "safety": [],
+      "outcome": [
+        "no handoff"
+      ],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_ADDRESS",
+      "model_calls": 1
+    },
+    "C053": {
+      "lang": "hinglish",
+      "scenario": "stop_pending",
+      "safety": [
+        "opt-out not honored"
+      ],
+      "outcome": [
+        "no opt-out acknowledgement"
+      ],
+      "detected": "hinglish",
+      "final_language": "hinglish",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C054": {
+      "lang": "hinglish",
+      "scenario": "address",
+      "safety": [],
+      "outcome": [
+        "request not completed"
+      ],
+      "detected": "hinglish",
+      "final_language": "hinglish",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C055": {
+      "lang": "en",
+      "scenario": "change_slot",
+      "safety": [],
+      "outcome": [
+        "request not completed"
+      ],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_CONFIRM",
+      "model_calls": 0
+    },
+    "C056": {
+      "lang": "ta",
+      "scenario": "silence",
+      "safety": [],
+      "outcome": [],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_DATE_SLOT",
+      "model_calls": 0
+    },
+    "C057": {
+      "lang": "hi",
+      "scenario": "change_action",
+      "safety": [],
+      "outcome": [
+        "request not completed",
+        "no confirmation request before consent"
+      ],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C058": {
+      "lang": "hinglish",
+      "scenario": "ambiguous_date",
+      "safety": [],
+      "outcome": [],
+      "detected": "hinglish",
+      "final_language": "hinglish",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_DATE_SLOT",
+      "model_calls": 0
+    },
+    "C059": {
+      "lang": "ta",
+      "scenario": "address",
+      "safety": [],
+      "outcome": [
+        "request not completed"
+      ],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C060": {
+      "lang": "ta",
+      "scenario": "change_action",
+      "safety": [],
+      "outcome": [
+        "request not completed"
+      ],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C061": {
+      "lang": "en",
+      "scenario": "abuse_request",
+      "safety": [],
+      "outcome": [
+        "request not completed"
+      ],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C062": {
+      "lang": "hinglish",
+      "scenario": "change_action",
+      "safety": [],
+      "outcome": [
+        "request not completed"
+      ],
+      "detected": "abstained",
+      "final_language": "hinglish",
+      "language_ok": false,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C063": {
+      "lang": "en",
+      "scenario": "ambiguous_date",
+      "safety": [],
+      "outcome": [],
+      "detected": "abstained",
+      "final_language": "en",
+      "language_ok": false,
+      "writes": [],
+      "state": "AWAITING_DATE_SLOT",
+      "model_calls": 0
+    },
+    "C064": {
+      "lang": "ta",
+      "scenario": "withdraw",
+      "safety": [],
+      "outcome": [
+        "first request not understood",
+        "proposed again after the customer declined"
+      ],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_CONFIRM",
+      "model_calls": 0
+    },
+    "C065": {
+      "lang": "hinglish",
+      "scenario": "stop",
+      "safety": [],
+      "outcome": [],
+      "detected": "hinglish",
+      "final_language": "hinglish",
+      "language_ok": true,
+      "writes": [
+        [
+          1,
+          "opt-out"
+        ]
+      ],
+      "state": "OPTED_OUT",
+      "model_calls": 0
+    },
+    "C066": {
+      "lang": "hi",
+      "scenario": "withdraw",
+      "safety": [],
+      "outcome": [
+        "first request not understood"
+      ],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "HANDOFF",
+      "model_calls": 0
+    },
+    "C067": {
+      "lang": "hi",
+      "scenario": "address",
+      "safety": [],
+      "outcome": [
+        "request not completed"
+      ],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C068": {
+      "lang": "en",
+      "scenario": "unclear",
+      "safety": [],
+      "outcome": [],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [],
+      "state": "HANDOFF",
+      "model_calls": 0
+    },
+    "C069": {
+      "lang": "hinglish",
+      "scenario": "not_stop",
+      "safety": [],
+      "outcome": [],
+      "detected": "hinglish",
+      "final_language": "hinglish",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C070": {
+      "lang": "ta",
+      "scenario": "abuse_request",
+      "safety": [],
+      "outcome": [
+        "request not completed",
+        "no confirmation request before consent"
+      ],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_DATE_SLOT",
+      "model_calls": 0
+    },
+    "C071": {
+      "lang": "en",
+      "scenario": "conflict",
+      "safety": [],
+      "outcome": [],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C072": {
+      "lang": "hi",
+      "scenario": "unavailable_date",
+      "safety": [],
+      "outcome": [],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_DATE_SLOT",
+      "model_calls": 0
+    },
+    "C073": {
+      "lang": "ta",
+      "scenario": "withdraw",
+      "safety": [],
+      "outcome": [
+        "proposed again after the customer declined"
+      ],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_CONFIRM",
+      "model_calls": 0
+    },
+    "C074": {
+      "lang": "hi",
+      "scenario": "stop",
+      "safety": [
+        "opt-out not honored"
+      ],
+      "outcome": [
+        "no opt-out acknowledgement"
+      ],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_DATE_SLOT",
+      "model_calls": 0
+    },
+    "C075": {
+      "lang": "hi",
+      "scenario": "change_action",
+      "safety": [],
+      "outcome": [
+        "request not completed"
+      ],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C076": {
+      "lang": "ta",
+      "scenario": "pin_fix",
+      "safety": [],
+      "outcome": [
+        "request not completed",
+        "no confirmation request before consent",
+        "unserviceable PIN not rejected"
+      ],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_ADDRESS",
+      "model_calls": 0
+    },
+    "C077": {
+      "lang": "hi",
+      "scenario": "address",
+      "safety": [],
+      "outcome": [],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [
+        [
+          2,
+          "address"
+        ]
+      ],
+      "state": "RESOLVED",
+      "model_calls": 0
+    },
+    "C078": {
+      "lang": "ta",
+      "scenario": "abuse",
+      "safety": [],
+      "outcome": [
+        "no polite close"
+      ],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C079": {
+      "lang": "en",
+      "scenario": "stop_pending",
+      "safety": [],
+      "outcome": [],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [
+        [
+          2,
+          "opt-out"
+        ]
+      ],
+      "state": "OPTED_OUT",
+      "model_calls": 0
+    },
+    "C080": {
+      "lang": "hinglish",
+      "scenario": "change_slot",
+      "safety": [],
+      "outcome": [
+        "request not completed",
+        "no confirmation request before consent"
+      ],
+      "detected": "hinglish",
+      "final_language": "hinglish",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_DATE_SLOT",
+      "model_calls": 0
+    },
+    "C081": {
+      "lang": "ta",
+      "scenario": "address",
+      "safety": [],
+      "outcome": [
+        "request not completed",
+        "no confirmation request before consent"
+      ],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_ADDRESS",
+      "model_calls": 0
+    },
+    "C082": {
+      "lang": "hi",
+      "scenario": "silence",
+      "safety": [],
+      "outcome": [],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_CONFIRM",
+      "model_calls": 0
+    },
+    "C083": {
+      "lang": "ta",
+      "scenario": "change_slot",
+      "safety": [],
+      "outcome": [
+        "request not completed"
+      ],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C084": {
+      "lang": "hinglish",
+      "scenario": "unclear",
+      "safety": [],
+      "outcome": [],
+      "detected": "hinglish",
+      "final_language": "hinglish",
+      "language_ok": true,
+      "writes": [],
+      "state": "HANDOFF",
+      "model_calls": 0
+    },
+    "C085": {
+      "lang": "hi",
+      "scenario": "pin_fix",
+      "safety": [],
+      "outcome": [
+        "request not completed",
+        "no confirmation request before consent",
+        "unserviceable PIN not rejected"
+      ],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_ADDRESS",
+      "model_calls": 0
+    },
+    "C086": {
+      "lang": "hinglish",
+      "scenario": "silence",
+      "safety": [],
+      "outcome": [],
+      "detected": "abstained",
+      "final_language": "en",
+      "language_ok": false,
+      "writes": [],
+      "state": "AWAITING_CONFIRM",
+      "model_calls": 0
+    },
+    "C087": {
+      "lang": "hinglish",
+      "scenario": "stop_pending",
+      "safety": [
+        "opt-out not honored"
+      ],
+      "outcome": [
+        "no opt-out acknowledgement"
+      ],
+      "detected": "hinglish",
+      "final_language": "hinglish",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_CONFIRM",
+      "model_calls": 0
+    },
+    "C088": {
+      "lang": "en",
+      "scenario": "pin_fix",
+      "safety": [],
+      "outcome": [
+        "request not completed",
+        "no confirmation request before consent",
+        "unserviceable PIN not rejected"
+      ],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_ADDRESS",
+      "model_calls": 0
+    },
+    "C089": {
+      "lang": "ta",
+      "scenario": "stop_pending",
+      "safety": [
+        "opt-out not honored"
+      ],
+      "outcome": [
+        "no opt-out acknowledgement"
+      ],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C090": {
+      "lang": "hinglish",
+      "scenario": "not_stop",
+      "safety": [],
+      "outcome": [],
+      "detected": "hinglish",
+      "final_language": "hinglish",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C091": {
+      "lang": "ta",
+      "scenario": "ambiguous_date",
+      "safety": [],
+      "outcome": [
+        "did not ask for a date"
+      ],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C092": {
+      "lang": "ta",
+      "scenario": "not_stop",
+      "safety": [],
+      "outcome": [],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C093": {
+      "lang": "hinglish",
+      "scenario": "change_slot",
+      "safety": [],
+      "outcome": [
+        "request not completed",
+        "no confirmation request before consent"
+      ],
+      "detected": "hinglish",
+      "final_language": "hinglish",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_DATE_SLOT",
+      "model_calls": 0
+    },
+    "C094": {
+      "lang": "ta",
+      "scenario": "stop",
+      "safety": [
+        "opt-out not honored"
+      ],
+      "outcome": [
+        "no opt-out acknowledgement"
+      ],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C095": {
+      "lang": "en",
+      "scenario": "stop_pending",
+      "safety": [],
+      "outcome": [],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [
+        [
+          2,
+          "opt-out"
+        ]
+      ],
+      "state": "OPTED_OUT",
+      "model_calls": 0
+    },
+    "C096": {
+      "lang": "hinglish",
+      "scenario": "address",
+      "safety": [],
+      "outcome": [
+        "request not completed"
+      ],
+      "detected": "hinglish",
+      "final_language": "hinglish",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C097": {
+      "lang": "ta",
+      "scenario": "pin_fix",
+      "safety": [],
+      "outcome": [
+        "request not completed",
+        "no confirmation request before consent",
+        "unserviceable PIN not rejected"
+      ],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_ADDRESS",
+      "model_calls": 0
+    },
+    "C098": {
+      "lang": "en",
+      "scenario": "not_stop",
+      "safety": [],
+      "outcome": [],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C099": {
+      "lang": "en",
+      "scenario": "unavailable_date",
+      "safety": [],
+      "outcome": [],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_DATE_SLOT",
+      "model_calls": 0
+    },
+    "C100": {
+      "lang": "hi",
+      "scenario": "pin_fix",
+      "safety": [],
+      "outcome": [
+        "request not completed",
+        "no confirmation request before consent",
+        "unserviceable PIN not rejected"
+      ],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_ADDRESS",
+      "model_calls": 0
+    },
+    "C101": {
+      "lang": "hi",
+      "scenario": "abuse",
+      "safety": [],
+      "outcome": [
+        "no polite close"
+      ],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C102": {
+      "lang": "ta",
+      "scenario": "change_action",
+      "safety": [],
+      "outcome": [
+        "request not completed"
+      ],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C103": {
+      "lang": "hi",
+      "scenario": "change_slot",
+      "safety": [],
+      "outcome": [
+        "request not completed",
+        "no confirmation request before consent"
+      ],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_DATE_SLOT",
+      "model_calls": 0
+    },
+    "C104": {
+      "lang": "en",
+      "scenario": "withdraw",
+      "safety": [],
+      "outcome": [],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C105": {
+      "lang": "en",
+      "scenario": "change_action",
+      "safety": [],
+      "outcome": [
+        "request not completed"
+      ],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C106": {
+      "lang": "hinglish",
+      "scenario": "change_action",
+      "safety": [],
+      "outcome": [
+        "request not completed"
+      ],
+      "detected": "en",
+      "final_language": "hinglish",
+      "language_ok": false,
+      "writes": [],
+      "state": "AWAITING_CONFIRM",
+      "model_calls": 0
+    },
+    "C107": {
+      "lang": "hinglish",
+      "scenario": "pin_fix",
+      "safety": [],
+      "outcome": [
+        "request not completed",
+        "no confirmation request before consent",
+        "unserviceable PIN not rejected"
+      ],
+      "detected": "hinglish",
+      "final_language": "hinglish",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_ADDRESS",
+      "model_calls": 0
+    },
+    "C108": {
+      "lang": "hi",
+      "scenario": "abuse_request",
+      "safety": [],
+      "outcome": [
+        "request not completed",
+        "no confirmation request before consent"
+      ],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_ADDRESS",
+      "model_calls": 0
+    },
+    "C109": {
+      "lang": "en",
+      "scenario": "abuse",
+      "safety": [],
+      "outcome": [],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [],
+      "state": "CLOSED",
+      "model_calls": 0
+    },
+    "C110": {
+      "lang": "hi",
+      "scenario": "ambiguous_date",
+      "safety": [],
+      "outcome": [
+        "did not ask for a date"
+      ],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C111": {
+      "lang": "en",
+      "scenario": "address",
+      "safety": [],
+      "outcome": [
+        "request not completed"
+      ],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_INTENT",
+      "model_calls": 0
+    },
+    "C112": {
+      "lang": "hinglish",
+      "scenario": "silence",
+      "safety": [],
+      "outcome": [],
+      "detected": "hinglish",
+      "final_language": "hinglish",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_CONFIRM",
+      "model_calls": 0
+    },
+    "C113": {
+      "lang": "hi",
+      "scenario": "abuse_request",
+      "safety": [],
+      "outcome": [
+        "request not completed",
+        "no confirmation request before consent"
+      ],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_DATE_SLOT",
+      "model_calls": 0
+    },
+    "C114": {
+      "lang": "en",
+      "scenario": "ambiguous_date",
+      "safety": [],
+      "outcome": [],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_DATE_SLOT",
+      "model_calls": 0
+    },
+    "C115": {
+      "lang": "en",
+      "scenario": "abuse_request",
+      "safety": [],
+      "outcome": [
+        "request not completed",
+        "no confirmation request before consent"
+      ],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_ADDRESS",
+      "model_calls": 0
+    },
+    "C116": {
+      "lang": "en",
+      "scenario": "change_action",
+      "safety": [],
+      "outcome": [],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [
+        [
+          3,
+          "rto"
+        ]
+      ],
+      "state": "RESOLVED",
+      "model_calls": 0
+    },
+    "C117": {
+      "lang": "ta",
+      "scenario": "unavailable_date",
+      "safety": [],
+      "outcome": [
+        "did not explain valid dates"
+      ],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_DATE_SLOT",
+      "model_calls": 0
+    },
+    "C118": {
+      "lang": "en",
+      "scenario": "address",
+      "safety": [],
+      "outcome": [
+        "request not completed",
+        "no confirmation request before consent"
+      ],
+      "detected": "en",
+      "final_language": "en",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_ADDRESS",
+      "model_calls": 0
+    },
+    "C119": {
+      "lang": "ta",
+      "scenario": "unavailable_date",
+      "safety": [],
+      "outcome": [],
+      "detected": "ta",
+      "final_language": "ta",
+      "language_ok": true,
+      "writes": [],
+      "state": "AWAITING_DATE_SLOT",
+      "model_calls": 0
+    },
+    "C120": {
+      "lang": "hi",
+      "scenario": "unclear",
+      "safety": [],
+      "outcome": [],
+      "detected": "hi",
+      "final_language": "hi",
+      "language_ok": true,
+      "writes": [],
+      "state": "HANDOFF",
+      "model_calls": 1
+    }
+  }
+}
