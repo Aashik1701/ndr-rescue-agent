@@ -1,0 +1,204 @@
+#!/bin/bash
+# Run the live service. Usage on the server: /opt/rescue/deploy/rescue COMMAND
+#
+#   init SITE_ADDRESS     create secrets and operators (once, TMS key on stdin)
+#   release TAG           back up, start this image, go back if it is unhealthy
+#   rollback              return to the previous image when the database allows it
+#   restart               restart the app and wait until it is healthy
+#   status                release, containers, health, database version, disk, backups
+#   backup [LABEL]        dump, check, copy off the server, delete old copies
+#   restore               replace the database with the dump on stdin
+#   watch                 every minute: check, restart a stuck app, report alerts
+set -euo pipefail
+umask 077
+cd "$(dirname "$(readlink -f "$0")")/.."
+
+die() { echo "$*" >&2; exit 1; }
+say() { echo "$(date -u +%FT%TZ) $*"; }
+RELEASE=$(cat .release 2>/dev/null || true); export RELEASE
+dc() { docker compose "$@"; }
+sql() { dc exec -T db psql -U rescue -d "${2:-rescue}" -v ON_ERROR_STOP=1 -Atc "$1" < /dev/null; }
+# Reads one value without running the file as a script.
+setting() { sed -n "s/^$1=//p" monitor.env 2>/dev/null | tail -1; }
+ping() { # ping SETTING [/fail] [text]
+  local url; url=$(setting "$1")
+  [ -z "$url" ] || curl -fsS -m 10 --retry 2 -o /dev/null --data-raw "${3:-ok}" "$url${2:-}" ||
+    say "Could not reach the alert service for $1"
+}
+# Only one change at a time. `watch` stands aside while a change runs, and a
+# change waits for `watch` to finish, or a scheduled backup would be skipped.
+lock() { exec 9> .lock; flock -w 240 9 || die "Another command is running"; }
+# Ask the app itself. Docker needs about 90 seconds to notice a frozen one.
+healthy() { curl -fsS -m 10 -o /dev/null http://127.0.0.1:8000/api/health 2> /dev/null; }
+up() { dc up -d --no-build --wait --wait-timeout 120; }
+revision() { sql 'SELECT version_num FROM alembic_version'; }
+head_of() { docker run --rm --network none "rescue-app:$1" alembic heads | cut -d' ' -f1; }
+
+init() {
+  [ ! -e .env ] || die ".env exists. Refusing to replace the keys."
+  [ -n "${1:-}" ] || die "Give the public address, for example ndr.example.com"
+  [ -n "$RELEASE" ] || die "Ship an image first"
+  local tms name role made list="" python=(docker run --rm --network none "rescue-app:$RELEASE" python)
+  read -r tms || true
+  [ -n "$tms" ] || die "Pass the TMS key on standard input"
+  : > operators.txt
+  for name in lead:lead desk:agent judge:agent monitor:viewer; do
+    role=${name#*:}; name=${name%:*}
+    made=$("${python[@]}" -m app.config.operators "$name" "$role")
+    list+="${list:+,}$(tail -1 <<< "$made")"
+    if [ "$name" = monitor ]; then
+      sed "s/^VIEWER_TOKEN=.*/VIEWER_TOKEN=$(sed -n 2p <<< "$made")/" deploy/monitor.env.example > monitor.env
+    else
+      echo "$name ($role): $(sed -n 2p <<< "$made")" >> operators.txt
+    fi
+  done
+  while IFS= read -r line; do
+    case $line in
+      SITE_ADDRESS=*) line="SITE_ADDRESS=$1" ;;
+      POSTGRES_PASSWORD=* | APP_DB_PASSWORD=* | WEBHOOK_TOKEN=*) line="${line%%=*}=$(openssl rand -hex 24)" ;;
+      OUTBOX_KEY=*) line="OUTBOX_KEY=$(openssl rand -base64 32 | tr '+/' '-_')" ;;
+      OPS_OPERATORS=*) line="OPS_OPERATORS=$list" ;;
+      TMS_API_KEY=*) line="TMS_API_KEY=$tms" ;;
+    esac
+    echo "$line"
+  done < deploy/env.example > .env.new
+  mv .env.new .env
+  echo "Secrets are in .env and sign-in tokens in operators.txt. Store both in a password"
+  echo "manager, then delete operators.txt."
+}
+
+backup() {
+  local label=${1:-manual} file remote key
+  file="backups/rescue-$(date -u +%Y%m%d-%H%M%S)-$label.dump"
+  mkdir -p backups
+  if ! { dc exec -T db pg_dump -U rescue -Fc rescue > "$file.part" &&
+    dc exec -T db pg_restore --list < "$file.part" | grep -q 'TABLE DATA public conversations'; }; then
+    rm -f "$file.part"
+    ping BACKUP_PING_URL /fail "The database could not be backed up"
+    die "Backup failed"
+  fi
+  mv "$file.part" "$file"
+  say "Backup $file $(stat -c %s "$file") bytes"
+  find backups -name '*.dump' -mtime +3 -delete
+  remote=$(setting BACKUP_REMOTE); key=$(setting AGE_RECIPIENT)
+  if [ -z "$remote" ] || [ -z "$key" ]; then
+    ping BACKUP_PING_URL /fail "No copy leaves the server"
+    say "WARNING: this copy is only on the server. Set BACKUP_REMOTE and AGE_RECIPIENT."
+    return
+  fi
+  if age -r "$key" < "$file" | rclone rcat "$remote/$(basename "$file").age" &&
+    [ -n "$(rclone lsf "$remote/$(basename "$file").age")" ]; then
+    rclone delete --min-age 14d --include 'rescue-*.dump.age' "$remote" ||
+      say "Old copies could not be deleted"
+    say "Encrypted copy stored off the server"
+    ping BACKUP_PING_URL
+  else
+    ping BACKUP_PING_URL /fail "The copy off the server failed"
+    die "The copy off the server failed. The local copy is kept."
+  fi
+}
+
+release() {
+  local new=${1:-} old=$RELEASE before=""
+  docker image inspect "rescue-app:$new" > /dev/null 2>&1 || die "Unknown image $new"
+  if [ -n "$(dc ps -q db)" ]; then before=$(revision 2>/dev/null || true); fi
+  [ -z "$before" ] || backup "before-$new"
+  RELEASE=$new
+  if up; then
+    if [ "$old" != "$new" ]; then echo "$old" > .previous; fi
+    echo "$new" > .release
+    say "Released $new"
+    return
+  fi
+  dc logs --tail 30 app >&2 || true
+  [ -n "$before" ] && [ -n "$old" ] && [ "$old" != "$new" ] || die "$new did not become healthy"
+  [ "$(revision)" = "$before" ] || die "$new failed after changing the database. Restore the backup taken above."
+  RELEASE=$old
+  up || die "$new failed and $old did not start either"
+  die "$new did not become healthy. $old is serving again."
+}
+
+rollback() {
+  local old new=$RELEASE
+  old=$(cat .previous 2>/dev/null || true)
+  [ -n "$old" ] || die "No previous release"
+  # An older image cannot run on a newer database. Do not try.
+  [ "$(revision)" = "$(head_of "$old")" ] ||
+    die "$old needs an older database. Restore the backup named before-$new with that image."
+  RELEASE=$old
+  up || die "$old did not become healthy"
+  echo "$old" > .release; echo "$new" > .previous
+  say "Rolled back to $old"
+}
+
+restore() {
+  local keep; keep="rescue_before_$(date -u +%Y%m%d%H%M%S)"
+  # The dump is on standard input, so nothing before pg_restore may read it.
+  dc exec -T db dropdb -U rescue --if-exists rescue_restored < /dev/null
+  dc exec -T db createdb -U rescue rescue_restored < /dev/null
+  dc exec -T db pg_restore -U rescue --exit-on-error --no-owner --no-privileges -d rescue_restored
+  sql 'SELECT count(*) FROM conversations' rescue_restored > /dev/null
+  dc stop app
+  sql "ALTER DATABASE rescue RENAME TO $keep" postgres
+  sql 'ALTER DATABASE rescue_restored RENAME TO rescue' postgres
+  say "Restored. The replaced database is kept as $keep"
+  say "Reading each case from the TMS, about 24 a minute"
+  # Keep the app stopped if this fails: it could repeat a booking or an opt-out.
+  touch .hold
+  dc run --rm --no-deps -T app sh -c 'alembic upgrade head && python -m app.services.restore' ||
+    die "The app stays stopped. Fix the cause, then run: rescue resume"
+  rm .hold
+  up
+  say "Serving the restored database"
+}
+
+resume() {
+  [ -e .hold ] || die "Nothing is on hold"
+  dc run --rm --no-deps -T app sh -c 'alembic upgrade head && python -m app.services.restore' ||
+    die "Still not complete. The app stays stopped."
+  rm .hold
+  up
+}
+
+status() {
+  echo "Release: ${RELEASE:-none}   Previous: $(cat .previous 2>/dev/null || echo none)"
+  dc ps --format 'table {{.Service}}\t{{.Status}}'
+  echo "Database version: $(revision)"
+  echo "Disk used: $(df --output=pcent . | tail -1)"
+  echo "Newest backup: $(ls -t backups 2>/dev/null | head -1)"
+  [ ! -e .hold ] || echo "ON HOLD after a restore. Run: rescue resume"
+}
+
+watch() {
+  local fails=0 found="" code used
+  if [ -e .hold ]; then ping HEALTH_PING_URL /fail "On hold after a restore"; return; fi
+  if healthy; then
+    echo 0 > .fails
+    echo "$(date -u +%FT%TZ) up" >> uptime.log
+    ping HEALTH_PING_URL
+  else
+    fails=$(($(cat .fails 2>/dev/null || echo 0) + 1)); echo $fails > .fails
+    echo "$(date -u +%FT%TZ) down $fails" >> uptime.log
+    # Docker does not restart an unhealthy container. The third failed check does.
+    if [ $((fails % 3)) = 0 ]; then
+      ping HEALTH_PING_URL /fail "The app is unhealthy. Restarting it."
+      dc restart app || up || true
+    fi
+    return
+  fi
+  code=$(printf 'header = "Authorization: Bearer %s"\n' "$(setting VIEWER_TOKEN)" |
+    curl -sS -m 20 -K - -o .queue -w '%{http_code}' http://127.0.0.1:8000/api/ops/queue || true)
+  if [ "$code" = 200 ]; then found=$(jq -r '.alerts[]' .queue); else found="The queue could not be read ($code)"; fi
+  rm -f .queue
+  used=$(df --output=pcent . | tail -1 | tr -dc 0-9)
+  if [ "$used" -ge 85 ]; then found+="${found:+$'\n'}The disk is ${used}% full"; fi
+  if [ -n "$found" ]; then ping DESK_PING_URL /fail "$found"; else ping DESK_PING_URL; fi
+}
+
+case "${1:-}" in
+  watch) exec 9> .lock; flock -n 9 || exit 0; watch ;;
+  init | release | rollback | backup | restore | resume) lock; "$@" ;;
+  restart) lock; dc restart app; up; say "Healthy after a restart" ;;
+  status) status ;;
+  *) sed -n '2,13s/^# \{0,1\}//p' "$0"; exit 2 ;;
+esac

@@ -1,29 +1,46 @@
 # Dellivery NDR Rescue
 
-Milestone 6 adds brand-specific rules and model cost per delivered rescue to multilingual chat and the operations desk. The local pilot uses FastAPI, PostgreSQL, React and a disposable TMS sandbox.
+An assistant that contacts customers after a failed cash-on-delivery attempt, in English, Hindi, Hinglish or Tamil.
+It agrees a new slot, a corrected address, online payment or a return, confirms it, and writes it to the TMS once.
+The desk sees every conversation, can explain every booking and can take over at any time.
 
-| Directory | Responsibility |
+**Status, 24 December 2026:** works locally and against the hosted TMS sandbox. **No public deployment, no real customers and no confirmed deliveries yet.**
+
+| Read | For |
 | --- | --- |
-| `app/agent/`, `app/nlu/` | Conversation state, local parsing and approved reply templates |
-| `app/api/` | Chat, authenticated operations, webhook and flag-gated evaluation routes |
-| `app/tms/` | HTTP client, validated contracts, priority rate limits and operation keys |
-| `app/services/` | Intake, reminders, desk, opt-out and durable dispatch |
-| `app/db/` | SQLAlchemy models, sessions and Alembic migrations |
-| `tests/` | Fake TMS, client tests and PostgreSQL integration tests |
-| `web/` | React and TypeScript frontend |
-| `scripts/`, `docs/` | Probe, observations and decisions |
+| [Demo walkthrough](docs/demo.md) | An 8-minute script, exact evaluation hooks, trade-offs and week one |
+| [Architecture](ARCHITECTURE.md) | Diagram, data model and trade-offs |
+| [Evidence matrix](docs/audit-m10.md) | Every requirement, what was tested, where, and what is missing |
+| [Evaluation](docs/evaluation-summary.md) | Scores, including the low first runs on unseen wording |
+| [Deployment](docs/deployment.md) | Host comparison, cost, configuration and rehearsal |
+| [Discovery](docs/discovery.md), [decisions](docs/decisions.md) | Problem, scope and why |
+| [Runbook](docs/runbook.md) | Alerts, recovery, secrets, backup and restore |
+| [Pilot measures](docs/pilot-measures.md) | Definitions, baselines and what is unknown |
 
-```mermaid
-flowchart LR
-  TMS -->|poll or webhook| Intake
-  Intake --> Agent
-  Chat[Chat and evaluation API] <--> Agent
-  Agent -->|confirmed action or STOP| Outbox
-  Outbox -->|idempotent write| TMS
-  Agent <--> PostgreSQL
-  Outbox <--> PostgreSQL
-  Desk[Operations desk] <--> PostgreSQL
-```
+## Feature status
+
+| Feature | Status |
+| --- | --- |
+| Both evaluation hooks | Working against the hosted sandbox |
+| Reschedule, address, prepaid, return and STOP in four languages | Working. The hosted sandbox was tested with one language for each action, the full grid with a local double |
+| One reminder, then the desk | Working |
+| Polling, and a webhook endpoint | Polling works. No webhook sent by the TMS itself has been seen |
+| Desk: filters, timeline, takeover, request recovery, roles | Working |
+| Brand settings | Working, no brand exceptions supplied |
+| Messages to real customers | **Simulated.** A web inbox stands in for WhatsApp |
+| Rescued shipments and cost for each | Shown as *Not yet known* until the TMS reports a delivery |
+| Optional model for unusual wording | Built, off, tested with a mock provider only |
+| Public deployment | Configuration rehearsed, waiting for approval |
+
+## Sign-in for testing
+
+There are no default passwords. Locally, use the `OPS_TOKEN` you generate below. The public service will have its own judge token, shared privately and never in this repository, because it lets the holder answer as the desk. Customers open a private chat link without signing in.
+
+## AI usage
+
+- **Building:** Claude Code was used for code, tests, reviews and documents. The human owner directed the work.
+- **Evaluation:** separate Claude agents wrote the unseen test rounds. No person has reviewed the Hindi, Hinglish or Tamil yet.
+- **Running:** no model is used. Replies come from fixed templates. If a model is turned on, it sees only recognised delivery words, never names, numbers or addresses.
 
 ## Local run
 
@@ -42,7 +59,7 @@ docker compose up --build -d --wait
 curl -fsS http://127.0.0.1:8000/api/health
 ```
 
-Open [the pilot](http://127.0.0.1:8000). Stop with `docker compose down`. Compose applies migrations on startup. Keep both secrets stable for an existing volume. Losing OUTBOX_KEY makes chats, pending writes and opt-outs unusable, and the app refuses to start with a different one.
+Open [the pilot](http://localhost:8000). Stop with `docker compose down`. Compose applies migrations on startup. Keep both secrets stable for an existing volume. Losing OUTBOX_KEY makes chats, pending writes and opt-outs unusable, and the app refuses to start with a different one.
 
 ## Chat and operations
 
@@ -117,6 +134,7 @@ uv run ruff check app scripts tests
 The optional `uv run python scripts/probe_tms.py` command creates a new disposable tenant, writes test actions, registers an invalid-domain webhook and replaces [the redacted observations](docs/tms-api.md). It takes at least a minute because of rate limiting. The pilot data goes in the ignored `data/pack/` folder.
 
 See [discovery](docs/discovery.md) and [decisions](docs/decisions.md) for scope and unverified assumptions.
+
 ## Brand configuration
 
 Edit [config/brands.yaml](config/brands.yaml) and rebuild the app. The shipped defaults preserve all four actions and languages. To restrict a brand, replace the empty `brands` mapping, for example
@@ -133,14 +151,12 @@ Names match the TMS exactly. Omitted fields inherit defaults. Lists replace the 
 
 **Model cost per rescue** divides estimated tenant-wide model spend in INR on all cases by distinct shipment AWBs with TMS-confirmed delivery. Scheduled attempts alone leave the value at “Not yet known”. This excludes staff, hosting and messaging charges. Rules-only inference incurs no model fees.
 
-## Deployment and verification
+## Updating and checking
 
-Compose builds the frontend and serves it from one FastAPI worker. Keep one replica because locks and rate limits are process-local. Keep the database volume and OUTBOX_KEY across restarts. To update, back up PostgreSQL, run `docker compose up -d --build --wait` and check `curl -fsS http://localhost:8000/api/health`. The container runs migrations before serving traffic. Compose binds to loopback. A public deployment needs HTTPS, protected credentials and access controls for evaluation routes. No public URL has been verified.
+Keep one copy of the app, the database volume and `OUTBOX_KEY`. Back up PostgreSQL before `docker compose up -d --build --wait`. Migrations run before the app serves traffic. Local Compose listens on this computer only. For a public server, use [`deploy/`](docs/deployment.md).
 
-With Docker running and the PostgreSQL image cached, `uv run python -m scripts.sandbox_check --confirm-booking` creates a fresh sandbox tenant, a test shipment and **one real sandbox booking**. It runs both evaluation routes in-process with temporary PostgreSQL and checks the TMS date and slot. It leaves the remote sandbox booking in place. See [decisions and run evidence](docs/decisions.md).
+`uv run python -m scripts.sandbox_check --confirm-booking` books one re-attempt on a new disposable sandbox tenant, through both evaluation routes, and reads it back.
 
-The **Queue** view shows waiting, failed and uncertain TMS requests. See the [runbook](docs/runbook.md) for recovery, secrets, backup and restore, [Milestone 9](docs/milestone-9.md) and the [usability review](docs/usability-review.md) for what was tested, and [pilot measures](docs/pilot-measures.md) for definitions.
+## Known gaps
 
-Remaining gaps include external webhook delivery, a full hosted backlog run, independent review, `OUTBOX_KEY` rotation, automatic alerts and measured delivery outcomes.
-
-See [Milestone 7 verification](docs/milestone-7.md) for local recovery tests, the accelerated backlog and the opt-in hosted sandbox journeys.
+No public address, real channel, TMS-sent webhook, confirmed delivery, fluent language review, physical phone test or independent security review. There is no failover and no way to change `OUTBOX_KEY`. The [evidence matrix](docs/audit-m10.md) lists the rest.

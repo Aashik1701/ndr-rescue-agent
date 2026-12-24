@@ -1,0 +1,29 @@
+{
+	admin off
+	# Chat links and the webhook token are part of the address. Never log it.
+	log {
+		format filter {
+			wrap json
+			fields {
+				request delete
+			}
+		}
+	}
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	request_body {
+		max_size 64KB
+	}
+	reverse_proxy app:8000 {
+		# Hold new requests while the single worker restarts. Only a request that
+		# never reached the app is tried again, so a message is not sent twice.
+		lb_try_duration 25s
+		lb_try_interval 500ms
+	}
+}

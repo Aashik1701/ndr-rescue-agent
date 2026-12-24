@@ -34,12 +34,14 @@ async def desk(api, monkeypatch):
     return web, fake, reload
 
 
-async def test_hook_poll_and_permissions(desk):
+async def test_hook_poll_and_permissions(desk, caplog):
     web, _, _ = desk
     hook = "/webhooks/tms"
     body = {"event": "ndr.created", "data": {"awb": "A1"}}
     assert (await web.post(hook, json=body)).status_code == 401
+    assert "Webhook accepted" not in caplog.text
     assert (await web.post(hook, json=body, headers=HOOK)).is_success
+    assert "Webhook accepted" in caplog.text
     intake = app.state.intake
     await intake.poll()
     assert set(intake.pending) == {"NDRA2", "NDRA3"}

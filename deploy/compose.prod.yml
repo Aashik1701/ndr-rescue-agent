@@ -1,0 +1,39 @@
+# Production additions to docker-compose.yml. Used together through COMPOSE_FILE.
+x-logs: &logs
+  driver: json-file
+  options: { max-size: 10m, max-file: "5" }
+
+services:
+  db:
+    logging: *logs
+    mem_limit: 512m
+  app:
+    build: !reset null
+    image: rescue-app:${RELEASE:?Set by deploy/rescue release}
+    pull_policy: never
+    logging: *logs
+    mem_limit: 512m
+    stop_grace_period: 30s
+    networks: [default, edge]
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    networks: [edge]
+    logging: *logs
+    mem_limit: 128m
+    depends_on: [app]
+
+networks:
+  edge:
+
+volumes:
+  # Certificates. Losing them means asking the issuer again, which is rate limited.
+  caddy_data:

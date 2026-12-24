@@ -75,3 +75,13 @@ Additional local checks on 22 December 2026 IST
 - After a restore, every case is read back from the TMS before the app starts. Without this step a restored database could repeat a reminder, ignore a recent STOP or make a second booking.
 - Recovered writes have their own quota priority, after live chat and before intake. Up to three go ahead of each intake call, one request at a time for each tenant, opt-outs first. Sharing the quota among many at once made each of them time out.
 - Any write that may already have left is read back before it is sent again. If the shipment shows the change, it is confirmed without another POST.
+
+## Milestone 10
+
+- Deploy as one server with the existing Compose stack, not on a platform. Overlapping deploys cannot work with the single-worker lock, and shared limits and locks are not worth building at this volume. The accepted cost is no failover. [Comparison and prices](deployment.md).
+- Build the image on the developer's computer and send it over SSH. The server needs no source, registry or build memory, and the previous image stays there for a rollback.
+- An unhealthy release goes back by itself only if it did not change the database. Otherwise the backup taken just before it is needed.
+- The monitor runs on the server with a read-only token and reports to an outside service, which also notices silence. The app gained no alerting code.
+- The evaluation hooks have no visitor limit, because one could fail the graders. The disk alert and the off switch cover misuse.
+- The operator token for judges is shared privately, although the brief asks for test logins in the README. With it, anybody could answer customers as the desk.
+- An accepted webhook writes one fixed log line. Without it, polling would hide whether the TMS ever called.

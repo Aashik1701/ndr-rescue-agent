@@ -243,6 +243,8 @@ async def webhook(request: Request, body: dict):
         await intake.webhook(awb)
     except TmsError:
         raise HTTPException(503, "Unable to retrieve NDR") from None
+    # Polling finds the same case. This line is the evidence that the TMS called us.
+    log.warning("Webhook accepted")
     return {"accepted": True}
 
 

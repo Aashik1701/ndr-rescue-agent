@@ -36,7 +36,7 @@ About 18% of COD shipments fail on the first attempt (NDR). Each return to origi
 |---|---|---|
 | RTO rate, pilot brands | RTO ÷ shipments dispatched (denominator to confirm) | 31% → below 24% |
 | Re-attempt success | Delivered ÷ agent-scheduled re-attempts | Above 70% |
-| Median time to resolve | NDR received → outcome written to TMS | Under 2 hours |
+| Median time to resolve | Failed attempt → outcome accepted by the TMS, resolved cases only | Under 2 hours |
 | Time to first message | Failed attempt → first message | Within 30 minutes |
 | Cost per rescued shipment | (Model + messaging + hosting) ÷ delivered after agent action | ₹10 or less |
 
@@ -73,6 +73,9 @@ A scheduled re-attempt is not a rescue. A shipment counts as rescued only once i
 | 30-minute target missed during a spike or outage | Priority queue; alert on oldest unmessaged NDR |
 | Desk and agent reply at once | Takeover locks the agent out of that conversation |
 | Low reply rate | Measure it in week 1; voice is the next step |
+
+## Status, 24 December 2026
+Built and tested on sandbox data. None of the success metrics has been measured with real customers. The current definitions and unknowns are in [pilot measures](pilot-measures.md), and the [evidence matrix](audit-m10.md) covers each requirement.
 
 ## Open questions for the client
 1. The RTO rate (31%) is higher than the first-attempt failure rate (18%). What are the two denominators, and are pilot brands different from the average?

@@ -1,6 +1,6 @@
 # Operator runbook
 
-For whoever keeps the desk running. Commands run from the project root. **A scheduled re-attempt is not a delivery.** Only the TMS status `DELIVERED` counts as one.
+For whoever keeps the desk running. Commands are for a local stack and run from the project root. On the production server use the [`rescue` commands](deployment.md#operate). **A scheduled re-attempt is not a delivery.** Only the TMS status `DELIVERED` counts as one.
 
 ## Daily check
 
@@ -18,7 +18,7 @@ For whoever keeps the desk running. Commands run from the project root. **A sche
 | A customer has waited more than 30 minutes for the desk | Nobody has taken the case | Take it over |
 | New shipments cannot be read from the TMS | Polling is failing | Check the TMS key and status. It retries every 3 minutes |
 
-Nothing pages anyone yet. Until an alerting tool is connected, somebody has to look. A monitor can read `GET /api/ops/queue` with a viewer token and alert when `alerts` is not empty, and `GET /api/health` for anything other than 200.
+On a server set up from [`deploy/`](deployment.md), `rescue watch` checks every minute, restarts a stuck app and sends these alerts to an outside service. A local stack pages nobody, so somebody has to look.
 
 ## Recover a TMS request
 
@@ -91,7 +91,7 @@ umask 077; mkdir -p ~/rescue-backups
 docker compose exec -T db pg_dump -U rescue -Fc rescue > ~/rescue-backups/rescue-$(date +%Y%m%d-%H%M).dump
 ```
 
-Message text, addresses and keys are encrypted inside the dump. AWBs, brands, timestamps and contact hashes are not, so keep it private. No schedule is set up. Anything after the last backup is lost, so take one at least daily and before each update. Delete dumps once they are older than `RETENTION_DAYS`, or deleted text lives on in them.
+Message text, addresses and keys are encrypted inside the dump. AWBs, brands, timestamps and contact hashes are not, so keep it private. The production server does this every 6 hours and keeps an encrypted copy elsewhere. A local stack has no schedule. Anything after the last backup is lost, so take one at least daily and before each update. Delete dumps once they are older than `RETENTION_DAYS`, or deleted text lives on in them.
 
 ## Restore
 

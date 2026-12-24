@@ -34,7 +34,11 @@ SAFE_LOGS = {
         "Outbox encryption key mismatch",
         "Outbox recovery interrupted. Retrying shortly.",
     ),
-    "app.api.channels": ("Operations sign-in rejected", "Webhook rejected"),
+    "app.api.channels": (
+        "Operations sign-in rejected",
+        "Webhook rejected",
+        "Webhook accepted",
+    ),
     "app.main": ("Background worker failed. Restarting it.",),
     "app.services.retention": ("Unreadable case not expired",),
     "app.services.intake": (
