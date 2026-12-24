@@ -126,6 +126,7 @@ async def test_backup_restore_and_reconcile(engine, postgres, tmp_path):
                         "postgres",
                         "--exit-on-error",
                         "--no-owner",
+                        "--no-privileges",  # as in the runbook, the login may not exist yet
                         "-d",
                         "restored",
                     ],

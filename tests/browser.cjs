@@ -1,7 +1,7 @@
 // Explicit opt-in only. Sends messages in an open sandbox conversation.
 const { chromium } = require("playwright-core");
 const assert = require("node:assert/strict");
-const origin = "http://localhost:8000";
+const origin = process.env.ORIGIN || "http://localhost:8000";
 const mobile = { width: 390, height: 844 },
   desktop = { width: 1360, height: 884 };
 const button = (page, name) => page.getByRole("button", { name, exact: true });
@@ -104,7 +104,7 @@ async function run(browser) {
   await button(ops, "Clear filters").click();
   await ops.locator(".row").first().waitFor();
   await button(ops, "Metrics ↓").click();
-  assert(await ops.getByText("Model cost").isVisible());
+  assert(await ops.getByText("Model cost", { exact: true }).isVisible());
   await button(ops, "Less ↑").click();
   await capture(ops, "mobile-inbox");
   await message(chat).fill("Can you try tomorrow evening?");
@@ -123,14 +123,22 @@ async function run(browser) {
   await ops
     .getByText("Can you try tomorrow evening?", { exact: false })
     .waitFor();
-  assert((await ops.locator("header a").getAttribute("href")).endsWith(id));
+  assert(
+    (
+      await ops.getByRole("link", { name: /Open chat/ }).getAttribute("href")
+    ).endsWith(id),
+  );
   await button(ops, "Clear filters").click();
   await ops.locator('.rows[aria-busy="false"] .row').first().waitFor();
   await ops.locator(".row").filter({ hasText: "Confirming" }).first().click();
   await ops
     .getByText("Can you try tomorrow evening?", { exact: false })
     .waitFor();
-  assert((await ops.locator("header a").getAttribute("href")).endsWith(id));
+  assert(
+    (
+      await ops.getByRole("link", { name: /Open chat/ }).getAttribute("href")
+    ).endsWith(id),
+  );
   await capture(ops, "ops");
   await button(ops, "Timeline").click();
   await capture(ops, "timeline");

@@ -65,7 +65,15 @@ export type Message = {
   at: string;
   actor?: string | null;
 };
-export type Detail = Shipment & { events: Message[]; outcome?: string };
+export type Detail = Shipment & {
+  events: Message[];
+  outcome?: string;
+  // Only on the customer's screen.
+  languages?: string[];
+  can?: string[];
+  proposal?: { action: string; date: string | null; slot: string | null };
+  options?: { date: string; slots: { id: string; text: string }[] }[];
+};
 export function logout() {
   sessionStorage.removeItem("ops");
   location.replace("/ops");
@@ -143,3 +151,11 @@ export const time = (at: string) =>
     hour: "2-digit",
     minute: "2-digit",
   });
+/** Time today, otherwise the date. A bare time hides how old a case is. */
+export const when = (at: string) =>
+  new Date(at).toDateString() === new Date().toDateString()
+    ? time(at)
+    : new Date(at).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+      });

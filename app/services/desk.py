@@ -3,6 +3,9 @@ from uuid import UUID
 from sqlalchemy import func, or_, select, update
 
 from app.agent.machine import Session, State
+from app.agent.slots import available_slots
+from app.agent.templates import say
+from app.config.brands import policy_for
 from app.config.operators import SHARED, Operator
 from app.nlu.rules import FINANCE
 from app.services.channel import stage_metrics
@@ -166,7 +169,7 @@ class Desk:
         condition = self.scope(chat) if ops else chats.c.id == chat
         async with self.svc.engine.connect() as conn:
             row = (
-                (await conn.execute(select(*columns).where(condition)))
+                (await conn.execute(select(*columns, chats.c.sealed).where(condition)))
                 .mappings()
                 .first()
             )
@@ -179,13 +182,15 @@ class Desk:
                 await conn.execute(items.order_by(events.c.id.desc()).limit(500))
             ).all()
         case = (
-            visible(row, operator)
+            visible({k: v for k, v in row.items() if k != "sealed"}, operator)
             if ops
             else {k: row[k] for k in ("awb", "brand", "status", "language")}
         )
         if not ops and row["dispatched_at"] and row["status"] != State.OPTED_OUT:
             case["receipt_id"] = None if row["opened_at"] else row["opening_id"]
             case["receipt_delivered"] = row["chat_delivered_at"] is not None
+        if not ops:
+            case |= self.choices(row)
         case["events"] = [
             {
                 "id": event.id,
@@ -197,6 +202,29 @@ class Desk:
             for event in reversed(history)
         ]
         return case
+
+    def choices(self, row) -> dict:
+        """What the customer's screen may offer. Address text stays in the chat."""
+        policy = policy_for(row["brand"])
+        extra = {"languages": policy.languages, "can": sorted(policy.allowed_actions)}
+        if row["purged"] or not row["status"].startswith("AWAITING"):
+            return extra
+        session = Session.model_validate_json(self.svc.cipher.decrypt(row["sealed"]))
+        if row["status"] == State.AWAITING_CONFIRM:
+            extra["proposal"] = {
+                "action": session.action,
+                "date": session.fields.get("date"),
+                "slot": session.fields.get("slot"),
+            }
+        if policy.permits("reattempt"):
+            extra["options"] = [
+                {
+                    "date": day,
+                    "slots": [{"id": s, "text": say(session.lang, s)} for s in slots],
+                }
+                for day, slots in available_slots(self.svc.clock()).items()
+            ]
+        return extra
 
     async def act(
         self,

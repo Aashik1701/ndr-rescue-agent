@@ -1,0 +1,747 @@
+// Browser journeys on the real app. Start tests/browser_server.py first and pass its
+// JSON line in SERVER. Mock mode uses a TMS double. Sandbox mode writes to a fresh
+// disposable tenant. No real customer, messaging channel or phone is involved.
+const { chromium } = require("playwright-core");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const axe = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
+const server = JSON.parse(process.env.SERVER);
+const mock = server.mode === "mock";
+const sizes = {
+  desktop: { width: 1360, height: 884 },
+  phone: { width: 390, height: 844 },
+  small: { width: 320, height: 640 },
+};
+const words = {
+  en: ["Message", "Send", "Yes", "evening", "Suggested replies", "en-IN"],
+  hinglish: [
+    "Message",
+    "Bhejein",
+    "Haan",
+    "shaam",
+    "Jawab ke options",
+    "hi-Latn",
+  ],
+  hi: ["संदेश", "भेजें", "हाँ", "शाम", "सुझाए गए जवाब", "hi-IN"],
+  ta: ["செய்தி", "அனுப்பு", "ஆம்", "மாலை", "பரிந்துரைக்கப்பட்ட பதில்கள்", "ta-IN"],
+};
+const starters = {
+  "payment-mode": {
+    en: "I want to pay online",
+    hinglish: "Online payment karna hai",
+    hi: "ऑनलाइन भुगतान करना है",
+    ta: "ஆன்லைனில் பணம் செலுத்த வேண்டும்",
+  },
+  rto: {
+    en: "I don't want this order",
+    hinglish: "Order nahi chahiye",
+    hi: "ऑर्डर नहीं चाहिए",
+    ta: "இந்த ஆர்டர் வேண்டாம்",
+  },
+  address: {
+    en: "Flat 302, Shanti Apartments, Sector 21, near SBI ATM, pincode 560038",
+    hinglish: "Flat 302, Shanti Apartments, Sector 21, SBI ATM ke paas, 560038",
+    hi: "Flat 302, Shanti Apartments, Sector 21, SBI ATM के पास, 560038",
+    ta: "Flat 302, Shanti Apartments, Sector 21, SBI ATM அருகில், 560038",
+  },
+};
+const done = /accepted|maan li|स्वीकार|ஏற்றுக்கொண்டது/;
+const noted = /not confirmed it yet/;
+const passed = [];
+const failed = [];
+let browser;
+
+const exact = (page, name) => page.getByRole("button", { name, exact: true });
+async function control(body = {}) {
+  const r = await fetch(server.origin + "/__test__", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return r.json();
+}
+async function writes(name) {
+  const all = (await control()).writes;
+  return all.filter(([awb]) => awb === server.cases[name].awb);
+}
+async function timeline(name) {
+  const r = await fetch(
+    server.origin + "/api/ops/conversations/" + server.cases[name].id,
+    { headers: { Authorization: "Bearer " + server.tokens.lead } },
+  );
+  return r.json();
+}
+async function scan(page, name) {
+  const found = await page.evaluate(async (source) => {
+    if (!window.axe) new Function(source).call(window);
+    const result = await window.axe.run(document, {
+      runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa", "best-practice"],
+    });
+    return result.violations.map(
+      (v) =>
+        `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target).join(", ")}`,
+    );
+  }, axe);
+  assert.deepEqual(found, [], name);
+  const wide = await page.evaluate(
+    () => document.documentElement.scrollWidth - innerWidth,
+  );
+  assert(wide <= 0, `${name} overflows by ${wide}px`);
+  scan.count = (scan.count ?? 0) + 1;
+  if (process.env.SCREEN_DIR)
+    await page.screenshot({ path: `${process.env.SCREEN_DIR}/${name}.png` });
+}
+async function open(size = "phone") {
+  const context = await browser.newContext({ viewport: sizes[size] });
+  context.setDefaultTimeout(mock ? 12000 : 45000);
+  const page = await context.newPage();
+  page.problems = [];
+  page.on("pageerror", (e) => page.problems.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error" && !/Failed to load resource/.test(m.text()))
+      page.problems.push(m.text());
+  });
+  return page;
+}
+async function customer(name, size) {
+  const page = await open(size);
+  await page.goto(server.origin + "/chat/" + server.cases[name].id);
+  await page.locator("article").first().waitFor();
+  return page;
+}
+async function desk(role = "lead", size = "desktop") {
+  const page = await open(size);
+  await page.goto(server.origin + "/ops");
+  await page.getByLabel("Desk token").fill(server.tokens[role]);
+  await page.keyboard.press("Enter");
+  await page.locator(".row").first().waitFor();
+  return page;
+}
+async function find(page, name) {
+  const awb = server.cases[name].awb;
+  await page.getByRole("searchbox").fill(awb);
+  const row = page.locator(".row").filter({ hasText: awb });
+  await row.waitFor();
+  await page.waitForFunction(
+    () => document.querySelectorAll(".row").length === 1,
+  );
+  await row.click();
+  await page.locator(".thread article").first().waitFor();
+}
+// The newest assistant reply after an action, once the screen has settled.
+async function say(page, text, lang = "en") {
+  const box = page.getByRole("textbox");
+  if (text !== null) await box.fill(text);
+  await exact(page, words[lang][1]).click();
+  await page.waitForFunction(
+    () => !document.querySelector("form input")?.value,
+  );
+}
+async function pickSlot(page, lang, day = 1) {
+  const days = page
+    .locator(".choices .suggestions")
+    .first()
+    .getByRole("button");
+  const label = await days.nth(day).innerText();
+  await days.nth(day).click();
+  await exact(page, words[lang][3]).click();
+  const text = await page.getByRole("textbox").inputValue();
+  assert.match(text, /^\d{4}-\d\d-\d\d /);
+  return { date: text.slice(0, 10), label };
+}
+async function agree(page, lang) {
+  await exact(page, words[lang][2]).click();
+  assert.equal(await page.getByRole("textbox").inputValue(), words[lang][2]);
+  await say(page, null, lang);
+}
+async function close(page) {
+  assert.deepEqual(page.problems, []);
+  await page.context().close();
+}
+
+async function journey(lang, action, size) {
+  const name = `${lang}/${action}`;
+  const page = await customer(name, size);
+  const [message, , , , , tag] = words[lang];
+  assert.equal(await page.evaluate(() => document.documentElement.lang), tag);
+  await page.getByRole("textbox", { name: message }).waitFor();
+  if (size !== "small") assert(await page.locator(".welcome").isVisible());
+  let date;
+  if (action === "reattempt") {
+    ({ date } = await pickSlot(page, lang));
+    await say(page, null, lang);
+  } else if (action === "address") {
+    assert(await page.locator("#hint").isVisible());
+    await say(page, starters.address[lang], lang);
+  } else if (action === "opt-out") {
+    await say(page, "STOP", lang);
+    await page.locator(".state-line").waitFor();
+    assert.equal(await page.getByRole("textbox").count(), 0);
+    assert.equal(await page.locator(".choices").count(), 0);
+  } else {
+    await exact(page, starters[action][lang]).click();
+    await say(page, null, lang);
+  }
+  if (action !== "opt-out") {
+    const yes = exact(page, words[lang][2]);
+    await yes.waitFor();
+    if (action === "reattempt") {
+      const shown = await page.locator(".proposal strong").innerText();
+      const day = String(Number(date.slice(8)));
+      assert(shown.includes(day) && shown.includes(words[lang][3]), shown);
+    }
+    const before = await timeline(name);
+    assert(
+      !before.events.some((e) => e.role === "operation"),
+      "write before consent",
+    );
+    if (mock) assert.equal((await writes(name)).length, 0);
+    await agree(page, lang);
+    await page.locator(".state-line").filter({ hasText: done }).waitFor();
+  }
+  const after = await timeline(name);
+  assert.equal(after.events.filter((e) => e.role === "operation").length, 1);
+  if (action === "opt-out") {
+    assert.equal(after.status, "OPTED_OUT");
+  } else {
+    assert.equal(after.status, "RESOLVED");
+    assert.equal(
+      after.events.filter((e) => e.role === "confirmation").length,
+      1,
+    );
+  }
+  assert.equal(after.delivered, null, "nothing here proves a delivery");
+  if (mock) {
+    const sent = await writes(name);
+    assert.deepEqual(
+      sent.map((w) => w[1]),
+      [action],
+    );
+    if (date) assert.equal(JSON.parse(sent[0][2]).date, date);
+  }
+  await close(page);
+}
+
+async function language() {
+  // No stored preference: the greeting comes in two languages, then the customer picks.
+  let page = await customer("greeting");
+  assert.match(
+    await page.locator("article").first().innerText(),
+    /[\u0900-\u097f]/,
+  );
+  await page.getByLabel("Language").selectOption("ta");
+  await page
+    .locator("article")
+    .nth(1)
+    .filter({ hasText: /[\u0b80-\u0bff]/ })
+    .waitFor();
+  assert.equal(
+    await page.evaluate(() => document.documentElement.lang),
+    "ta-IN",
+  );
+  assert.equal(await page.locator("article[lang=ta]").count(), 1);
+  assert.equal(
+    (await timeline("greeting")).replied_at,
+    null,
+    "choosing is no reply",
+  );
+  await page.reload();
+  await page.getByRole("textbox", { name: "செய்தி" }).waitFor();
+  await close(page);
+  // Switching at the confirmation repeats the same proposal and changes nothing.
+  page = await customer("switch");
+  const { date } = await pickSlot(page, "en");
+  await say(page, null);
+  await exact(page, "Yes").waitFor();
+  await page.getByLabel("Language").selectOption("hi");
+  await exact(page, "हाँ").waitFor();
+  assert.match(
+    await page.locator("article").last().innerText(),
+    new RegExp(date),
+  );
+  assert.equal((await writes("switch")).length, 0);
+  await agree(page, "hi");
+  await page.locator(".state-line").filter({ hasText: done }).waitFor();
+  assert.equal(JSON.parse((await writes("switch"))[0][2]).date, date);
+  await close(page);
+}
+
+async function correction() {
+  const page = await customer("correct");
+  await pickSlot(page, "en", 1);
+  await say(page, null);
+  await exact(page, "Change day or time").click();
+  await scan(page, "chat-correcting");
+  const { date } = await pickSlot(page, "en", 2);
+  await say(page, null);
+  await page.waitForFunction(
+    () => document.querySelectorAll("article").length === 5,
+  );
+  assert.equal((await writes("correct")).length, 0);
+  // "No" must not book, return or close anything.
+  await exact(page, "No").click();
+  await say(page, null);
+  await exact(page, "New delivery time").waitFor();
+  assert.equal((await writes("correct")).length, 0);
+  await exact(page, "New delivery time").click();
+  const last = await pickSlot(page, "en", 2);
+  assert.equal(last.date, date);
+  await say(page, null);
+  await exact(page, "Yes").waitFor();
+  await agree(page, "en");
+  await page.locator(".state-line").filter({ hasText: done }).waitFor();
+  const sent = await writes("correct");
+  assert.equal(sent.length, 1);
+  assert.equal(JSON.parse(sent[0][2]).date, date);
+  await close(page);
+}
+
+async function connection() {
+  const page = await open();
+  const url = server.origin + "/chat/" + server.cases["offline-chat"].id;
+  await page.route("**/api/chat/*", (r) => r.abort(), { times: 1 });
+  await page.goto(url);
+  await exact(page, "Retry").click();
+  await page.locator("article").first().waitFor();
+  // The request never leaves the phone. The text stays, and one tap sends it.
+  await pickSlot(page, "en");
+  const kept = await page.getByRole("textbox").inputValue();
+  await page.route("**/api/chat/*", (r) =>
+    r.request().method() === "POST" ? r.abort() : r.continue(),
+  );
+  await exact(page, "Send").click();
+  await page.getByText(/Draft saved/).waitFor();
+  assert.equal(await page.getByRole("textbox").inputValue(), kept);
+  await scan(page, "chat-send-failed");
+  await page.unroute("**/api/chat/*");
+  // The server answers but the phone never hears it. A retry must not repeat it.
+  let posts = 0;
+  await page.route("**/api/chat/*", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    posts++;
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await route.fetch();
+    await route.abort();
+  });
+  await page.keyboard.press("Enter");
+  await page.getByText("Sending…").waitFor();
+  await page.keyboard.press("Enter");
+  await page.getByText(/Draft saved/).waitFor();
+  assert.equal(posts, 1);
+  await page.unroute("**/api/chat/*");
+  await exact(page, "Send").click();
+  await exact(page, "Yes").waitFor();
+  assert.equal(await page.locator("article.mine").count(), 1);
+  // Losing the connection while reading.
+  await page.route("**/api/chat/*", (r) => r.abort());
+  await page.getByText("Connection lost. Trying again.").waitFor();
+  await page.unroute("**/api/chat/*");
+  await exact(page, "Try now").click();
+  await page
+    .getByText("Connection lost. Trying again.")
+    .waitFor({ state: "detached" });
+  await page.goto(server.origin + "/chat/00000000-0000-4000-8000-000000000000");
+  await page.getByText("Conversation unavailable").waitFor();
+  await page.getByRole("link", { name: "Enter another link" }).waitFor();
+  await close(page);
+}
+
+async function book(name) {
+  const page = await customer(name);
+  const { date } = await pickSlot(page, "en");
+  await say(page, null);
+  await exact(page, "Yes").waitFor();
+  return { page, date };
+}
+async function lostResponse() {
+  const { page, date } = await book("lost");
+  await control({ faults: ["lost"] });
+  await agree(page, "en");
+  await page.locator(".state-line").filter({ hasText: done }).waitFor();
+  const sent = await writes("lost");
+  assert.equal(sent.length, 1);
+  assert.equal(JSON.parse(sent[0][2]).date, date);
+  await close(page);
+}
+async function outage() {
+  const { page } = await book("outage");
+  const ops = await desk();
+  await control({ offline: true });
+  try {
+    await agree(page, "en");
+    await page.locator(".state-line").filter({ hasText: noted }).waitFor();
+    assert(!done.test(await page.locator(".state-line").innerText()));
+    await scan(page, "chat-noted");
+    await exact(ops, "Queue").click();
+    const item = ops
+      .locator(".work > li")
+      .filter({ hasText: server.cases.outage.awb });
+    await item.getByText("Uncertain", { exact: true }).waitFor();
+    await exact(item, "Check TMS").click();
+    await item.getByRole("alert").waitFor();
+    await scan(ops, "desk-queue-outage");
+  } finally {
+    await control({ offline: false });
+  }
+  await ops
+    .getByText("Every request to the TMS is confirmed.")
+    .waitFor({ timeout: 40000 });
+  await page
+    .locator(".state-line")
+    .filter({ hasText: done })
+    .waitFor({ timeout: 20000 });
+  assert.equal((await timeline("outage")).status, "RESOLVED");
+  await close(page);
+  await close(ops);
+}
+
+async function wrongReschedule(name) {
+  const lang = mock ? "en" : "hinglish";
+  let date;
+  let page;
+  if (mock) {
+    ({ page, date } = await book(name));
+    await agree(page, "en");
+    await page.locator(".state-line").filter({ hasText: done }).waitFor();
+  } else {
+    page = await customer(name); // booked by the journey before this one
+    const last = (await timeline(name)).events.find(
+      (e) => e.role === "confirmation",
+    );
+    date = last.text.split(" · ")[1];
+  }
+  // The customer says the booking is wrong. Nothing is booked a second time.
+  const send = words[lang][1];
+  await page.getByRole("textbox").fill("This is wrong, I wanted the morning");
+  await exact(page, send).click();
+  await page.waitForFunction(() => !document.querySelector("form input").value);
+  const ops = await desk();
+  await ops.getByLabel("status", { exact: true }).selectOption("HANDOFF");
+  await find(ops, name);
+  await exact(ops, "Timeline").click();
+  const agreed = ops.getByRole("region", { name: "What was agreed" });
+  const line = (label) =>
+    agreed
+      .locator("dl > div")
+      .filter({ hasText: label })
+      .locator("dd")
+      .innerText();
+  const spoken = new Date(date + "T12:00:00+05:30").toLocaleDateString(
+    "en-IN",
+    {
+      timeZone: "Asia/Kolkata",
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+    },
+  );
+  const change = await line("Agreed change");
+  assert(change.includes(spoken) && change.includes("evening"), change);
+  assert((await line("We proposed")).includes(date));
+  assert((await line("Customer asked")).includes(date));
+  assert((await line("Customer replied")).startsWith(words[lang][2]));
+  assert.match(await line("TMS answer"), /confirmed/);
+  await agreed.getByText(/The customer wrote 1 more message/).waitFor();
+  assert((await ops.locator('[data-role="tms"]').count()) >= 2);
+  await scan(ops, "desk-wrong-reschedule");
+  await exact(ops, "Take over").click();
+  await exact(ops, "Hand back").waitFor();
+  await exact(ops, "Conversation").click();
+  await ops
+    .getByLabel("Message", { exact: true })
+    .fill("I am correcting this in the TMS.");
+  await exact(ops, "Send").click();
+  await page.getByText("I am correcting this in the TMS.").waitFor();
+  // Another operator can read it, sees who has it, and cannot take it.
+  const second = await desk("agent", "phone");
+  await find(second, name);
+  await second.getByText("lee is handling this conversation").waitFor();
+  assert.equal(await exact(second, "Take over").count(), 0);
+  await close(second);
+  await exact(ops, "Hand back").click();
+  await ops.getByText(/Handed back/).waitFor();
+  const all = await timeline(name);
+  assert.equal(all.events.filter((e) => e.role === "operation").length, 1);
+  assert(all.events.some((e) => e.role === "takeover" && e.actor === "lee"));
+  if (mock) assert.equal((await writes(name)).length, 1);
+  await close(page);
+  await close(ops);
+}
+
+async function takeoverRace() {
+  const [one, two] = await Promise.all([desk("lead"), desk("agent")]);
+  await Promise.all([find(one, "race"), find(two, "race")]);
+  await exact(two, "Take over").click();
+  await exact(two, "Hand back").waitFor();
+  await one.getByText("asha is handling this conversation").waitFor();
+  const page = await customer("race");
+  await page
+    .locator(".state-line")
+    .filter({ hasText: "support team" })
+    .waitFor();
+  await say(page, "tomorrow evening");
+  assert.equal(
+    await page.locator("article:not(.mine)").count(),
+    1,
+    "assistant is paused",
+  );
+  // A lead may move it. A reply that fails keeps the draft.
+  await exact(one, "Take over").click();
+  await exact(one, "Hand back").waitFor();
+  await one.route("**/api/ops/conversations/*", (r) =>
+    r.request().method() === "POST" ? r.abort() : r.continue(),
+  );
+  await one.getByLabel("Message", { exact: true }).fill("Can I help?");
+  await one.keyboard.press("Enter");
+  await one.getByText(/Draft saved/).waitFor();
+  await one.unroute("**/api/ops/conversations/*");
+  await exact(one, "Send").click();
+  await page.getByText("Can I help?").waitFor();
+  await exact(one, "Hand back").click();
+  await one.getByText(/Handed back/).waitFor();
+  const viewer = await desk("viewer");
+  await find(viewer, "race");
+  await viewer.getByText("Assistant active · Read only").waitFor();
+  assert.equal(
+    await viewer.getByRole("link", { name: /Open chat/ }).count(),
+    0,
+  );
+  for (const p of [one, two, page, viewer]) await close(p);
+}
+
+async function filters() {
+  const page = await desk();
+  const total = async () =>
+    Number(
+      (await page.locator(".filters h2 span").innerText()).replace(/\D/g, ""),
+    );
+  const settled = () => page.locator('.rows[aria-busy="false"]').waitFor();
+  const all = await total();
+  await page.getByRole("searchbox").fill("zz-nothing");
+  await page.getByText(/No matching shipments/).waitFor();
+  await scan(page, "desk-empty");
+  await exact(page, "Clear filters").click();
+  await page.locator(".row").first().waitFor();
+  assert.equal(await total(), all);
+  for (const [field, value, shown] of [
+    ["language", "ta", "Tamil"],
+    ["reason", "ADDRESS_ISSUE", "Address issue"],
+    ["status", "AWAITING_ADDRESS", "Awaiting address"],
+    ["brand", "Example", "Example"],
+  ]) {
+    await page.getByLabel(field, { exact: true }).selectOption(value);
+    await page.waitForTimeout(300);
+    await settled();
+    const rows = await page.locator(".row").allInnerTexts();
+    assert(
+      rows.every((r) => r.includes(shown)),
+      field,
+    );
+  }
+  await exact(page, "Clear filters").click();
+  await page.locator(".row").first().waitFor();
+  await exact(page, "Next").click();
+  await page.getByText(/^41–/).waitFor();
+  await exact(page, "Previous").click();
+  await page.getByText(/^1–40/).waitFor();
+  await page.route("**/api/ops/conversations?*", (r) => r.abort());
+  await page
+    .getByRole("alert")
+    .getByText(/Connection interrupted/)
+    .waitFor();
+  assert(
+    (await page.locator(".row").count()) > 0,
+    "rows stay readable offline",
+  );
+  await page.unroute("**/api/ops/conversations?*");
+  await exact(page.getByRole("alert"), "Retry").click();
+  await page.getByRole("alert").waitFor({ state: "detached" });
+  await close(page);
+}
+
+async function keyboard() {
+  const page = await open("desktop");
+  const focused = () =>
+    page.evaluate(() => {
+      const el = document.activeElement;
+      const style = getComputedStyle(el);
+      return {
+        end: el === document.body,
+        name: el.getAttribute("aria-label") || el.innerText || el.value || "",
+        ring:
+          style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 2,
+      };
+    });
+  async function tab(until, limit = 40) {
+    for (let i = 0; i < limit; i++) {
+      await page.keyboard.press("Tab");
+      const now = await focused();
+      if (now.end) continue; // past the last control, the browser starts again
+      assert(now.ring, "no visible focus on " + now.name);
+      if (until.test(now.name)) return;
+    }
+    throw new Error("cannot reach " + until);
+  }
+  await page.goto(server.origin + "/ops");
+  await page.getByLabel("Desk token").waitFor();
+  await tab(/Operations/);
+  await page.keyboard.press("Tab");
+  await page.keyboard.type(server.tokens.lead);
+  await page.keyboard.press("Enter");
+  await page.locator(".row").first().waitFor();
+  await tab(/Search shipments/);
+  await page.keyboard.type(server.cases.keyboard.awb);
+  await page.waitForFunction(
+    () => document.querySelectorAll(".row").length === 1,
+  );
+  await tab(new RegExp(server.cases.keyboard.awb));
+  await page.keyboard.press("Enter");
+  await page.locator(".thread article").first().waitFor();
+  await tab(/Take over/);
+  await page.keyboard.press("Enter");
+  await exact(page, "Hand back").waitFor();
+  await page.waitForFunction(() => document.activeElement?.tagName === "INPUT");
+  await page.keyboard.type("Hello from the desk");
+  await page.keyboard.press("Enter");
+  await page.getByText("Hello from the desk").waitFor();
+  await tab(/Hand back/, 60);
+  await page.keyboard.press("Enter");
+  await exact(page, "Take over").waitFor();
+  await page.waitForFunction(
+    () => document.activeElement?.innerText === "Take over",
+  );
+  await tab(/Timeline/);
+  await page.keyboard.press("Space");
+  await page.getByText("The customer has not confirmed any change").waitFor();
+  await close(page);
+  // The customer's side, without a mouse.
+  const chat = await customer("keyboard", "desktop");
+  await chat.keyboard.press("Tab");
+  await chat.keyboard.type("h"); // the closed list picks by first letter: Hinglish
+  await exact(chat, "Bhejein").waitFor();
+  assert.equal(
+    await chat.evaluate(() => document.activeElement.tagName),
+    "SELECT",
+    "choosing a language keeps the focus",
+  );
+  await chat.getByRole("textbox").focus();
+  await chat.keyboard.type("Thanks");
+  await chat.keyboard.press("Enter");
+  await chat.locator("article.mine").waitFor();
+  await close(chat);
+}
+
+async function layouts() {
+  for (const size of Object.keys(sizes)) {
+    const chat = await customer("narrow", size);
+    await scan(chat, `chat-${size}`);
+    if (size === "small") {
+      await pickSlot(chat, "en");
+      await say(chat, null);
+      await exact(chat, "Yes").waitFor();
+      await scan(chat, "chat-confirm-small");
+      const box = await chat.locator(".history").boundingBox();
+      assert(box.height > 150, "messages stay readable: " + box.height);
+      const low = await chat
+        .locator(".choices button, form button, header select")
+        .evaluateAll((all) => all.map((b) => b.getBoundingClientRect().height));
+      assert(
+        low.every((h) => h >= 44),
+        "touch targets " + low,
+      );
+    }
+    await close(chat);
+    const ops = await desk("lead", size);
+    await scan(ops, `desk-inbox-${size}`);
+    await find(ops, "narrow");
+    await scan(ops, `desk-case-${size}`);
+    await exact(ops, "Timeline").click();
+    await scan(ops, `desk-timeline-${size}`);
+    await exact(ops, "Queue").click();
+    await ops.getByText("Returned / dispatched shipments").waitFor();
+    await scan(ops, `desk-queue-${size}`);
+    await close(ops);
+    const home = await open(size);
+    await home.goto(server.origin);
+    await home.getByText("API and database connected").waitFor();
+    await scan(home, `home-${size}`);
+    await home.goto(server.origin + "/inbox/" + server.cases.narrow.id);
+    await home.getByRole("link", { name: /Open customer chat/ }).waitFor();
+    await scan(home, `inbox-${size}`);
+    await close(home);
+  }
+}
+
+async function check(name, run) {
+  const start = Date.now();
+  try {
+    await run();
+    passed.push(name);
+    console.log("PASS", name, Date.now() - start + "ms");
+  } catch (e) {
+    failed.push(name);
+    const where = (e.stack ?? "")
+      .split("\n")
+      .filter((l) => l.includes("journeys.cjs"));
+    console.log(
+      "FAIL",
+      name,
+      e.message.slice(0, 500),
+      where.slice(0, 2).join(""),
+    );
+  }
+}
+async function main() {
+  browser = await chromium.launch({ channel: "chrome" });
+  console.log("Chrome", browser.version(), "TMS", server.mode);
+  const paths = Object.keys(server.cases).filter((n) => n.includes("/"));
+  // The outage stops the double for everybody, so it runs on its own.
+  if (mock) {
+    const shapes = Object.keys(sizes);
+    const jobs = paths.map((name, i) => {
+      const [lang, action] = name.split("/");
+      const size = shapes[(i + Math.floor(i / 5)) % 3];
+      return [`${name} ${size}`, () => journey(lang, action, size)];
+    });
+    jobs.push(
+      ["language choice", language],
+      ["correction and no", correction],
+      ["customer connection loss", connection],
+      ["wrong reschedule", () => wrongReschedule("wrong")],
+      ["takeover between operators", takeoverRace],
+      ["filters, empty, paging, offline", filters],
+      ["keyboard only", keyboard],
+      ["layouts and accessibility", layouts],
+    );
+    const only = process.env.ONLY && new RegExp(process.env.ONLY);
+    const queue = jobs.filter(([n]) => !only || only.test(n));
+    await Promise.all(
+      Array.from({ length: 4 }, async () => {
+        for (let job; (job = queue.shift());) await check(...job);
+      }),
+    );
+    for (const job of [
+      ["lost TMS response", lostResponse],
+      ["TMS outage", outage],
+    ])
+      if (!only || only.test(job[0])) await check(...job);
+  } else {
+    for (const name of paths) {
+      const [lang, action] = name.split("/");
+      if (action === "opt-out")
+        await check("wrong reschedule", () =>
+          wrongReschedule("hinglish/reattempt"),
+        );
+      await check(name, () => journey(lang, action, "phone"));
+    }
+  }
+  await browser.close();
+  console.log(
+    `${passed.length} passed, ${failed.length} failed, ${scan.count ?? 0} accessibility scans`,
+  );
+  process.exitCode = failed.length ? 1 : 0;
+}
+main().catch((e) => {
+  console.error(e.message.slice(0, 500));
+  process.exit(1);
+});

@@ -192,6 +192,22 @@ class Session(BaseModel):
         if self.missing_preference and not self.replied:
             self.lang = self.policy.language(self.policy.no_signal_language)
 
+    def ask_again(self) -> str | None:
+        """Repeat the open question, for example after a change of language."""
+        match self.state:
+            case State.AWAITING_CONFIRM:
+                return self.proposal()
+            case State.AWAITING_DATE_SLOT:
+                chosen = "slot" if "date" in self.fields else "ask"
+                return self.text("day" if "slot" in self.fields else chosen)
+            case State.AWAITING_ADDRESS:
+                return self.text("address")
+            case State.AWAITING_PINCODE:
+                return self.text("pin")
+            case State.AWAITING_INTENT:
+                return self.text("redirect")
+        return None
+
     def on_silence(self) -> str | None:
         """Advance one elapsed reminder interval. Scheduling belongs to the intake worker."""
         if (

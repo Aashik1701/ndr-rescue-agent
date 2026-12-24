@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from app.api.eval import Message
+from app.config.brands import Language
 from app.config.operators import Operator, identify
 from app.services.channel import dispatch, mailbox, receipt
 from app.services.desk import Conflict
@@ -177,6 +178,20 @@ async def message(request: Request, chat: UUID, body: ChatMessage):
         raise HTTPException(404, "Conversation unavailable") from None
     except TmsError:
         raise HTTPException(503, "Please retry in a moment") from None
+    return await detail(request, chat, None)
+
+
+class LanguageChoice(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    language: Language
+
+
+@router.post("/api/chat/{chat}/language")
+async def choose_language(request: Request, chat: UUID, body: LanguageChoice):
+    try:
+        await request.app.state.conversations.choose_language(chat, body.language)
+    except LookupError:
+        raise HTTPException(404, "Conversation unavailable") from None
     return await detail(request, chat, None)
 
 

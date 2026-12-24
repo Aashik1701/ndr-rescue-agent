@@ -269,9 +269,51 @@ class Conversations:
         detail = f"{session.action or 'No action'} · {session.lang} · {session.state}"
         await self.record(conn, chat, "parse", detail)
         if session.state == State.EXECUTING and session.action != "opt-out":
+            # State the slot, so a wrong booking can be traced to what was agreed.
+            slot = [session.fields[k] for k in ("date", "slot") if k in session.fields]
             await self.record(
-                conn, chat, "confirmation", "Customer confirmed " + session.action
+                conn,
+                chat,
+                "confirmation",
+                " · ".join(["Customer confirmed " + session.action, *slot]),
             )
+
+    async def choose_language(self, chat: UUID, lang: str):
+        """Switch language and repeat the open question. This is not a reply."""
+        async with self.engine.connect() as conn:
+            contact = await conn.scalar(
+                select(chats.c.contact).where(chats.c.id == chat)
+            )
+        if not contact:
+            raise LookupError
+        async with self.lock(contact), self.engine.begin() as conn:
+            row = (
+                await conn.execute(
+                    select(chats).where(chats.c.id == chat).with_for_update()
+                )
+            ).one()
+            if row.purged or await self.suppressed(conn, contact):
+                return
+            session = Session.model_validate_json(self.cipher.decrypt(row.sealed))
+            policy = policy_for(row.brand)
+            session.restrict(policy)
+            if lang not in policy.languages or (
+                lang == session.lang and not session.missing_preference
+            ):
+                return
+            session.lang = lang
+            session.missing_preference = False
+            await self.record(conn, chat, "language", lang)
+            text = None
+            if not session.human:
+                text = (
+                    session.ask_again()
+                    if session.replied or not session.state.startswith("AWAITING")
+                    else opening(row.reason, row.brand, lang)
+                )
+            await self.save(conn, chat, session)
+            if text:
+                await self.record(conn, chat, "agent", text)
 
     async def receive(
         self,

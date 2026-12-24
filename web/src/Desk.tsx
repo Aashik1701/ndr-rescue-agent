@@ -1,11 +1,11 @@
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import {
   base,
   languages,
   logout,
   reasons,
   statuses,
-  time,
+  when,
   useFeed,
   type Operator,
   type Shipment,
@@ -49,9 +49,10 @@ function Metrics({ metrics: m }: { metrics: Inbox["metrics"] }) {
           ? Math.round(m.median) + "s"
           : Math.round(m.median / 60) + "m",
     Handoffs: m.handoffs,
-    "Model cost per rescue": m.cost_per_rescue === null
-      ? "Not yet known"
-      : "₹" + m.cost_per_rescue.toFixed(2),
+    "Model cost per rescue":
+      m.cost_per_rescue === null
+        ? "Not yet known"
+        : "₹" + m.cost_per_rescue.toFixed(2),
     "Model cost": "₹" + m.cost.toFixed(2),
   };
   return (
@@ -105,19 +106,25 @@ function Reach({ metrics: m }: { metrics: Inbox["metrics"] }) {
     </details>
   );
 }
+const none = { status: "", language: "", brand: "", reason: "", q: "" };
 export function Desk({ token }: { token: string }) {
-  const [filters, filter] = useState({
-    status: "",
-    language: "",
-    brand: "",
-    reason: "",
-    q: "",
-  });
+  const [filters, filter] = useState(none);
   const [offset, page] = useState(0);
   const [selected, select] = useState("");
   const [view, show] = useState<"inbox" | "queue">("inbox");
+  // Search once typing pauses, not on every key.
+  const [typed, search] = useState("");
+  useEffect(() => {
+    const timer = window.setTimeout(() => search(filters.q), 250);
+    return () => clearTimeout(timer);
+  }, [filters.q]);
+  useEffect(() => {
+    document.title = "Rescue desk · Dellivery";
+  }, []);
   const { data, error, refresh, loading } = useFeed<Inbox>(
-    base + "?" + new URLSearchParams({ ...filters, offset: String(offset) }),
+    base +
+      "?" +
+      new URLSearchParams({ ...filters, q: typed, offset: String(offset) }),
     token,
   );
   const options = {
@@ -129,7 +136,7 @@ export function Desk({ token }: { token: string }) {
   const active = selected;
   const list = useRef<HTMLDivElement>(null);
   function reset() {
-    filter({ status: "", language: "", brand: "", reason: "", q: "" });
+    filter(none);
     page(0);
     select("");
   }
@@ -142,7 +149,7 @@ export function Desk({ token }: { token: string }) {
     <div className="desk">
       <nav>
         <Logo />
-        <strong>Dellivery</strong>
+        <h1>Dellivery</h1>
         <span>Rescue desk</span>
         <div className="views">
           {(["inbox", "queue"] as const).map((v) => (
@@ -172,6 +179,12 @@ export function Desk({ token }: { token: string }) {
       {view === "queue" ? (
         <Queue
           token={token}
+          waiting={() => {
+            filter({ ...none, status: "HANDOFF" });
+            page(0);
+            select("");
+            show("inbox");
+          }}
           open={(id) => {
             select(id);
             show("inbox");
@@ -229,7 +242,7 @@ export function Desk({ token }: { token: string }) {
                       onClick={() => select(s.id)}
                     >
                       <strong>{s.brand}</strong>
-                      <small>{time(s.updated)}</small>
+                      <small>{when(s.updated)}</small>
                       <small>
                         {s.awb} · {languages[s.language]}
                       </small>
@@ -268,13 +281,15 @@ export function Desk({ token }: { token: string }) {
                 >
                   Previous
                 </button>
-                {loading
-                  ? "Updating…"
-                  : (data.count ? offset + 1 : 0) +
-                    "–" +
-                    (offset + data.items.length) +
-                    " of " +
-                    data.count}
+                <span>
+                  {loading
+                    ? "Updating…"
+                    : (data.count ? offset + 1 : 0) +
+                      "–" +
+                      (offset + data.items.length) +
+                      " of " +
+                      data.count}
+                </span>
                 <button
                   disabled={loading || offset + 40 >= data.count}
                   onClick={() => {

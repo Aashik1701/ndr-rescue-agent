@@ -35,7 +35,7 @@ Checking, retrying and closing need the **lead** role. None of them creates a ne
 2. Rejected requests are never sent again. If the customer still needs help, take the case over, agree the change and make it in the TMS.
 3. **Mark handled** with a short note. Leave out phone numbers and addresses.
 
-**Wrong re-schedule.** The timeline shows, in order, what the customer wrote, how it was understood, what we asked, what they agreed to, the saved request and the TMS answer. Compare *Customer agreed* with the message just before it. A second booking is blocked on purpose, so correct it in the TMS.
+**Wrong re-schedule.** Open **Timeline**. **What was agreed** at the top shows the request, our proposal, the reply, the agreed change and the TMS answer. Below it, the timeline shows, in order, what the customer wrote, how it was understood, what we asked, what they agreed to, the saved request and the TMS answer. Compare *Customer agreed* with the message just before it. A second booking is blocked on purpose, so correct it in the TMS.
 
 **Do not** edit `tms_outbox`, delete `suppressions` or resend a request by hand with another key. Those are the three ways to double-book or message somebody who said STOP.
 

@@ -94,7 +94,16 @@ nav,
   color: white;
   padding: 14px 3%;
 }
-nav strong,
+nav h1,
+header h1,
+header h2,
+header strong {
+  margin: 0;
+  font-weight: 700;
+}
+nav h1,
+header h1,
+header h2,
 header strong {
   font-size: 18px;
   letter-spacing: -0.4px;
@@ -104,13 +113,12 @@ nav span {
   border-left: 1px solid #ffffff50;
 }
 nav small,
-.chat small,
-.chat span {
+.chat header small {
   color: #cfeae4;
 }
 nav small,
-.chat span,
-header a {
+.chat header select,
+.desk header div + a {
   margin-left: auto;
 }
 nav button {
@@ -421,9 +429,12 @@ button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 select:focus-visible,
+summary:focus-visible,
 [tabindex]:focus-visible {
-  outline: 3px solid #3487c2;
+  outline: 3px solid #1b6ba6;
   outline-offset: -3px;
+  /* The white line keeps the ring visible on green and dark buttons. */
+  box-shadow: inset 0 0 0 5px white;
 }
 .login {
   display: grid;
@@ -627,7 +638,7 @@ nav small::before {
   .desk nav .pilot {
     display: none;
   }
-  .desk nav strong {
+  .desk nav h1 {
     font-size: 16px;
   }
   .desk nav button {
@@ -754,9 +765,6 @@ nav small::before {
     border: 0;
     border-radius: 0;
   }
-  .chat span {
-    display: none;
-  }
   .meta {
     flex-wrap: wrap;
   }
@@ -764,7 +772,7 @@ nav small::before {
   .desk header {
     font-size: 12px;
   }
-  .desk header strong {
+  .desk header h2 {
     font-size: 15px;
   }
 }
@@ -950,6 +958,134 @@ nav small::before {
     grid-template-columns: 1fr 1fr;
   }
   .desk nav small {
+    display: none;
+  }
+}
+
+/* Customer chat guidance */
+.chat header select {
+  color: #192f36;
+  font-size: 14px;
+  min-height: 44px;
+}
+.welcome,
+.proposal,
+.state-line {
+  background: white;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.welcome {
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  box-shadow: 0 1px 3px #17383324;
+}
+.welcome p {
+  padding: 2px 0;
+}
+.state-line {
+  border-radius: 0;
+  padding: 10px 16px;
+  text-align: center;
+  color: #245e51;
+  background: #e1f3ed;
+}
+.choices {
+  background: #eee8df url("paper.svg");
+  padding-top: 4px;
+  max-height: 45%;
+  overflow: auto;
+  flex-shrink: 0;
+}
+.choices .suggestions {
+  background: none;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 4px 12px;
+}
+.choices .suggestions small {
+  flex-basis: 100%;
+  text-align: right;
+  color: #46525a;
+}
+.choices button {
+  min-height: 44px;
+  font-size: 14px;
+}
+.choices [aria-pressed="true"] {
+  background: #006553;
+  color: white;
+}
+.proposal {
+  margin: 4px 12px;
+  padding: 8px 14px;
+  color: #192f36;
+}
+.proposal strong {
+  font-size: 17px;
+}
+.hinted {
+  flex-wrap: wrap;
+}
+.hinted small {
+  flex-basis: 100%;
+  padding: 0 8px;
+  color: #46525a;
+}
+
+/* Desk investigation */
+.audit > .agreement {
+  margin: 0 0 20px;
+  padding: 14px 16px;
+  background: white;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--green);
+  border-radius: 8px;
+}
+.agreement h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.agreement dl {
+  margin: 0;
+}
+.agreement dl div {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 12px;
+  padding: 5px 0;
+}
+.agreement dt {
+  color: var(--muted);
+}
+.agreement dd {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.audit .agreement time {
+  position: static;
+  display: inline;
+}
+.agreement p {
+  padding: 8px 0 0;
+}
+.queue dd button {
+  display: block;
+  font-size: 12px;
+  margin-top: 4px;
+}
+.pilot-inbox h1 {
+  font-size: 18px;
+}
+@media (max-width: 760px) {
+  .agreement dl div {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+@media (max-height: 600px) {
+  .chat .welcome,
+  .choices .suggestions small {
     display: none;
   }
 }

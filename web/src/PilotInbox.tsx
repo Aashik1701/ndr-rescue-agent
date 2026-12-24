@@ -62,8 +62,8 @@ export function PilotInbox({ id }: { id: string }) {
   const message = error ? null : data?.message;
   useReceipt(url, message?.id, message?.delivered);
   return (
-    <main className="pilot-inbox">
-      <strong>Dellivery · Simulated inbox</strong>
+    <div className="pilot-inbox">
+      <h1>Dellivery · Simulated inbox</h1>
       {message ? (
         <>
           <article>{message.text}</article>
@@ -73,6 +73,6 @@ export function PilotInbox({ id }: { id: string }) {
         <p role="status">{error || "Waiting for dispatch…"}</p>
       )}
       <p>Sandbox only. No external notification is sent.</p>
-    </main>
+    </div>
   );
 }

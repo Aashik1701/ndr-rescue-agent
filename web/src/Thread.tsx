@@ -1,4 +1,4 @@
-import { useState, useRef, useLayoutEffect } from "react";
+import { useEffect, useState, useRef, useLayoutEffect } from "react";
 import {
   base,
   languages,
@@ -12,6 +12,9 @@ import {
   type Operator,
 } from "./api";
 import { useReceipt } from "./PilotInbox";
+import { Agreement, readable } from "./Agreement";
+import { Choices } from "./Choices";
+import { names, script, tags, words } from "./words";
 export function Logo() {
   return (
     <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden>
@@ -25,12 +28,6 @@ export function Logo() {
     </svg>
   );
 }
-const suggestions: Record<string, string[]> = {
-  en: ["Yes", "No"],
-  hinglish: ["Haan", "Nahi"],
-  hi: ["हाँ", "नहीं"],
-  ta: ["ஆம்", "இல்லை"],
-};
 const speakers: Record<string, string> = {
   agent: "Delivery assistant",
   desk: "Support team",
@@ -53,6 +50,7 @@ const steps: Record<string, string> = {
   recovery: "Recovery",
   review: "Reviewed",
   retention: "Data deleted",
+  language: "Customer chose a language",
 };
 function TimelineText({ event }: { event: Message }) {
   if (event.role === "operation")
@@ -61,6 +59,8 @@ function TimelineText({ event }: { event: Message }) {
         Saved before sending · key <code>{event.text.slice(0, 12)}…</code>
       </>
     );
+  if (["parse", "confirmation", "language"].includes(event.role))
+    return <>{readable(event.text.replace("Customer confirmed ", ""))}</>;
   if (event.role !== "ndr") return <>{event.text}</>;
   try {
     const n = JSON.parse(event.text);
@@ -83,16 +83,20 @@ function History({
   events,
   ops,
   timeline,
+  status,
+  children,
 }: {
   events: Message[];
   ops: boolean;
   timeline: boolean;
+  status: string;
+  children?: React.ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   useLayoutEffect(() => {
     const el = ref.current;
-    if (el && follow.current) el.scrollTop = el.scrollHeight;
+    if (el && follow.current) el.scrollTop = timeline ? 0 : el.scrollHeight;
   }, [events.at(-1)?.id]);
   let day = "";
   return (
@@ -107,6 +111,8 @@ function History({
         follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
       }}
     >
+      {children}
+      {timeline && <Agreement events={events} status={status} />}
       {events
         .filter((e) => timeline || speakers[e.role])
         .map((e) => {
@@ -123,6 +129,7 @@ function History({
               <article
                 data-message={e.id}
                 data-role={e.role}
+                lang={speakers[e.role] ? script(e.text) : undefined}
                 className={(e.role === "customer") !== ops ? "mine" : ""}
               >
                 {(ops || timeline) && (
@@ -166,7 +173,12 @@ export function Thread({
 }) {
   const url = token ? base + "/" + id : "/api/chat/" + id;
   const { data: s, error, refresh } = useFeed<Detail>(url, token);
-  useReceipt(url, token ? undefined : s?.receipt_id, s?.receipt_delivered, true);
+  useReceipt(
+    url,
+    token ? undefined : s?.receipt_id,
+    s?.receipt_delivered,
+    true,
+  );
   const [timeline, view] = useState(false);
   const [draft, update] = useState(() => drafts.get(url));
   const text = draft?.text ?? "";
@@ -184,10 +196,46 @@ export function Thread({
   }, [token, loaded]);
   const [busy, setBusy] = useState(false);
   const [failure, fail] = useState("");
+  const [notice, tell] = useState("");
+  const control = useRef<HTMLButtonElement>(null);
+  const acted = useRef("");
+  // A disabled button loses focus. Once it works again, put the focus back.
+  useEffect(() => {
+    if (busy || !acted.current) return;
+    const release = acted.current === "release";
+    acted.current = "";
+    ((!release && input.current) || control.current)?.focus();
+  }, [busy]);
+  const w = words[(!token && s?.language) || "en"] ?? words.en;
+  useEffect(() => {
+    if (token || !s) return;
+    document.documentElement.lang = tags[s.language] ?? "en";
+    document.title = s.brand + " · Dellivery";
+  }, [token, s?.language, s?.brand]);
+  async function speak(language: string) {
+    if (busy) return;
+    setBusy(true);
+    fail("");
+    try {
+      refresh(
+        await request<Detail>(url + "/language", undefined, { language }),
+      );
+    } catch {
+      refresh();
+      fail(w.offline);
+    } finally {
+      setBusy(false);
+    }
+  }
+  function suggest(value: string) {
+    edit(value);
+    input.current?.focus();
+  }
   async function send(action: string) {
     if (busy) return;
     setBusy(true);
     fail("");
+    tell("");
     try {
       const result = await request<Detail>(
         url,
@@ -202,6 +250,10 @@ export function Thread({
       );
       refresh(result);
       if (action === "reply" && drafts.get(url) === draft) edit("");
+      if (action === "release")
+        tell(
+          "Handed back. The assistant will answer the customer's next message.",
+        );
       changed?.();
     } catch (e) {
       refresh();
@@ -212,8 +264,7 @@ export function Thread({
       );
     } finally {
       setBusy(false);
-      if (action === "reply" || action === "take")
-        requestAnimationFrame(() => input.current?.focus());
+      acted.current = action;
     }
   }
   if (!s)
@@ -240,6 +291,16 @@ export function Thread({
   const stopped = s.status === "OPTED_OUT";
   const closed =
     stopped || ["EXECUTING", "RESOLVED", "CLOSED"].includes(s.status);
+  const open = s.status.startsWith("AWAITING");
+  const state = {
+    EXECUTING: w.noted,
+    RESOLVED: w.done,
+    HANDOFF: w.person,
+    HUMAN: w.desk,
+    CLOSED: w.closed,
+    OPTED_OUT: w.stopped,
+  }[s.status];
+  const hint = !token && s.status === "AWAITING_ADDRESS";
   return (
     <section className={token ? "thread" : "thread chat"}>
       <header ref={header} tabIndex={-1}>
@@ -251,13 +312,19 @@ export function Thread({
           <Logo />
         )}
         <div>
-          <strong>{token ? s.brand : "Dellivery"}</strong>
+          {token ? <h2>{s.brand}</h2> : <h1>Dellivery</h1>}
           <small>{token ? s.awb : s.brand + " · " + s.awb}</small>
         </div>
         {token ? (
           <>
             {agent && !stopped && s.opening_id && (
-              <a href={"/inbox/" + id} target="_blank" rel="noopener noreferrer">Pilot inbox ↗</a>
+              <a
+                href={"/inbox/" + id}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Pilot inbox ↗
+              </a>
             )}
             {agent && (
               <a href={"/chat/" + id} target="_blank" rel="noopener noreferrer">
@@ -266,6 +333,7 @@ export function Thread({
             )}
             {agent && !closed && (!other || lead) && (
               <button
+                ref={control}
                 className="primary"
                 disabled={busy}
                 onClick={() => send(mine ? "release" : "take")}
@@ -275,7 +343,18 @@ export function Thread({
             )}
           </>
         ) : (
-          <span>{human ? "Support team" : "Delivery support"}</span>
+          <select
+            aria-label={w.language}
+            value={s.language}
+            disabled={stopped}
+            onChange={(e) => void speak(e.target.value)}
+          >
+            {(s.languages ?? [s.language]).map((l) => (
+              <option key={l} value={l} lang={tags[l]}>
+                {names[l]}
+              </option>
+            ))}
+          </select>
         )}
       </header>
       {token && (
@@ -304,55 +383,66 @@ export function Thread({
         </>
       )}
       {!token && (
-        <div className="sandbox">
-          Sandbox chat ·{" "}
-          {stopped
-            ? "Opted out"
-            : human
-              ? "Support team connected"
-              : "Send STOP to opt out"}
-        </div>
+        <div className="sandbox">Sandbox chat{!stopped && " · " + w.stop}</div>
       )}
       <History
         key={String(timeline)}
         events={s.events}
         ops={!!token}
         timeline={timeline}
-      />
-      {!token && s.status === "AWAITING_CONFIRM" && !text && !busy && (
-        <div className="suggestions" aria-label="Suggested replies">
-          {suggestions[s.language]?.map((word) => (
-            <button
-              key={word}
-              onClick={() => {
-                edit(word);
-                input.current?.focus();
-              }}
-            >
-              {word}
-            </button>
-          ))}
+        status={s.status}
+      >
+        {!token && open && !s.events.some((e) => e.role === "customer") && (
+          <div className="welcome">
+            <p>{w.intro}</p>
+            <p>
+              <strong>{w.agree}</strong>
+            </p>
+          </div>
+        )}
+      </History>
+      {!token && state && (
+        <div className="state-line" role="status">
+          {state}
+        </div>
+      )}
+      {!token && open && !text && !busy && (
+        <Choices key={s.status + s.events.at(-1)?.id} s={s} fill={suggest} />
+      )}
+      {notice && !busy && (
+        <div className="feedback" role="status">
+          {notice}
         </div>
       )}
       {busy && (
         <div className="feedback" role="status">
-          Sending…
+          {w.sending}
         </div>
       )}
       {(failure || error) && (
         <div role="alert" className="feedback">
-          {failure || error}{" "}
-          {failure && draft?.text && "Draft saved. Retry with Send."}
-          {error && <button onClick={() => refresh()}>Reconnect</button>}
+          {token
+            ? (failure || error) +
+              (failure && draft?.text ? " Draft saved. Retry with Send." : "")
+            : failure && draft?.text
+              ? w.failed
+              : w.offline}{" "}
+          {error && (
+            <button onClick={() => refresh()}>
+              {token ? "Reconnect" : w.retry}
+            </button>
+          )}
         </div>
       )}
       {!timeline &&
-        (stopped || (token && !(mine && agent)) ? (
+        (stopped && !token ? null : stopped || (token && !(mine && agent)) ? (
           <footer>
             {stopped
               ? "Messaging stopped"
               : closed
-                ? statuses[s.status]
+                ? s.status === "RESOLVED"
+                  ? "Resolved · If the customer writes again, the case opens for takeover"
+                  : statuses[s.status]
                 : s.status === "HANDOFF"
                   ? "Waiting for a team member"
                   : human
@@ -363,15 +453,18 @@ export function Thread({
           </footer>
         ) : (
           <form
+            className={hint ? "hinted" : ""}
             onSubmit={(e) => {
               e.preventDefault();
               if (text.trim() && !busy) void send("reply");
             }}
           >
+            {hint && <small id="hint">{w.format}</small>}
             <input
               ref={input}
-              aria-label="Message"
-              placeholder={token ? "Reply as support…" : "Message"}
+              aria-label={w.message}
+              aria-describedby={hint ? "hint" : undefined}
+              placeholder={token ? "Reply as support…" : w.message}
               maxLength={1500}
               value={text}
               readOnly={busy}
@@ -382,7 +475,7 @@ export function Thread({
             />
             <button
               className="primary"
-              aria-label="Send"
+              aria-label={w.send}
               disabled={!text.trim() || busy}
             >
               <svg

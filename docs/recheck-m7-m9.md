@@ -99,7 +99,7 @@ In the steady scenario the double marked some shipments `DELIVERED`. The desk co
 
 - `.venv/bin/pytest -q`: **571 passed**, in six parts that together cover every test.
 - Samples 300/300 and 64/64. Round 3 120/120 scenario and safety, 119/120 language, 0 writes in 64 no-write cases. Rounds 1 and 2 pass. These sets are tuned, so they only show nothing broke.
-- `tests/integration/test_restore.py` **failed once** while the hosted run was using the machine. It then passed six times in a row, three of them in parallel under load. The error was not captured, so the cause is unknown.
+- `tests/integration/test_restore.py` **failed once** while the hosted run was using the machine. It then passed six times in a row, three of them in parallel under load. The error was not captured. The cause was found later, see the [usability review](usability-review.md#regression).
 
 ## Not verified
 
@@ -107,4 +107,4 @@ In the steady scenario the double marked some shipments `DELIVERED`. The desk co
 - A full 2,000-event intake against the hosted sandbox. It would take well over an hour of quota.
 - A real messaging channel, real customers, physical delivery and the public deployment.
 - How long the TMS remembers a key.
-- `tests/browser.cjs` was not rerun.
+- `tests/browser.cjs` was not rerun here. See the [usability review](usability-review.md).

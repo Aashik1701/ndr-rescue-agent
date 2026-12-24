@@ -48,7 +48,10 @@ type Pilot = {
 
 const states: Record<Item["state"], [string, string]> = {
   queued: ["Queued", "Waiting for its first send."],
-  retrying: ["Retrying", "The TMS has not accepted it yet. It retries by itself."],
+  retrying: [
+    "Retrying",
+    "The TMS has not accepted it yet. It retries by itself.",
+  ],
   uncertain: ["Uncertain", "It was sent, but we do not know if it landed."],
   blocked: ["Blocked", "The stored request cannot be read. Check the key."],
   failed: ["Rejected", "It will not be sent again. Follow up by hand."],
@@ -190,7 +193,12 @@ function PilotTable({ token }: { token: string }) {
         : m.value.toFixed(1) + "%";
   return (
     <>
-      <div className="scroll">
+      <div
+        className="scroll"
+        role="region"
+        aria-label="Pilot measures table"
+        tabIndex={0}
+      >
         <table>
           <thead>
             <tr>
@@ -223,8 +231,8 @@ function PilotTable({ token }: { token: string }) {
         </table>
       </div>
       <p>
-        {data.shipments} unique shipments. Sandbox data, not pilot results. Model
-        cost ₹{data.cost.model_inr.toFixed(2)}, per delivered shipment{" "}
+        {data.shipments} unique shipments. Sandbox data, not pilot results.
+        Model cost ₹{data.cost.model_inr.toFixed(2)}, per delivered shipment{" "}
         {data.cost.model_inr_per_delivered === null
           ? "not yet known"
           : "₹" + data.cost.model_inr_per_delivered.toFixed(2)}
@@ -237,8 +245,10 @@ function PilotTable({ token }: { token: string }) {
 export function Queue({
   token,
   open,
+  waiting,
 }: {
   token: string;
+  waiting: () => void;
   open: (id: string) => void;
 }) {
   const { data, error, refresh } = useFeed<Report>(ops + "/queue", token);
@@ -252,14 +262,16 @@ export function Queue({
     "Worker restarts": data.restarts,
   };
   return (
-    <div className="queue">
+    <div className="queue" role="region" aria-label="Queue" tabIndex={0}>
       {error && <p role="alert">{error}</p>}
       {data.alerts.length ? (
-        <ul className="alerts" role="alert">
-          {data.alerts.map((a) => (
-            <li key={a}>{a}</li>
-          ))}
-        </ul>
+        <div role="alert">
+          <ul className="alerts">
+            {data.alerts.map((a) => (
+              <li key={a}>{a}</li>
+            ))}
+          </ul>
+        </div>
       ) : (
         <p className="calm" role="status">
           Nothing needs attention.
@@ -269,7 +281,12 @@ export function Queue({
         {Object.entries(facts).map(([k, v]) => (
           <div key={k}>
             <dt>{k}</dt>
-            <dd>{v}</dd>
+            <dd>
+              {v}
+              {k === "Waiting for the desk" && data.handoffs.waiting > 0 && (
+                <button onClick={waiting}>Show cases</button>
+              )}
+            </dd>
           </div>
         ))}
       </dl>

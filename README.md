@@ -139,7 +139,7 @@ Compose builds the frontend and serves it from one FastAPI worker. Keep one repl
 
 With Docker running and the PostgreSQL image cached, `uv run python -m scripts.sandbox_check --confirm-booking` creates a fresh sandbox tenant, a test shipment and **one real sandbox booking**. It runs both evaluation routes in-process with temporary PostgreSQL and checks the TMS date and slot. It leaves the remote sandbox booking in place. See [decisions and run evidence](docs/decisions.md).
 
-The **Queue** view shows waiting, failed and uncertain TMS requests. See the [runbook](docs/runbook.md) for recovery, secrets, backup and restore, [Milestone 9](docs/milestone-9.md) for what was tested, and [pilot measures](docs/pilot-measures.md) for definitions.
+The **Queue** view shows waiting, failed and uncertain TMS requests. See the [runbook](docs/runbook.md) for recovery, secrets, backup and restore, [Milestone 9](docs/milestone-9.md) and the [usability review](docs/usability-review.md) for what was tested, and [pilot measures](docs/pilot-measures.md) for definitions.
 
 Remaining gaps include external webhook delivery, a full hosted backlog run, independent review, `OUTBOX_KEY` rotation, automatic alerts and measured delivery outcomes.
 
