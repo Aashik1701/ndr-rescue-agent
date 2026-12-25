@@ -1,6 +1,6 @@
 # Deployment plan
 
-24 December 2026, IST. **Nothing is deployed.** No account, server or paid resource has been created. The configuration in `deploy/` was rehearsed on a disposable local server only. Deployment waits for approval of the host and its cost.
+25 December 2026, IST. **Live at <https://16-4-47-126.sslip.io>**, deployed by the owner on an AWS server in Mumbai. The plan below recommended DigitalOcean, so its cost and availability figures do not describe this server. See the [public checks](#public-checks) for what was tested and what was not.
 
 ## Recommendation
 
@@ -86,6 +86,32 @@ Every later update is one command. It backs up, starts the new image, runs migra
 deploy/ship.sh root@SERVER
 ```
 
+## Automatic deploys
+
+`.github/workflows/deploy.yml` runs lint, the page build and all tests on every push to `main` and on pull requests. A push to `main` that passes is then built and released. Changes to documents only are skipped. It works only after these two steps.
+
+1. On your computer, allow GitHub to release. This creates a separate key at `~/.ssh/rescue_deploy`. If you do not log in as root, set `REMOTE` as shown at the top of the script.
+
+   ```sh
+   deploy/autodeploy.sh root@SERVER
+   ```
+
+2. In the GitHub repository, open Settings, Secrets and variables, Actions. Add the contents of that key file as `DEPLOY_SSH_KEY`.
+
+| Question | Answer |
+| --- | --- |
+| What can the key do? | Send one app image and release it. It has no shell, file copy or forwarding, and cannot read the server's secrets directly. **It can run new app code, and that code can use the app's secrets**, so treat the key and write access to `main` as production access |
+| What if the new version is broken? | Failed tests stop it before the server. If it does not become healthy, the old version is started again and the GitHub run fails |
+| What if it changed the database first? | It is not reverted by itself. The run fails and names the backup to restore |
+| What is not released? | Changes to `docker-compose.yml` or `deploy/`. The run shows a warning. Use `deploy/ship.sh` |
+| Does it interrupt users? | The app restarts for a few seconds and Caddy holds new requests |
+| What must stay open? | Port 22, because GitHub's addresses change. Sign-in is by key only |
+| How is it turned off? | `deploy/autodeploy.sh root@SERVER --off`, or disable the workflow in GitHub |
+
+If the server is replaced, update `deploy/known_hosts` and the two addresses in the workflow.
+
+**Rehearsed on 25 December 2026** on a disposable Ubuntu 24.04 server with real SSH: a good release took 12 seconds. Shell, file copy, forwarding, reading `.env`, a wrong image, a cut-off upload and a release during a restore hold were all refused. A broken app was replaced by the old one. The workflow's checks passed there, 580 tests. The key was allowed on the live server on 25 December and refused a shell, `.env` and an empty upload there. **No release has run from GitHub yet.**
+
 ## Operate
 
 All on the server, as `/opt/rescue/deploy/rescue COMMAND`.
@@ -133,14 +159,30 @@ URL=https://HOSTNAME TOKEN=… node tests/walkthrough.cjs
 
 | Check | Evidence to record | Rehearsed locally | Public |
 | --- | --- | --- | --- |
-| Pages, HTTPS, headers, no API listing | Live check | Pass, local certificate | **Not done** |
-| Desk refuses missing and wrong tokens, roles enforced | Live check | Pass | **Not done** |
-| Both hooks: four actions and STOP, write and read-back | Live check, hosted sandbox | Pass | **Not done** |
+| Pages, HTTPS, headers, no API listing | Live check | Pass, local certificate | Pass |
+| Desk refuses missing and wrong tokens | Live check | Pass | Pass |
+| Desk sign-in and roles | Live check | Pass | **Not done**, needs tokens |
+| Both hooks: four actions and STOP, write and read-back | Live check, hosted sandbox | Pass | Pass |
 | Restart between proposal and confirmation | Live check | Pass | **Not done** |
-| Demo in a private window | Walkthrough | Pass | **Not done** |
+| Customer chat in a private window | Browser, phone width | Pass | Pass |
+| Full demo with the desk | Walkthrough | Pass | **Not done**, needs a token |
 | Webhook sent by the TMS itself | `Webhook accepted` in the app log | Not possible without a public address | **Not done** |
-| Trusted certificate | Browser | Not possible | **Not done** |
+| Trusted certificate | Browser | Not possible | Pass, Let's Encrypt to 24 March 2027 |
 | Stays up when idle, through 31 January | Uptime monitor and `uptime.log` | Not possible | **Not done** |
+
+## Public checks
+
+Run from outside on 25 December 2026, 00:04 IST, without signing in to the server or the desk.
+
+| Check | Result |
+| --- | --- |
+| `scripts.live_check https://16-4-47-126.sslip.io --confirm-writes` | 28 of 28. Fresh sandbox tenants. Viewer, agent, webhook and restart parts not run |
+| Customer chat, private window, 390 px wide | Nothing written before Yes, then one evening re-attempt read back from the TMS. The chat survived a reload |
+| Page files | Same as this checkout's build. This does not prove which server code is running |
+| Ports from outside | 22 open. 5432, 8000 and 2019 closed |
+| Health, 8 requests | All answered in about 0.1 s |
+
+**Seen on the server at 00:29 IST, read-only:** set up with `deploy/`, Ubuntu 24.04, x86_64, 1 GB of memory, release `20261224-1824-298a47b`, database `0006_operations`, all three containers up, disk 32% used, SSH by key only, schedule file in place. The first scheduled backup ran at 05:47 IST. Its cost, the alert services and off-server copies were not checked. The hostname contains the server's IP address, so it **stops working if that address changes**.
 
 ## Rehearsal
 
@@ -164,6 +206,6 @@ The rehearsal found two faults, now fixed: a scheduled backup was skipped if the
 
 ## Blockers
 
-1. No approved host, account, server or hostname.
+1. Desk, restart and backup checks need the operator tokens and access to the server.
 2. The sandbox may never send webhooks. If so, polling covers intake and this stays unverified.
 3. An uptime record until 31 January can only exist after 31 January.

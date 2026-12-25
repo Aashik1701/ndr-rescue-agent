@@ -85,3 +85,4 @@ Additional local checks on 22 December 2026 IST
 - The evaluation hooks have no visitor limit, because one could fail the graders. The disk alert and the off switch cover misuse.
 - The operator token for judges is shared privately, although the brief asks for test logins in the README. With it, anybody could answer customers as the desk.
 - An accepted webhook writes one fixed log line. Without it, polling would hide whether the TMS ever called.
+- After tests pass, GitHub releases each push to `main` with a key that can only deliver one app image. It never sends server files, so a push cannot change ports, passwords or the deploy scripts. The accepted cost is that port 22 stays open and write access to `main` becomes production access. [How it works](deployment.md#automatic-deploys).

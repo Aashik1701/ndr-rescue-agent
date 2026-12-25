@@ -1,0 +1,76 @@
+# Test every change. Release it to the live server when it reaches main.
+# Setup, limits and how to turn it off: docs/deployment.md#automatic-deploys
+name: Test and deploy
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SERVER: 16.4.47.126
+  SITE: https://16-4-47-126.sslip.io
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: pipx install uv==0.9.18
+      - run: uv sync --locked
+      - run: uv run ruff check . && uv run ruff format --check .
+      - run: npm --prefix web ci --no-audit --no-fund
+      - run: npm --prefix web run build
+      # The tests start their own database and never download one themselves.
+      - run: docker pull -q postgres:16-alpine
+      - run: uv run pytest -q
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    # One release at a time. A running one is never cut off.
+    concurrency:
+      group: live
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Say when a change needs a release by hand
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          git diff --quiet "$BEFORE" "$GITHUB_SHA" -- docker-compose.yml deploy ||
+            echo "::warning::Server files changed. Only the app is released here. Run deploy/ship.sh for the rest."
+      - name: Build
+        run: |
+          TAG=$(date -u +%Y%m%d-%H%M)-${GITHUB_SHA::7}
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          docker build --platform linux/amd64 -t "rescue-app:$TAG" .
+      - name: Release
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          [ -n "$DEPLOY_SSH_KEY" ] || { echo "::error::The secret DEPLOY_SSH_KEY is not set"; exit 1; }
+          umask 077
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/key"
+          docker save "rescue-app:$TAG" | gzip -1 |
+            ssh -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes -o UserKnownHostsFile=deploy/known_hosts \
+              -o ServerAliveInterval=20 "rescue-deploy@$SERVER" "$TAG"
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/key"
+      - name: Check the public address
+        run: curl -fsS --retry 5 --retry-all-errors --max-time 20 "$SITE/api/health"

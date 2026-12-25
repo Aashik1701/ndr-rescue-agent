@@ -4,7 +4,7 @@ An assistant that contacts customers after a failed cash-on-delivery attempt, in
 It agrees a new slot, a corrected address, online payment or a return, confirms it, and writes it to the TMS once.
 The desk sees every conversation, can explain every booking and can take over at any time.
 
-**Status, 24 December 2026:** works locally and against the hosted TMS sandbox. **No public deployment, no real customers and no confirmed deliveries yet.**
+**Status, 25 December 2026:** live at <https://16-4-47-126.sslip.io> on sandbox data. Both evaluation hooks passed there. **No real customers and no confirmed deliveries yet.** [What was checked](docs/deployment.md#public-checks)
 
 | Read | For |
 | --- | --- |
@@ -30,7 +30,7 @@ The desk sees every conversation, can explain every booking and can take over at
 | Messages to real customers | **Simulated.** A web inbox stands in for WhatsApp |
 | Rescued shipments and cost for each | Shown as *Not yet known* until the TMS reports a delivery |
 | Optional model for unusual wording | Built, off, tested with a mock provider only |
-| Public deployment | Configuration rehearsed, waiting for approval |
+| Public deployment | Live on sandbox data. [Automatic deploys](docs/deployment.md#automatic-deploys) are ready but not switched on |
 
 ## Sign-in for testing
 
@@ -159,4 +159,4 @@ Keep one copy of the app, the database volume and `OUTBOX_KEY`. Back up PostgreS
 
 ## Known gaps
 
-No public address, real channel, TMS-sent webhook, confirmed delivery, fluent language review, physical phone test or independent security review. There is no failover and no way to change `OUTBOX_KEY`. The [evidence matrix](docs/audit-m10.md) lists the rest.
+No real channel, TMS-sent webhook, confirmed delivery, fluent language review, physical phone test or independent security review. There is no failover and no way to change `OUTBOX_KEY`. The [evidence matrix](docs/audit-m10.md) lists the rest.

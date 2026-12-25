@@ -2,7 +2,7 @@
 
 About 8 minutes. Everything uses sandbox data. No customer is contacted and no parcel moves. **Say so at the start.**
 
-There is no public address yet. Locally, open <http://localhost:8000> and use the `OPS_TOKEN` from `.env`. Once deployed, use the public address and the judge token, which is shared privately.
+Open <https://16-4-47-126.sslip.io> and use the judge token, which is shared privately. Locally, open <http://localhost:8000> and use the `OPS_TOKEN` from `.env`.
 
 `tests/walkthrough.cjs` runs steps 1 to 5 in a private browser window.
 

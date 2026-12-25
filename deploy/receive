@@ -1,0 +1,38 @@
+#!/bin/bash
+# The only thing the GitHub deploy key can run. It reads one image on standard
+# input and releases it. It cannot open a shell, read secrets or change settings.
+#   docker save rescue-app:TAG | gzip | ssh rescue-deploy@SERVER TAG
+set -euo pipefail
+umask 077
+cd "$(dirname "$(readlink -f "$0")")/.."
+die() { echo "Refused: $*" >&2; exit 1; }
+
+tag=${1:-}
+[[ $tag =~ ^[0-9]{8}-[0-9]{4}-[0-9a-f]{7,40}$ ]] || die "the release name is not valid"
+[ -s .release ] || die "the first release must be made by hand"
+[ ! -e .hold ] || die "the service is on hold after a restore. Run: rescue resume"
+[ "$(df --output=avail -BM . | tail -1 | tr -dc 0-9)" -ge 1500 ] || die "less than 1.5 GB of disk is free"
+
+file=$(mktemp incoming.XXXXXX)
+trap 'rm -f "$file"' EXIT
+timeout 600 head -c 500M > "$file"
+gzip -t "$file" 2> /dev/null || die "the image did not arrive complete"
+# An image file can carry other names, such as the database's. Accept only ours.
+names=$(tar -xzOf "$file" manifest.json | jq -r '.[].RepoTags[]?') || die "not an image"
+[ "$names" = "rescue-app:$tag" ] || die "the image has an unexpected name"
+if index=$(tar -xzOf "$file" index.json 2> /dev/null); then
+  others=$(jq -r '.. | .["io.containerd.image.name"]? // empty' <<< "$index" | grep -vFx "docker.io/library/rescue-app:$tag" || true)
+  [ -z "$others" ] || die "the image has an unexpected name"
+fi
+docker load -qi "$file" > /dev/null
+rm -f "$file"
+
+code=0
+# A dropped connection must not stop a release half way.
+trap '' HUP PIPE
+deploy/rescue release "$tag" < /dev/null || code=$?
+# Keep the five newest images, the one in use and the one to roll back to.
+docker images rescue-app --format '{{.Tag}}' | sort -r | tail -n +6 |
+  { grep -vFx -e "$(cat .release)" -e "$(cat .previous 2> /dev/null || cat .release)" || true; } |
+  while read -r old; do docker rmi "rescue-app:$old" > /dev/null || true; done
+exit "$code"
