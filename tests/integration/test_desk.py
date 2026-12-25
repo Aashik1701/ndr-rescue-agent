@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 from uuid import uuid4
 
 import pytest
@@ -716,3 +717,178 @@ async def test_request_for_a_person_waits_for_the_desk(desk):
     assert not fake.bookings
     again = (await web.post(path, json={"text": "tomorrow evening"})).json()
     assert again["status"] == "AWAITING_CONFIRM"
+
+
+async def test_urgent_cases_come_first(desk, engine, monkeypatch):
+    from datetime import timedelta
+
+    from sqlalchemy import func, select
+
+    from app.services.conversations import chats, events, operations
+
+    monkeypatch.setenv(
+        "OPS_OPERATORS",
+        ",".join(
+            f"{name}:{role}:{hashlib.sha256(name.encode()).hexdigest()}"
+            for name, role in (("asha", "agent"), ("ravi", "agent"), ("vera", "viewer"))
+        ),
+    )
+    web, _, _ = desk
+
+    def auth(name):
+        return {"Authorization": "Bearer " + name}
+
+    async def inbox(name="asha", **query):
+        answer = await web.get(ROOT, params=query, headers=auth(name))
+        assert answer.is_success, answer.text
+        return answer.json()
+
+    async def back(awb, minutes):
+        """Move a case and its messages into the past."""
+        async with engine.begin() as conn:
+            await conn.execute(
+                events.update()
+                .where(
+                    events.c.conversation
+                    == select(chats.c.id).where(chats.c.awb == awb).scalar_subquery()
+                )
+                .values(created=events.c.created - timedelta(minutes=minutes))
+            )
+
+    async def say(chat, text):
+        await web.post("/api/chat/" + chat, json={"text": text})
+
+    async def act(chat, action, name="asha", text=None):
+        body = {"action": action} | ({"text": text} if text else {})
+        answer = await web.post(ROOT + "/" + chat, headers=auth(name), json=body)
+        assert answer.is_success, answer.text
+
+    ids = {}
+    # Silent: no reply after one reminder, so the desk should follow up.
+    ids["SILENT"] = (await start(web, "SILENT"))["conversation_id"]
+    svc = app.state.conversations
+    clock = svc.clock
+    for turn in (1, 2):
+        later = clock() + turn * svc.interval + timedelta(minutes=1)
+        svc.clock = lambda later=later: later
+        await app.state.intake.tick()
+    svc.clock = clock
+    for awb in ("CALM", "LONG", "SHORT", "MINE", "ANSWERED", "STOP", "SLOW"):
+        ids[awb] = (await start(web, awb))["conversation_id"]
+    for awb in ("LONG", "SHORT", "MINE", "ANSWERED"):
+        await say(ids[awb], "I want to talk to a person")
+    # Answered: the customer has the last word from the desk, so nobody waits.
+    await act(ids["ANSWERED"], "take", "ravi")
+    await act(ids["ANSWERED"], "reply", "ravi", "On its way")
+    # Mine: taken, but the customer has had no answer yet.
+    await act(ids["MINE"], "take")
+    await back("LONG", 90)
+    await back("SHORT", 5)
+    await back("MINE", 300)
+    async with engine.begin() as conn:
+
+        async def set_case(awb, **values):
+            await conn.execute(
+                chats.update().where(chats.c.awb == awb).values(**values)
+            )
+
+        tenant = await conn.scalar(select(chats.c.tenant).limit(1))
+        for awb, action, status in (
+            ("STOP", "opt-out", "rejected"),
+            ("SLOW", "address", "pending"),
+        ):
+            await conn.execute(
+                operations.insert().values(
+                    identity=awb,
+                    tenant=tenant,
+                    awb=awb,
+                    ndr=awb,
+                    action=action,
+                    sealed=b"",
+                    status=status,
+                    created=func.now() - timedelta(minutes=6),
+                    due=func.now() + timedelta(days=1),
+                )
+            )
+            await set_case(awb, operation=awb)
+
+    listing = await inbox()
+    seen = [(i["awb"], i["attention"]) for i in listing["items"]]
+    assert seen[:6] == [
+        ("STOP", "stop_rejected"),
+        ("LONG", "waiting"),
+        ("SHORT", "waiting"),
+        ("MINE", "unanswered"),
+        ("SLOW", "stuck"),
+        ("SILENT", "no_reply"),
+    ]
+    assert {awb for awb, why in seen[6:] if why is None} == {"ANSWERED", "CALM"}
+    waits = {i["awb"]: i["waiting_seconds"] for i in listing["items"]}
+    assert 5400 <= waits["LONG"] < 5460 and 300 <= waits["SHORT"] < 360
+    assert waits["ANSWERED"] is waits["SILENT"] is waits["CALM"] is None
+    assert listing["views"] == {"attention": 6, "mine": 1}
+
+    # Views, other filters and paging work together.
+    urgent = await inbox(view="attention")
+    assert urgent["count"] == 6 and urgent["items"] == [
+        {**i, "waiting_seconds": j["waiting_seconds"]}
+        for i, j in zip(listing["items"], urgent["items"], strict=False)
+    ]
+    assert (await inbox(view="attention", q="LONG"))["count"] == 1
+    assert (await inbox(view="attention", offset=40))["items"] == []
+    assert [i["awb"] for i in (await inbox(view="mine"))["items"]] == ["MINE"]
+    assert [i["awb"] for i in (await inbox("ravi", view="mine"))["items"]] == [
+        "ANSWERED"
+    ]
+    # A viewer sees the same order, but never the id that opens the customer's chat.
+    viewer = await inbox("vera", view="attention")
+    assert [i["awb"] for i in viewer["items"]] == [awb for awb, _ in seen[:6]]
+    assert not {i["id"] for i in viewer["items"]} & set(ids.values())
+    assert viewer["views"]["mine"] == 0
+    refused = {"params": {"view": "attention"}}
+    assert (await web.get(ROOT, **refused)).status_code == 401
+    assert (
+        await web.get(ROOT, params={"view": "all"}, headers=auth("asha"))
+    ).status_code == 422
+
+    # Another tenant's waiting customer is neither shown nor counted.
+    other = (await start(web, "THEIRS", key="other"))["conversation_id"]
+    await say(other, "I want to talk to a person")
+    assert (await inbox(view="attention"))["count"] == 6
+
+    # A customer who writes after an answer waits again, from that message only.
+    await back("ANSWERED", 600)
+    await say(ids["ANSWERED"], "Where is it?")
+    await say(ids["SILENT"], "Sorry, I was away")
+    found = {i["awb"]: i for i in (await inbox(view="attention"))["items"]}
+    assert found["ANSWERED"]["attention"] == "unanswered"
+    assert found["SILENT"]["attention"] == "waiting"
+    assert found["ANSWERED"]["waiting_seconds"] < 60
+    assert found["SILENT"]["waiting_seconds"] < 60
+
+    # A second request is timed from itself, not from the first one.
+    await act(ids["LONG"], "take")
+    await act(ids["LONG"], "release")
+    assert "LONG" not in {i["awb"] for i in (await inbox(view="attention"))["items"]}
+    await say(ids["LONG"], "Can I talk to a person?")
+    again = {i["awb"]: i for i in (await inbox(view="attention"))["items"]}["LONG"]
+    assert again["attention"] == "waiting" and again["waiting_seconds"] < 60
+
+
+async def test_two_operators_and_the_waiting_list(desk):
+    web, _, _ = desk
+    chat = (await start(web))["conversation_id"]
+    await web.post("/api/chat/" + chat, json={"text": "I want to talk to a person"})
+
+    async def take():
+        return await web.post(ROOT + "/" + chat, headers=AUTH, json={"action": "take"})
+
+    async def look():
+        return await web.get(ROOT, params={"view": "attention"}, headers=AUTH)
+
+    done = await asyncio.gather(*(f() for f in (take, look, take, look, look)))
+    assert sorted(r.status_code for r in done) == [200, 200, 200, 200, 409]
+    assert all(r.json()["count"] == 1 for r in (done[1], done[3], done[4]))
+    after = (await look()).json()
+    assert after["items"][0]["attention"] == "unanswered"
+    assert after["views"] == {"attention": 1, "mine": 1}

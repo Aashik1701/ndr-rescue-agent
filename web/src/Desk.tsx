@@ -1,11 +1,13 @@
 import { useEffect, useState, useRef } from "react";
 import {
+  age,
   base,
   languages,
   logout,
   reasons,
   statuses,
   when,
+  urgent,
   useFeed,
   type Operator,
   type Shipment,
@@ -16,6 +18,7 @@ import { Queue } from "./Queue";
 type Inbox = {
   items: Shipment[];
   count: number;
+  views: { attention: number; mine: number };
   brands: string[];
   sync: string;
   pending: number;
@@ -107,7 +110,21 @@ function Reach({ metrics: m }: { metrics: Inbox["metrics"] }) {
     </details>
   );
 }
-const none = { status: "", language: "", brand: "", reason: "", q: "" };
+const none = {
+  status: "",
+  language: "",
+  brand: "",
+  reason: "",
+  q: "",
+  view: "",
+};
+function reason(s: Shipment) {
+  if (!s.attention) return when(s.updated);
+  const label = urgent[s.attention];
+  return s.waiting_seconds == null
+    ? label
+    : `${label} ${age(s.waiting_seconds)}`;
+}
 export function Desk({ token }: { token: string }) {
   const [filters, filter] = useState(none);
   const [offset, page] = useState(0);
@@ -207,6 +224,23 @@ export function Desk({ token }: { token: string }) {
                     </button>
                   )}
                 </h2>
+                <div className="scopes" role="group" aria-label="Cases to show">
+                  {[
+                    ["", "All"],
+                    ["attention", `Needs attention ${data.views.attention}`],
+                    ...(data.operator.role === "viewer"
+                      ? []
+                      : [["mine", `Mine ${data.views.mine}`]]),
+                  ].map(([value, label]) => (
+                    <button
+                      key={value}
+                      aria-pressed={filters.view === value}
+                      onClick={() => change("view", value)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
                 <input
                   type="search"
                   aria-label="Search shipments"
@@ -243,7 +277,9 @@ export function Desk({ token }: { token: string }) {
                       onClick={() => select(s.id)}
                     >
                       <strong>{s.brand}</strong>
-                      <small>{when(s.updated)}</small>
+                      <small className={s.attention ? "urgent" : ""}>
+                        {reason(s)}
+                      </small>
                       <small>
                         {s.awb} · {languages[s.language]}
                       </small>
@@ -264,9 +300,12 @@ export function Desk({ token }: { token: string }) {
                 ) : (
                   !data.items.length && (
                     <p>
-                      {Object.values(filters).some(Boolean)
-                        ? "No matching shipments. Try clearing the filters."
-                        : "No shipments yet. Incoming cases will appear here."}
+                      {data.views.attention === 0 &&
+                      filters.view === "attention"
+                        ? "Nobody is waiting. New cases appear here by themselves."
+                        : Object.values(filters).some(Boolean)
+                          ? "No matching shipments. Try clearing the filters."
+                          : "No shipments yet. Incoming cases will appear here."}
                     </p>
                   )
                 )}

@@ -43,6 +43,14 @@ export const statuses: Record<string, string> = {
   HANDOFF: "Needs help",
   HUMAN: "On desk",
 };
+/** Why a case is at the top of the list. */
+export const urgent = {
+  stop_rejected: "Opt-out not accepted",
+  waiting: "Waiting",
+  unanswered: "Waiting",
+  stuck: "Update delayed",
+  no_reply: "No reply",
+};
 export type Shipment = {
   id: string;
   awb: string;
@@ -56,6 +64,9 @@ export type Shipment = {
   remote_opt_out?: "pending" | "confirmed" | "rejected" | null;
   updated: string;
   owner?: string | null;
+  // Only in the list.
+  attention?: keyof typeof urgent | null;
+  waiting_seconds?: number | null;
   purged?: string | null;
 };
 export type Message = {

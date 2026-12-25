@@ -1137,3 +1137,21 @@ nav small::before {
   padding: 12px 20px;
   border-radius: 8px;
 }
+.scopes {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.scopes button {
+  font-size: 12px;
+  padding: 7px 10px;
+}
+.scopes [aria-pressed="true"] {
+  background: #073e3b;
+  color: white;
+}
+.row .urgent {
+  color: #952c28;
+  font-weight: 600;
+}

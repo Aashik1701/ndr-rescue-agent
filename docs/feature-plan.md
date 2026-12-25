@@ -30,7 +30,7 @@ A ✓ means fixed since the audit.
 | --- | --- | --- | --- | --- |
 | 1 ✓ | **Customers cannot reliably reach a person.** Only set English phrases work. "Can I speak with someone from support?" and requests in Hindi, Hinglish and Tamil got the general menu. No button offers it. A second unclear message does reach the desk | Seen, 4 of 5 requests failed | `machine.py:300` | Help |
 | 2 ✓ | **A mistyped chat link shows raw code**, `{"detail":"Invalid request"}`. An unknown page shows `{"detail":"Not Found"}` | Seen | `main.py:135`, `main.py:162` | Entry |
-| 3 | **The inbox does not put urgent cases first.** It sorts by last update. A row does not say how long the customer has waited, although the database records it | Seen | `desk.py:148` | Queue |
+| 3 ✓ | **The inbox does not put urgent cases first.** It sorts by last update. A row does not say how long the customer has waited, although the database records it | Seen | `desk.py:148` | Queue |
 | 4 | **Refreshing the desk loses the open case and all filters.** Back leaves the desk, because the address never changes | Seen | `Desk.tsx:111` | Navigation |
 | 5 | **Times follow the device, not India.** A New York browser showed 24 Dec, 08:54 pm for a message sent 25 Dec, 7:24 am IST. Slots are always IST, and nothing says so | Seen | `api.ts:149` | Reschedule, Detail |
 | 6 | **When the desk session ends, a half-written reply is lost** and nothing explains the return to sign-in | Seen | `api.ts:77`, `Thread.tsx:160` | Takeover |
@@ -110,6 +110,28 @@ STOP still comes first, and a "yes" sent while waiting books nothing. No phrase 
 Limits: a request for a person sent while a booking is still being saved gets the "being saved" reply, so the customer must ask again. Rules cannot catch every wording, but the button always works. The new Hindi, Hinglish and Tamil lines need a native review.
 
 Tested with `tests/test_person.py`, `test_desk.py` and `asking for a person` in `tests/journeys.cjs`, on this Mac only.
+
+## Queue, done
+
+The inbox now puts the most urgent cases first, in this order. Within a group, the longest wait is first.
+
+| Order | Row says | Meaning |
+| ---: | --- | --- |
+| 1 | Opt-out not accepted | The TMS refused a STOP and nobody has reviewed it |
+| 2 | Waiting 12m, "Needs help" | A customer is with the desk and nobody has taken the case |
+| 3 | Waiting 12m, "With asha" | Somebody took the case, but the customer has no answer yet |
+| 4 | Update delayed | A TMS update has been pending for over 5 minutes |
+| 5 | No reply | The customer never answered the reminder |
+
+Everything else follows, newest first. "Needs attention" and "Mine" filter the list and show how many cases they hold. Viewers have no "Mine", because they cannot take a case.
+
+The wait comes from the messages, not from the stored handoff time, which only keeps the first handoff. It stops when the desk replies and starts again with the customer's next message. No database change was needed.
+
+Measured on this Mac with 20,000 cases and 6,000 of them waiting: about one second per refresh. The live server is smaller and was not measured.
+
+Limits: the "oldest handoff" figure in the Queue view and its alert still use the first handoff time, so they can show a longer wait than the inbox. When the order changes while someone moves between pages, a case can appear twice or be missed until the next refresh.
+
+Tested in `test_desk.py` and `urgent cases first` in `tests/journeys.cjs`, on this Mac only.
 
 ## Not checked
 

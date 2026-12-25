@@ -67,6 +67,7 @@ async def inbox(
     brand: str = "",
     q: str = Query("", max_length=100),
     offset: int = Query(0, ge=0),
+    view: Literal["", "attention", "mine"] = "",
 ):
     state = request.app.state
     result = await state.desk.list_cases(
@@ -74,6 +75,7 @@ async def inbox(
         q.strip(),
         offset,
         operator,
+        view,
     )
     return {
         **result,

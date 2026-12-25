@@ -1,6 +1,7 @@
+from datetime import timedelta
 from uuid import UUID
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import case, func, or_, select, true, update
 
 from app.agent.machine import Session, State
 from app.agent.slots import available_slots
@@ -50,6 +51,67 @@ columns = [
     chats.c.ref,
 ]
 
+# Who needs a person now. The stored handoff time is the first one only, so the wait
+# comes from the messages: since the assistant stepped aside, or since the customer's
+# first message that nobody has answered.
+STUCK = timedelta(minutes=5)
+on_desk = chats.c.status.in_((State.HANDOFF, "HUMAN"))
+answer = (
+    select(events.c.id, events.c.role, events.c.created)
+    .where(
+        on_desk,
+        events.c.conversation == chats.c.id,
+        events.c.role.in_(("agent", "desk", "handoff")),
+    )
+    .order_by(events.c.id.desc())
+    .limit(1)
+    .correlate(chats)
+    .subquery("answer")
+)
+asked = events.alias("asked")
+from_customer = (asked.c.conversation == chats.c.id) & (asked.c.role == "customer")
+unanswered = (
+    select(func.min(asked.c.created))
+    .where(from_customer, asked.c.id > answer.c.id)
+    .correlate(chats, answer)
+    .scalar_subquery()
+)
+wrote = select(asked.c.id).where(from_customer).correlate(chats).exists()
+since = case(
+    (or_(chats.c.outcome == "no_reply", answer.c.role == "desk"), unanswered),
+    (or_(chats.c.status == State.HANDOFF, wrote), answer.c.created),
+    else_=None,
+)
+# Worked out once per case. The offset stops PostgreSQL from copying it into every use.
+wait = (
+    select(since.label("since"))
+    .select_from(answer)
+    .correlate(chats)
+    .offset(0)
+    .lateral("wait")
+)
+waiting_since = wait.c.since
+own = operations.alias("own")
+attention = case(
+    (
+        (own.c.action == "opt-out")
+        & (own.c.status == "rejected")
+        & own.c.reviewed_at.is_(None),
+        "stop_rejected",
+    ),
+    (
+        waiting_since.is_not(None),
+        case((chats.c.status == State.HANDOFF, "waiting"), else_="unanswered"),
+    ),
+    ((own.c.status == "pending") & (own.c.created < func.now() - STUCK), "stuck"),
+    (chats.c.status == State.HANDOFF, "no_reply"),
+    else_=None,
+)
+URGENCY = ("stop_rejected", "waiting", "unanswered", "stuck", "no_reply")
+inbox = chats.outerjoin(own, own.c.identity == chats.c.operation).outerjoin(
+    wait, true()
+)
+
 
 def visible(row, operator: Operator) -> dict:
     """The case id opens the customer's own chat. Viewers get a desk-only one."""
@@ -70,7 +132,12 @@ class Desk:
         self.tenant = tenant
 
     async def list_cases(
-        self, filters: dict, query: str, offset: int, operator: Operator = SHARED
+        self,
+        filters: dict,
+        query: str,
+        offset: int,
+        operator: Operator = SHARED,
+        view: str = "",
     ):
         scope = chats.c.tenant == self.tenant
         conditions = [scope]
@@ -79,6 +146,9 @@ class Desk:
                 conditions.append(remote_stop == "rejected")
             elif value:
                 conditions.append(chats.c[name] == value)
+        mine = chats.c.owner == operator.name
+        if view:
+            conditions.append(mine if view == "mine" else attention.is_not(None))
         if query:
             conditions.append(
                 or_(
@@ -138,14 +208,44 @@ class Desk:
                 )
             ).all()
             count = await conn.scalar(
-                select(func.count()).select_from(chats).where(*conditions)
+                select(func.count()).select_from(inbox).where(*conditions)
+            )
+            views = (
+                (
+                    await conn.execute(
+                        select(
+                            func.count(attention).label("attention"),
+                            func.count().filter(mine).label("mine"),
+                        )
+                        .select_from(inbox)
+                        .where(scope)
+                    )
+                )
+                .mappings()
+                .one()
             )
             rows = (
                 (
                     await conn.execute(
-                        select(*columns)
+                        select(
+                            *columns,
+                            attention.label("attention"),
+                            func.extract("epoch", now - waiting_since).label(
+                                "waiting_seconds"
+                            ),
+                        )
+                        .select_from(inbox)
                         .where(*conditions)
-                        .order_by(chats.c.updated.desc(), chats.c.id)
+                        .order_by(
+                            case(
+                                {name: i for i, name in enumerate(URGENCY)},
+                                value=attention,
+                                else_=len(URGENCY),
+                            ),
+                            waiting_since,
+                            chats.c.updated.desc(),
+                            chats.c.id,
+                        )
                         .limit(40)
                         .offset(offset)
                     )
@@ -157,6 +257,7 @@ class Desk:
             "metrics": metrics,
             "brands": brands,
             "count": count,
+            "views": dict(views),
             "items": [visible(row, operator) for row in rows],
         }
 

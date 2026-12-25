@@ -544,6 +544,62 @@ async function help() {
   for (const p of [one, page]) await close(p);
 }
 
+async function urgentFirst() {
+  const page = await customer("urgent");
+  await say(page, "I want to talk to a person");
+  await page.getByText("Our delivery desk will review this").waitFor();
+  const agent = await desk("agent");
+  const scope = (p, name) =>
+    p
+      .getByRole("group", { name: "Cases to show" })
+      .getByRole("button", { name });
+  const rows = agent.locator(".row");
+  const mine = rows.filter({ hasText: server.cases.urgent.awb });
+  // It is above the quiet cases without any filter.
+  await mine.getByText(/^Waiting \d+[sm]$/).waitFor();
+  const labels = await rows
+    .locator("small:nth-child(2)")
+    .evaluateAll((all) => all.map((e) => e.className === "urgent"));
+  assert.deepEqual(
+    labels,
+    [...labels].sort((a, b) => b - a),
+    "urgent first",
+  );
+  await scope(agent, /Needs attention \d/).click();
+  await mine.waitFor();
+  assert.equal(await rows.count(), await agent.locator(".row .urgent").count());
+  await scan(agent, "desk-urgent");
+  await mine.click();
+  await exact(agent, "Take over").click();
+  await exact(agent, "Hand back").waitFor();
+  await agent.getByLabel("Message", { exact: true }).fill("How can I help?");
+  await agent.keyboard.press("Enter");
+  await page.getByText("How can I help?").waitFor();
+  // Answered, so it leaves the list by itself and stays under Mine.
+  await mine.waitFor({ state: "detached" });
+  await scope(agent, /Mine \d/).click();
+  await mine.waitFor();
+  // The customer writes again and is waiting again.
+  await say(page, "Please hurry");
+  await mine.getByText(/^Waiting \d+s$/).waitFor();
+  await agent.getByRole("searchbox").fill("zz-nothing");
+  await agent.getByText(/No matching shipments/).waitFor();
+  await agent.route("**/api/ops/conversations?*", async (r) => {
+    const reply = await r.fetch();
+    const body = await reply.json();
+    body.items = [];
+    body.count = body.views.attention = 0;
+    await r.fulfill({ response: reply, json: body });
+  });
+  await exact(agent, "Clear filters").click();
+  await scope(agent, "Needs attention 0").click();
+  await agent.getByText(/Nobody is waiting/).waitFor();
+  const viewer = await desk("viewer");
+  await scope(viewer, /Needs attention/).waitFor();
+  assert.equal(await scope(viewer, /Mine/).count(), 0);
+  for (const p of [agent, page, viewer]) await close(p);
+}
+
 async function filters() {
   const page = await desk();
   const total = async () =>
@@ -822,6 +878,7 @@ async function main() {
       ["wrong reschedule", () => wrongReschedule("wrong")],
       ["takeover between operators", takeoverRace],
       ["asking for a person", help],
+      ["urgent cases first", urgentFirst],
       ["filters, empty, paging, offline", filters],
       ["keyboard only", keyboard],
       ["entry and wrong links", entry],
