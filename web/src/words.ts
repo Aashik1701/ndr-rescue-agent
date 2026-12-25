@@ -29,6 +29,7 @@ type Words = {
   offline: string;
   retry: string;
   replies: string;
+  cleared: string;
 };
 export const words: Record<string, Words> = {
   en: {
@@ -62,6 +63,7 @@ export const words: Record<string, Words> = {
     offline: "Connection lost. Trying again.",
     retry: "Try now",
     replies: "Suggested replies",
+    cleared: "Older messages in this chat have been deleted.",
   },
   hinglish: {
     message: "Message",
@@ -94,6 +96,7 @@ export const words: Record<string, Words> = {
     offline: "Connection nahi hai. Dobara koshish kar rahe hain.",
     retry: "Abhi try karein",
     replies: "Jawab ke options",
+    cleared: "Is chat ke purane messages delete ho chuke hain.",
   },
   hi: {
     message: "संदेश",
@@ -125,6 +128,7 @@ export const words: Record<string, Words> = {
     offline: "कनेक्शन टूट गया। दोबारा कोशिश कर रहे हैं।",
     retry: "अभी कोशिश करें",
     replies: "सुझाए गए जवाब",
+    cleared: "इस चैट के पुराने संदेश हटा दिए गए हैं।",
   },
   ta: {
     message: "செய்தி",
@@ -157,6 +161,7 @@ export const words: Record<string, Words> = {
     offline: "இணைப்பு துண்டிக்கப்பட்டது. மீண்டும் முயற்சிக்கிறோம்.",
     retry: "இப்போது முயற்சி",
     replies: "பரிந்துரைக்கப்பட்ட பதில்கள்",
+    cleared: "இந்த உரையாடலின் பழைய செய்திகள் நீக்கப்பட்டன.",
   },
 };
 export const names: Record<string, string> = {

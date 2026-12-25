@@ -10,7 +10,8 @@ import {
   type Operator,
   type Shipment,
 } from "./api";
-import { Thread, Logo } from "./Thread";
+import { Logo } from "./Logo";
+import { Thread } from "./Thread";
 import { Queue } from "./Queue";
 type Inbox = {
   items: Shipment[];

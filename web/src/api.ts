@@ -69,6 +69,7 @@ export type Detail = Shipment & {
   events: Message[];
   outcome?: string;
   // Only on the customer's screen.
+  cleared?: boolean;
   languages?: string[];
   can?: string[];
   proposal?: { action: string; date: string | null; slot: string | null };
@@ -77,6 +78,15 @@ export type Detail = Shipment & {
 export function logout() {
   sessionStorage.removeItem("ops");
   location.replace("/ops");
+}
+/** `status` is 0 when the service was never reached. */
+export class Failure extends Error {
+  constructor(
+    message: string,
+    readonly status = 0,
+  ) {
+    super(message);
+  }
 }
 export async function request<T>(
   url: string,
@@ -93,14 +103,15 @@ export async function request<T>(
     },
     body: JSON.stringify(body),
   }).catch(() => {
-    throw new Error(
+    throw new Failure(
       "Connection interrupted. Check your network and try again.",
     );
   });
   if (res.status === 401 && sessionStorage.getItem("ops")) logout();
   if (!res.ok)
-    throw new Error(
+    throw new Failure(
       (await res.json().catch(() => null))?.detail || "Service unavailable",
+      res.status,
     );
   return res.json();
 }
@@ -109,6 +120,7 @@ export function useFeed<T>(url: string, token?: string, every = 4000) {
   const [loaded, loadedUrl] = useState("");
   const revision = useRef(0);
   const [error, fail] = useState("");
+  const [missing, lose] = useState(false);
   const [version, refresh] = useState(0);
   useEffect(() => {
     const ctl = new AbortController();
@@ -126,10 +138,16 @@ export function useFeed<T>(url: string, token?: string, every = 4000) {
           loadedUrl(url);
           set(next);
           fail("");
+          lose(false);
         }
       } catch (e) {
-        if (!ctl.signal.aborted)
-          fail(e instanceof Error ? e.message : "Connection lost");
+        if (ctl.signal.aborted) return;
+        fail(e instanceof Error ? e.message : "Connection lost");
+        // Asking again cannot help: the address itself is wrong.
+        if (e instanceof Failure && e.status === 404) {
+          lose(true);
+          return;
+        }
       }
       if (!ctl.signal.aborted) timer = window.setTimeout(poll, every);
     }
@@ -144,7 +162,7 @@ export function useFeed<T>(url: string, token?: string, every = 4000) {
     if (next) set(next);
     refresh((v) => v + 1);
   }
-  return { data, error, refresh: reload, loading: loaded !== url };
+  return { data, error, missing, refresh: reload, loading: loaded !== url };
 }
 export const time = (at: string) =>
   new Date(at).toLocaleTimeString("en-IN", {

@@ -2,7 +2,7 @@
 
 ## Milestone 1
 
-- The active project follows INSTRUCTIONS.md. The earlier local experiment is excluded from Git, Docker and all tests. The root discovery note is preserved and copied to docs/discovery.md.
+- The earlier local experiment is excluded from Git, Docker and all tests. The discovery note is docs/discovery.md.
 - Keep the pilot pack outside version control in data/pack. The supplied folder contains the same five files as the linked ZIP.
 - Run one Uvicorn worker. PostgreSQL is internal to Compose. The service binds to localhost on port 8000. The only application feature at this stage is a database readiness check and its React view.
 - The probe creates a disposable tenant. No tenant credentials are retained. Registration used a reserved invalid callback domain to avoid disclosing sandbox events. Webhook delivery, payload shape, authentication and retries remain unverified.

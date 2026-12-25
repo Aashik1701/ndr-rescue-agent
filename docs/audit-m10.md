@@ -1,6 +1,6 @@
 # Evidence matrix, milestone 10
 
-25 December 2026, IST. First written on 24 December, then updated after the public checks. Checked against the client brief, the kick-off call and `INSTRUCTIONS.md`, on commit `c0f958b` plus uncommitted deployment files, one log line and documents.
+25 December 2026, IST. First written on 24 December, then updated after the public checks. Checked against the client brief, the kick-off call and the milestone gates, on commit `c0f958b` plus uncommitted deployment files, one log line and documents.
 
 **Verdict: live and passing the public hook checks, not yet a finished submission.** Desk sign-in, restart, webhook, backups and alerts are untested on the public server. This audit was made by the same AI that wrote the code, so it is a fresh check but not an independent review.
 
@@ -76,7 +76,7 @@
 
 ## Public repository
 
-`github.com/Aashik1701/ndr-rescue-agent` **is already public**, at `298a47b`, which includes the deployment files. The updates after the public checks are not committed. The instructions say to publish after the brief unlocks, so check that this timing is allowed. `prompt.md`, `INSTRUCTIONS.md` and the root `discovery.md` are not committed. Decide whether they should be.
+`github.com/Aashik1701/ndr-rescue-agent` **is already public**, at `298a47b`, which includes the deployment files. The updates after the public checks are not committed. The rules say to publish after the brief unlocks, so check that this timing is allowed.
 
 ## Remaining actions, in order
 

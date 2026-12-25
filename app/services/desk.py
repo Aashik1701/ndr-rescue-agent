@@ -191,6 +191,7 @@ class Desk:
             case["receipt_delivered"] = row["chat_delivered_at"] is not None
         if not ops:
             case |= self.choices(row)
+            case["cleared"] = row["purged"] is not None
         case["events"] = [
             {
                 "id": event.id,

@@ -380,6 +380,8 @@ async def test_retention_removes_text_but_keeps_opt_out_and_history(ops, engine)
     # The other case still has a request in flight, so it is left alone.
     assert await purge(svc, timedelta(days=90)) == 1
     assert await purge(svc, timedelta(days=90)) == 0
+    for case, cleared in ((done, True), (waiting, False)):
+        assert (await web.get("/api/chat/" + case)).json()["cleared"] is cleared
     async with engine.connect() as conn:
         kept = (
             await conn.execute(

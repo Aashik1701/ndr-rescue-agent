@@ -1089,3 +1089,51 @@ nav small::before {
     display: none;
   }
 }
+.login .limits {
+  margin-top: 12px;
+  font-size: 13px;
+  color: #abf4d6;
+}
+.login form > small {
+  font-weight: 400;
+  margin-top: -8px;
+}
+.login input[aria-invalid="true"] {
+  border-color: #922f28;
+}
+.login [role="alert"] {
+  font-size: 14px;
+  font-weight: 500;
+  color: #922f28;
+}
+.login .demo {
+  font-size: 13px;
+  margin-bottom: 20px;
+}
+.missing {
+  min-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+}
+.missing h1 {
+  margin: 0;
+  font-size: 24px;
+  letter-spacing: -0.6px;
+}
+.missing h1:focus {
+  outline: none;
+  box-shadow: none;
+}
+.missing p {
+  max-width: 420px;
+  padding: 0;
+}
+.missing a {
+  padding: 12px 20px;
+  border-radius: 8px;
+}

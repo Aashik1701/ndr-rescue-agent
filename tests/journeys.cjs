@@ -341,7 +341,9 @@ async function connection() {
     .getByText("Connection lost. Trying again.")
     .waitFor({ state: "detached" });
   await page.goto(server.origin + "/chat/00000000-0000-4000-8000-000000000000");
-  await page.getByText("Conversation unavailable").waitFor();
+  await page
+    .getByRole("heading", { name: "We cannot open this chat" })
+    .waitFor();
   await page.getByRole("link", { name: "Enter another link" }).waitFor();
   await close(page);
 }
@@ -631,6 +633,83 @@ async function keyboard() {
   await close(chat);
 }
 
+async function entry() {
+  const page = await open();
+  const home = server.origin + "/";
+  const field = (name) => page.getByLabel(name);
+  const focused = () => page.evaluate(() => document.activeElement?.outerHTML);
+  // The form does not wait for a slow health check.
+  await page.route("**/api/health", async (r) => {
+    await new Promise((done) => setTimeout(done, 3000));
+    await r.continue();
+  });
+  const start = Date.now();
+  await page.goto(home);
+  await field("Chat link").waitFor();
+  assert(Date.now() - start < 2500, "form waited for the health check");
+  await page.getByText("No real messages are sent").waitFor();
+  // Nothing, then half a link. The text stays and the box gets the focus.
+  await exact(page, "Open customer chat →").click();
+  await page.getByRole("alert").getByText("Paste your chat link").waitFor();
+  const link = server.origin + "/chat/" + server.cases.narrow.id;
+  await field("Chat link").fill(link.slice(0, -4));
+  await page.keyboard.press("Enter");
+  await page.getByRole("alert").getByText("not complete").waitFor();
+  assert.equal(await field("Chat link").inputValue(), link.slice(0, -4));
+  assert.match(await focused(), /aria-invalid="true"/);
+  assert.match(await focused(), /aria-describedby="problem about"/);
+  await scan(page, "entry-error");
+  // A link copied with extra characters still opens.
+  await field("Chat link").fill(`  ${link}/?from=message `);
+  await page.keyboard.press("Enter");
+  await page.locator("article").first().waitFor();
+  // Links that cannot work: one page, focus on its heading, no more requests.
+  let asked = 0;
+  page.on("request", (r) => (asked += r.url().includes("/api/chat/")));
+  for (const [path, title, status] of [
+    ["chat/not-a-link", "We cannot open this chat", 404],
+    ["chat/", "We cannot open this chat", 404],
+    ["inbox/not-a-link", "We cannot open this chat", 404],
+    ["help", "Page not found", 404],
+    [
+      "chat/" + "0".repeat(8) + "-0000-4000-8000-" + "0".repeat(12),
+      "We cannot open this chat",
+      200,
+    ],
+  ]) {
+    asked = 0;
+    const reply = await page.goto(home + path);
+    assert.equal(reply.status(), status, path);
+    await page.getByRole("heading", { name: title }).waitFor();
+    assert.match(await focused(), /^<h1/);
+  }
+  await page.waitForTimeout(5000);
+  assert.equal(asked, 1, "an unknown link is asked for once");
+  await scan(page, "chat-missing");
+  await page.getByRole("link", { name: "Enter another link" }).click();
+  await field("Chat link").waitFor();
+  // The desk says what went wrong, and keeps the token that was typed.
+  await exact(page, "Operations").click();
+  await field("Desk token").fill("wrong");
+  await page.keyboard.press("Enter");
+  await page.getByRole("alert").getByText("not accepted").waitFor();
+  await page.route("**/api/ops/**", (r) =>
+    r.fulfill({ status: 503, json: {} }),
+  );
+  await page.keyboard.press("Enter");
+  await page.getByRole("alert").getByText("not available").waitFor();
+  await page.unroute("**/api/ops/**");
+  await page.route("**/api/ops/**", (r) => r.abort());
+  await page.keyboard.press("Enter");
+  await page.getByRole("alert").getByText("Cannot reach").waitFor();
+  await page.unroute("**/api/ops/**");
+  assert.equal(await field("Desk token").inputValue(), "wrong");
+  await field("Desk token").fill(server.tokens.viewer);
+  await page.keyboard.press("Enter");
+  await page.locator(".row").first().waitFor();
+  await close(page);
+}
+
 async function layouts() {
   for (const size of Object.keys(sizes)) {
     const chat = await customer("narrow", size);
@@ -711,6 +790,7 @@ async function main() {
       ["takeover between operators", takeoverRace],
       ["filters, empty, paging, offline", filters],
       ["keyboard only", keyboard],
+      ["entry and wrong links", entry],
       ["layouts and accessibility", layouts],
     );
     const only = process.env.ONLY && new RegExp(process.env.ONLY);

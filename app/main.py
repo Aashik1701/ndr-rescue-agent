@@ -9,11 +9,13 @@ from uuid import UUID
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
+from starlette.exceptions import HTTPException as RouteError
 
 from app.api.channels import router as channels
 from app.api.eval import router
@@ -157,12 +159,30 @@ dist = Path(__file__).resolve().parents[1] / "web" / "dist"
 if (dist / "assets").is_dir():
     app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
 
+    page = dist / "index.html"
+
     @app.get("/inbox/{token}", include_in_schema=False)
     @app.get("/chat/{token}", include_in_schema=False)
-    async def chat(token: UUID) -> FileResponse:
-        return FileResponse(dist / "index.html")
+    async def chat(token: str) -> FileResponse:
+        try:
+            UUID(token)
+        except ValueError:
+            return FileResponse(page, status_code=404)
+        return FileResponse(page)
+
+    @app.exception_handler(RouteError)
+    async def missing(request: Request, exc: RouteError):
+        """A person who opens a wrong address gets a page. Programs still get JSON."""
+        if (
+            exc.status_code == 404
+            and request.method == "GET"
+            and not request.url.path.startswith(("/api/", "/assets/"))
+            and "text/html" in request.headers.get("Accept", "")
+        ):
+            return FileResponse(page, status_code=404)
+        return await http_exception_handler(request, exc)
 
     @app.get("/ops", include_in_schema=False)
     @app.get("/", include_in_schema=False)
     async def index() -> FileResponse:
-        return FileResponse(dist / "index.html")
+        return FileResponse(page)

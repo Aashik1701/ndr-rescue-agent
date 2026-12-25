@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { Missing } from "./Entry";
 import { request, useFeed } from "./api";
 
 type Letter = { id: number; text: string; delivered: boolean };
@@ -58,9 +59,12 @@ export function useReceipt(
 
 export function PilotInbox({ id }: { id: string }) {
   const url = "/api/chat/" + id;
-  const { data, error } = useFeed<{ message: Letter | null }>(url + "/inbox");
+  const { data, error, missing } = useFeed<{ message: Letter | null }>(
+    url + "/inbox",
+  );
   const message = error ? null : data?.message;
   useReceipt(url, message?.id, message?.delivered);
+  if (missing) return <Missing chat />;
   return (
     <div className="pilot-inbox">
       <h1>Dellivery · Simulated inbox</h1>

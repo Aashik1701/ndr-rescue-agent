@@ -1,0 +1,101 @@
+# Website baseline and feature plan
+
+25 December 2026, IST. Audit of the customer and desk screens, on commit `fd85405`. The audit itself changed no product code. [Entry and links](#entry-and-links-done) are now done.
+
+**The main journeys work. The gaps are around them:** wrong links, getting a person, finding the most urgent case, and losing your place.
+
+**Results:** pytest 422 + 158 = 580 passed. Browser journeys 30 of 30. Page build clean.
+
+**How it was checked.** Chrome on this Mac, the real app, a disposable database and a TMS double. All people and shipments were synthetic. **The live site was not part of this audit**, and its desk has never been tested end to end. This was made by the same AI that wrote the code. No customer or operator took part.
+
+## What works
+
+| Flow | Evidence |
+| --- | --- |
+| Reschedule, address, prepaid, return and STOP in four languages. Nothing is written before a yes, except STOP | `tests/journeys.cjs`, 20 journeys |
+| Choose a language, change the slot, say no, then book | Same file |
+| Customer offline, lost answer, double Enter. No repeated message | Same file |
+| Lost TMS answer and TMS outage shown as noted, not booked | Same file |
+| Desk filters, no results, paging, two operators and a viewer, keyboard only | Same file |
+| Wrong reschedule traced in the timeline, taken over and handed back | Same file |
+| Layout and automated accessibility at three sizes | 28 axe scans, no violations |
+
+## Gaps, most important first
+
+A ✓ means fixed since the audit.
+
+**Seen** means reproduced in the browser. **Code** means read in the source, not tried.
+
+| # | Gap | How known | Where | Area |
+| --- | --- | --- | --- | --- |
+| 1 | **Customers cannot reliably reach a person.** Only set English phrases work. "Can I speak with someone from support?" and requests in Hindi, Hinglish and Tamil got the general menu. No button offers it. A second unclear message does reach the desk | Seen, 4 of 5 requests failed | `machine.py:300` | Help |
+| 2 ✓ | **A mistyped chat link shows raw code**, `{"detail":"Invalid request"}`. An unknown page shows `{"detail":"Not Found"}` | Seen | `main.py:135`, `main.py:162` | Entry |
+| 3 | **The inbox does not put urgent cases first.** It sorts by last update. A row does not say how long the customer has waited, although the database records it | Seen | `desk.py:148` | Queue |
+| 4 | **Refreshing the desk loses the open case and all filters.** Back leaves the desk, because the address never changes | Seen | `Desk.tsx:111` | Navigation |
+| 5 | **Times follow the device, not India.** A New York browser showed 24 Dec, 08:54 pm for a message sent 25 Dec, 7:24 am IST. Slots are always IST, and nothing says so | Seen | `api.ts:149` | Reschedule, Detail |
+| 6 | **When the desk session ends, a half-written reply is lost** and nothing explains the return to sign-in | Seen | `api.ts:77`, `Thread.tsx:160` | Takeover |
+| 7 | **The desk cannot see the shipment itself:** TMS status, booked slot, payment mode. It must be read from the event list | Code, and the API fields | `desk.py`, `detail` | Detail |
+| 8 | **Any crash or failed script leaves a blank page**, with no message or reload button | Seen | `main.tsx:175` | Conversation |
+| 9 | Address confirmation is one long sentence. A new slot gets a clear summary card | Seen | `desk.py:214` | Address |
+| 10 ✓ | The same sign-in message covers a wrong token and no connection | Seen | `main.tsx:149` | Entry |
+| 11 ✓ | An unknown chat link says "Conversation unavailable", offers a pointless Retry and keeps asking the server every 4 seconds | Seen | `api.ts:134` | Entry |
+| 12 ✓ | The entry form waits for the health check. With a 5-second delay it appeared after 5.4 seconds | Seen | `main.tsx:184` | Entry |
+| 13 | A lead takes a case from a colleague with one click and no warning. The colleague's reply box closes, and only the footer says who has it | Seen | `Thread.tsx:341` | Takeover |
+| 14 | A customer's unsent text is lost on refresh | Seen | `Thread.tsx:160` | Conversation |
+| 15 | Summary figures have no definitions or time window. The pilot API accepts dates and a brand, but the screen does not offer them | Code | `desk.py:91`, `Queue.tsx:186` | Metrics |
+| 16 | After asking for help, further messages get no sign that anyone has seen them. The line stays "Our delivery desk will reply here" | Seen | `Thread.tsx` | Help |
+| 17 | The assistant writes dates as `2026-12-26`. Changing this touches replies used in the evaluation | Seen | `machine.py`, `proposal` | Reschedule |
+
+## Empty, loading and error states
+
+| Screen | Empty | Loading | Error |
+| --- | --- | --- | --- |
+| Entry | – | Blocks the form (12) | Too vague (10) |
+| Chat | Good | English only until the case loads | Good when offline. Weak for a bad link (2, 11) |
+| Simulated inbox | Good | Good | No way out |
+| Desk inbox | Good, separates "none yet" from "no match" | Good | Good |
+| Case | Good | Good | Good. Sign-out loses work (6) |
+| Queue and measures | Good, unknown stays unknown | Good | Good |
+
+## Plan
+
+Size is relative: S is a small change, M touches the API or several screens, L is several of those.
+
+| Area | Do this | Size | Keep safe |
+| --- | --- | --- | --- |
+| Entry | Friendly pages for bad, unknown and missing links. Separate sign-in errors. Show the form at once. Explain "private link" and "desk token" | S | Do not reveal whether a link once existed |
+| Conversation | Recovery screen for crashes. Keep a customer's draft for this tab only | S | Never store sent messages. Clear the draft on STOP |
+| Address | Summary card for the address before Yes | M | Address stays out of logs and any model. Do not offer a "current address" the TMS does not return |
+| Reschedule | Show India time everywhere, with a label. Card for expired choices | S | Leave the evaluated reply wording alone, unless you choose otherwise |
+| Help | "Talk to a person" button, and the same request in four languages. Show requested, waiting and with a named role | M | STOP first. No promised reply time. Language rules need new tests, and the frozen sets must still pass |
+| Queue | "Needs attention" order, waiting time on each row, a "mine" filter | M | Same tenant and role checks |
+| Detail | Shipment panel from data we already store, marked with its age | M | No phone or full address for viewers. No extra TMS call for each view |
+| Takeover | Ask before taking a colleague's case. Keep the draft and explain a sign-out | M | Audit entry stays. Draft cleared on sign-out by choice |
+| Navigation | Case, filters and page in the address. Back closes the case | M | Search text and the customer link must not enter browser history. Use the desk-only case reference |
+| Metrics | Definitions, a date range and brand filter | M | Rescued only when the TMS confirms delivery |
+| Access | Missing names on filters, reduced motion check, languages on early screens | M | No invented translations. Native review still needed |
+| Review | Turn each "Seen" gap into a permanent browser test, then run everything | M | Report local and live results apart |
+
+**Recommended order:** entry, help, queue, navigation, then the rest as listed. Gaps 1 to 4 affect the most people.
+
+**Decide before the reschedule work:** should the assistant write "Saturday 26 December" instead of `2026-12-26`? It reads better, but the evaluated replies change.
+
+## Entry and links, done
+
+| Before | Now |
+| --- | --- |
+| A mistyped link or unknown page showed raw code | A page says what to do next. Programs still get JSON, and the status is still 404 |
+| An unknown chat link offered Retry and asked every 4 seconds | Same page, asked once. It never says whether a link once existed |
+| One message for every sign-in problem | Wrong token, no connection and service down each have their own. The typed text stays and gets the focus |
+| The form waited for the health check | It shows at once |
+| Nothing explained a private link or a desk token | A line under each box does. The page also says that no real messages are sent and no parcels move |
+| A link with a trailing slash or tracking text was refused | It opens |
+| After scheduled deletion, a chat said "No messages yet" | It says that older messages were deleted |
+
+Chat links do not expire in this product, so there is no expiry message. The four translations of the last line need a native review. The page for a wrong link is in English only, because the customer's language is not known there.
+
+Tested with `entry and wrong links` in `tests/journeys.cjs`, `tests/test_app.py` and `test_operations.py`, on this Mac only.
+
+## Not checked
+
+Real phones, Safari, Firefox, screen readers, 200% text, real users, and the live site's desk. Native speakers have not reviewed the Hindi, Hinglish or Tamil text.

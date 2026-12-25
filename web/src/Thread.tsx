@@ -12,22 +12,11 @@ import {
   type Operator,
 } from "./api";
 import { useReceipt } from "./PilotInbox";
+import { Missing } from "./Entry";
+import { Logo } from "./Logo";
 import { Agreement, readable } from "./Agreement";
 import { Choices } from "./Choices";
 import { names, script, tags, words } from "./words";
-export function Logo() {
-  return (
-    <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden>
-      <rect width="36" height="36" rx="11" fill="#82e6bf" />
-      <path
-        d="M7 12l11-6 11 6v12l-11 6-11-6zM7 12l11 6 11-6M18 18v12M12 9l11 6v5"
-        stroke="#083d38"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 const speakers: Record<string, string> = {
   agent: "Delivery assistant",
   desk: "Support team",
@@ -84,9 +73,11 @@ function History({
   ops,
   timeline,
   status,
+  empty = "No messages yet",
   children,
 }: {
   events: Message[];
+  empty?: string;
   ops: boolean;
   timeline: boolean;
   status: string;
@@ -150,9 +141,7 @@ function History({
             </div>
           );
         })}
-      {!events.some((e) => timeline || speakers[e.role]) && (
-        <p>No messages yet</p>
-      )}
+      {!events.some((e) => timeline || speakers[e.role]) && <p>{empty}</p>}
     </div>
   );
 }
@@ -172,7 +161,7 @@ export function Thread({
   operator?: Operator;
 }) {
   const url = token ? base + "/" + id : "/api/chat/" + id;
-  const { data: s, error, refresh } = useFeed<Detail>(url, token);
+  const { data: s, error, missing, refresh } = useFeed<Detail>(url, token);
   useReceipt(
     url,
     token ? undefined : s?.receipt_id,
@@ -267,6 +256,7 @@ export function Thread({
       acted.current = action;
     }
   }
+  if (missing && !token) return <Missing chat />;
   if (!s)
     return (
       <div className="notice" role="status">
@@ -391,6 +381,7 @@ export function Thread({
         ops={!!token}
         timeline={timeline}
         status={s.status}
+        empty={s.cleared ? w.cleared : undefined}
       >
         {!token && open && !s.events.some((e) => e.role === "customer") && (
           <div className="welcome">
