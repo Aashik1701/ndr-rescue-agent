@@ -619,6 +619,50 @@ def _resolve(word: str, today: date) -> date:
     return today + timedelta(days=offset)
 
 
+_CITY_NAMES = {
+    "मुंबई": "Mumbai",
+    "पुणे": "Pune",
+    "नई दिल्ली": "New Delhi",
+    "दिल्ली": "Delhi",
+    "बेंगलुरु": "Bengaluru",
+    "चेन्नई": "Chennai",
+    "हैदराबाद": "Hyderabad",
+    "कोलकाता": "Kolkata",
+    "जयपुर": "Jaipur",
+    "लखनऊ": "Lucknow",
+    "சென்னை": "Chennai",
+    "கோயம்புத்தூர்": "Coimbatore",
+    "மதுரை": "Madurai",
+    "பெங்களூரு": "Bengaluru",
+    "மும்பை": "Mumbai",
+}
+# The PIN check returns no city. Without this, a move to another city would keep the
+# old one. Only a well-known name at the end counts, so an area is never taken for it.
+_CITY = re.compile(
+    r",\s*(mumbai|navi mumbai|thane|pune|nagpur|nashik|new delhi|delhi|noida|greater noida"
+    r"|ghaziabad|gurgaon|gurugram|faridabad|bengaluru|bangalore|mysuru|mysore|chennai"
+    r"|coimbatore|madurai|salem|tiruchirappalli|trichy|hyderabad|secunderabad|warangal"
+    r"|visakhapatnam|vijayawada|kolkata|howrah|ahmedabad|surat|vadodara|rajkot|jaipur"
+    r"|jodhpur|udaipur|lucknow|kanpur|agra|varanasi|prayagraj|meerut|indore|bhopal|patna"
+    r"|ranchi|bhubaneswar|guwahati|chandigarh|ludhiana|amritsar|dehradun|raipur|kochi"
+    r"|thiruvananthapuram|kozhikode"
+    r"|" + "|".join(_CITY_NAMES) + r")"
+    r"(?:\s*,\s*(?:maharashtra|delhi|uttar pradesh|haryana|karnataka|tamil nadu|telangana"
+    r"|andhra pradesh|west bengal|gujarat|rajasthan|madhya pradesh|bihar|jharkhand|odisha"
+    r"|assam|punjab|uttarakhand|chhattisgarh|kerala))?(?:\s*,\s*india)?\s*$",
+    re.IGNORECASE,
+)
+
+
+def named_city(raw: str) -> str | None:
+    """The well-known city that ends the address, before any PIN."""
+    raw = re.split(
+        r"[\s,\-–]*(?:\bpin(?:\s*code)?\b[\s:\-]*)?\d{5,}", raw, flags=re.IGNORECASE
+    )[0]
+    found = _CITY.search(raw.rstrip(" ,.-–"))
+    return found and _CITY_NAMES.get(found[1], found[1].title())
+
+
 def address_parts(raw: str) -> dict[str, str]:
     raw = raw.translate(str.maketrans("०१२३४५६७८९௦௧௨௩௪௫௬௭௮௯", "01234567890123456789"))
     parts = {}
@@ -637,6 +681,7 @@ def address_parts(raw: str) -> dict[str, str]:
         raw,
         flags=re.IGNORECASE,
     )
+    raw = _CITY.sub("", raw)
     line = re.sub(
         r"^.*(?:(?<!\bno)[.।]\s+|full address\s*:\s*|address is\s+)",
         "",

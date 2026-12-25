@@ -485,6 +485,9 @@ async function indiaTime() {
 async function addressCard() {
   const page = await customer("address", "small");
   const card = page.locator(".proposal");
+  // Most people give no landmark. Their own city replaces the old one.
+  await say(page, "Flat 4B, Sunrise Apartments, Andheri West, Mumbai 400058");
+  await card.getByText("Mumbai 400058", { exact: true }).waitFor();
   await say(page, "Flat 302, Lake Road, near SBI ATM, 560038");
   await card.getByText("Lake Road").waitFor();
   const [, street, area] = (await card.innerText()).split("\n");
@@ -704,9 +707,47 @@ async function takeoverRace() {
     1,
     "assistant is paused",
   );
-  // A lead may move it. A reply that fails keeps the draft.
+  // A lead may move it, but is asked first. Leaving it changes nothing.
+  await two.getByLabel("Message", { exact: true }).fill("Half a reply");
   await exact(one, "Take over").click();
+  await one.getByText("They have not replied yet.").waitFor();
+  await scan(one, "desk-take-from-colleague");
+  await one.keyboard.press("Enter");
+  await one
+    .getByText("They have not replied yet.")
+    .waitFor({ state: "hidden" });
+  assert.equal((await timeline("race")).owner, "asha");
+  assert(
+    await exact(one, "Take over").evaluate((e) => e === document.activeElement),
+  );
+  // The session ends while asha is writing. Asha comes back to the same reply.
+  const place = two.url();
+  await two.route("**/api/ops/**", (r) =>
+    r.fulfill({ status: 401, json: { detail: "Unauthorized" } }),
+  );
+  await two.getByText("Your desk session ended.").waitFor();
+  await scan(two, "desk-session-ended");
+  await two.unroute("**/api/ops/**");
+  assert.equal(two.url(), place);
+  await two.getByLabel("Desk token").fill(server.tokens.agent);
+  await two.keyboard.press("Enter");
+  const half = two.getByLabel("Message", { exact: true });
+  await half.waitFor();
+  assert.equal(await half.inputValue(), "Half a reply");
+  // Asha sees who took it, and keeps the words.
+  await exact(one, "Take over").click();
+  await exact(one, "Take it from asha").click();
   await exact(one, "Hand back").waitFor();
+  await two.getByText("lee took this conversation from you.").waitFor();
+  await two.getByText("Half a reply").waitFor();
+  await scan(two, "desk-lost-case");
+  await exact(two, "Discard").click();
+  await two.getByText("Your unsent reply").waitFor({ state: "hidden" });
+  // Signing out on purpose leaves nothing for the next person.
+  await two.getByRole("button", { name: /^Sign out/ }).click();
+  await two.getByLabel("Desk token").waitFor();
+  assert.equal(await two.evaluate(() => sessionStorage.length), 0);
+  // A reply that fails keeps the draft, also after a refresh.
   await one.route("**/api/ops/conversations/*", (r) =>
     r.request().method() === "POST" ? r.abort() : r.continue(),
   );
@@ -714,6 +755,8 @@ async function takeoverRace() {
   await one.keyboard.press("Enter");
   await one.getByText(/Draft saved/).waitFor();
   await one.unroute("**/api/ops/conversations/*");
+  await one.reload();
+  await one.getByLabel("Message", { exact: true }).waitFor();
   await exact(one, "Send").click();
   await page.getByText("Can I help?").waitFor();
   await exact(one, "Hand back").click();

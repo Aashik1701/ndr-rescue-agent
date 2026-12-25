@@ -83,6 +83,15 @@ class Session(BaseModel):
         self.action = action
         self.failures = 0
 
+    @property
+    def went_quiet(self) -> bool:
+        """The reminder had no answer, and nobody on the desk has taken the case."""
+        return (
+            self.state == State.HANDOFF
+            and self.outcome == "no_reply"
+            and not self.human
+        )
+
     def handoff(self) -> str:
         self.state = State.HANDOFF
         return self.text("handoff")
@@ -102,7 +111,9 @@ class Session(BaseModel):
             )
         elif self.action == "address":
             detail = " · " + ", ".join(
-                self.fields[k] for k in ("line1", "landmark", "city", "pincode")
+                self.fields[k]
+                for k in ("line1", "landmark", "city", "pincode")
+                if self.fields.get(k)
             )
         label = self.text("change" if self.action == "address" else self.action)
         return f"{self.text('confirm')} — {label}{detail}?"
@@ -182,13 +193,17 @@ class Session(BaseModel):
                 return self.handoff()
             return self.text("address")
         if "line1" in parts:
-            # A replacement address needs its own landmark and verified PIN.
+            # A replacement address never keeps the old landmark, city or PIN.
             self.fields.clear()
+            city = rules.named_city(raw)
+            if city and city.casefold() != self.city.casefold():
+                self.fields["city"] = city
         self.fields.update(parts)
         pin = self.fields.get("pincode")
         if pin and not re.fullmatch("[1-9][0-9]{5}", pin):
             return self.bad_pin()
-        if not all(self.fields.get(k) for k in ("line1", "landmark")):
+        # Many people give no landmark. A house number and a PIN are enough.
+        if not self.fields.get("line1") or not (self.fields.get("landmark") or pin):
             return self.text("address")
         if not pin:
             self.state = State.AWAITING_PINCODE
@@ -196,7 +211,7 @@ class Session(BaseModel):
         result = await check(pin)
         if not result.valid or not result.serviceable:
             return self.bad_pin()
-        self.fields["city"] = result.city or self.city
+        self.fields["city"] = result.city or self.fields.get("city") or self.city
         return self.proposal()
 
     def apply_language_fallback(self) -> None:
@@ -288,6 +303,10 @@ class Session(BaseModel):
             self.select("opt-out")
             self.state = State.EXECUTING
             return None
+        if self.went_quiet:
+            # Only silence sent this to the desk, and the customer is back.
+            self.outcome = None
+            self.state = State.AWAITING_INTENT
         if self.human or self.state == State.HANDOFF:
             return None
         if self.state in (State.RESOLVED, State.CLOSED):

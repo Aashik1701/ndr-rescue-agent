@@ -79,7 +79,8 @@ class Reattempt(Payload):
 
 class AddressChange(Payload):
     line1: str = Field(min_length=1, repr=False)
-    landmark: str = Field(min_length=1, repr=False)
+    # The TMS accepts an address without one.
+    landmark: str | None = Field(default=None, min_length=1, repr=False)
     city: str = Field(min_length=1)
     pincode: Pin = Field(repr=False)
 

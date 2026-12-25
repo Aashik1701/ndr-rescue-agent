@@ -308,7 +308,8 @@ class Conversations:
             if not session.human:
                 text = (
                     session.ask_again()
-                    if session.replied or not session.state.startswith("AWAITING")
+                    if session.replied
+                    or not (session.state.startswith("AWAITING") or session.went_quiet)
                     else opening(row.reason, row.brand, lang)
                 )
             await self.save(conn, chat, session)
@@ -362,6 +363,7 @@ class Conversations:
                     .limit(1)
                 )
             before = session.model_copy(deep=True)
+            returned = session.went_quiet
             reply = await session.receive(
                 text,
                 self.clock(),
@@ -414,6 +416,10 @@ class Conversations:
                     return reply
                 reply = session.complete(result.status, result.error)
             async with self.engine.begin() as conn:
+                if returned and session.state != State.OPTED_OUT:
+                    await self.record(
+                        conn, chat, "resume", "The customer wrote. Automation resumed"
+                    )
                 if not queued:
                     await self.incoming(
                         conn, chat, text, session, submission, web_reply

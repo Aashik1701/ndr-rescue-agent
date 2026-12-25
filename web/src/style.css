@@ -1231,3 +1231,42 @@ nav small::before {
   background: #d9f3e5;
   color: #14593f;
 }
+.ask {
+  margin: 10px 24px 0;
+  padding: 12px 14px;
+  font-size: 13px;
+  background: #fff6dc;
+  border: 1px solid #e6cf94;
+  border-radius: 8px;
+}
+.ask p {
+  margin: 0 0 10px;
+  padding: 0;
+}
+.ask button + button {
+  margin-left: 8px;
+}
+footer:has(.unsent) {
+  flex-direction: column;
+  align-items: stretch;
+}
+.unsent {
+  margin-top: 8px;
+  padding: 10px 14px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.unsent p {
+  margin: 4px 0 8px;
+  padding: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.login .ended {
+  margin: 14px 0 0;
+  padding: 10px 14px;
+  background: #fff6dc;
+  border: 1px solid #e6cf94;
+  border-radius: 8px;
+}

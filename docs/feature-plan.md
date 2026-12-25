@@ -33,14 +33,14 @@ A ✓ means fixed since the audit.
 | 3 ✓ | **The inbox does not put urgent cases first.** It sorts by last update. A row does not say how long the customer has waited, although the database records it | Seen | `desk.py:148` | Queue |
 | 4 ✓ | **Refreshing the desk loses the open case and all filters.** Back leaves the desk, because the address never changes | Seen | `Desk.tsx:111` | Navigation |
 | 5 ✓ | **Times follow the device, not India.** A New York browser showed 24 Dec, 08:54 pm for a message sent 25 Dec, 7:24 am IST. Slots are always IST, and nothing says so | Seen | `api.ts:149` | Reschedule, Detail |
-| 6 | **When the desk session ends, a half-written reply is lost** and nothing explains the return to sign-in | Seen | `api.ts:77`, `Thread.tsx:160` | Takeover |
+| 6 ✓ | **When the desk session ends, a half-written reply is lost** and nothing explains the return to sign-in | Seen | `api.ts:77`, `Thread.tsx:160` | Takeover |
 | 7 ✓ | **The desk cannot see the shipment itself:** TMS status, booked slot, payment mode. It must be read from the event list | Code, and the API fields | `desk.py`, `detail` | Detail |
 | 8 ✓ | **Any crash or failed script leaves a blank page**, with no message or reload button | Seen | `main.tsx:175` | Conversation |
 | 9 ✓ | Address confirmation is one long sentence. A new slot gets a clear summary card | Seen | `desk.py:214` | Address |
 | 10 ✓ | The same sign-in message covers a wrong token and no connection | Seen | `main.tsx:149` | Entry |
 | 11 ✓ | An unknown chat link says "Conversation unavailable", offers a pointless Retry and keeps asking the server every 4 seconds | Seen | `api.ts:134` | Entry |
 | 12 ✓ | The entry form waits for the health check. With a 5-second delay it appeared after 5.4 seconds | Seen | `main.tsx:184` | Entry |
-| 13 | A lead takes a case from a colleague with one click and no warning. The colleague's reply box closes, and only the footer says who has it | Seen | `Thread.tsx:341` | Takeover |
+| 13 ✓ | A lead takes a case from a colleague with one click and no warning. The colleague's reply box closes, and only the footer says who has it | Seen | `Thread.tsx:341` | Takeover |
 | 14 ✓ | A customer's unsent text is lost on refresh | Seen | `Thread.tsx:160` | Conversation |
 | 15 | Summary figures have no definitions or time window. The pilot API accepts dates and a brand, but the screen does not offer them | Code | `desk.py:91`, `Queue.tsx:186` | Metrics |
 | 16 ✓ | After asking for help, further messages get no sign that anyone has seen them. The line stays "Our delivery desk will reply here" | Seen | `Thread.tsx` | Help |
@@ -121,7 +121,7 @@ The inbox now puts the most urgent cases first, in this order. Within a group, t
 | 2 | Waiting 12m, "Needs help" | A customer is with the desk and nobody has taken the case |
 | 3 | Waiting 12m, "With asha" | Somebody took the case, but the customer has no answer yet |
 | 4 | Update delayed | A TMS update has been pending for over 5 minutes |
-| 5 | No reply | The customer never answered the reminder |
+| 5 | No reply | The customer never answered the reminder. If they write later, the assistant answers and the case leaves this group |
 
 Everything else follows, newest first. "Needs attention" shows groups 1 to 4 and "Mine" your own cases, each with a count. Group 5 is left out: on the live sandbox data 1,997 of 2,000 customers had never replied, which made the filter useless. Viewers have no "Mine", because they cannot take a case.
 
@@ -219,6 +219,21 @@ These are the same states as in the Queue view. The timeline now says "Confirmed
 Limits: the live TMS status is not shown, because we do not store it. The payment type is from the day the delivery failed. A STOP sent from the customer's other parcel is shown in the line above the panel, not in it.
 
 Tested in `test_detail.py`, and in the `wrong reschedule`, `TMS outage` and `layouts` journeys, on this Mac only.
+
+## Takeover, done
+
+- **A lead is asked first.** Taking a colleague's case shows who has it, when they last replied, and what happens next. "Leave it" is selected at first, so Enter alone moves nothing.
+- **An old screen cannot act.** Each button sends the name that was on screen. If somebody else has the case now, the server refuses and says who has it. This also stops a lead's old tab from ending another person's takeover.
+- **The person who loses a case is told**, and still sees their unsent reply to copy or discard.
+- **A half-written reply is kept** through a refresh or an ended session, in the same browser tab. Signing in again opens the same case. It is removed on sign-out, when somebody else signs in, or when the customer opts out.
+- **Consequences are written next to the controls:** the assistant stops, and a change the customer has not agreed to is dropped.
+- A refused reply no longer says "Retry with Send". A takeover that worked but lost its answer no longer shows an error.
+
+Unchanged: the states, roles, STOP, and the record of each takeover. A client that does not send the name works as before.
+
+Limits: people who share one desk token cannot be told apart, so they can see each other's draft in the same tab. A draft does not move to another tab or computer. After an ended session, the draft stays in that tab until it is closed or somebody signs in.
+
+Tested in `test_takeover.py` and in the `takeover between operators` journey, on this Mac only.
 
 ## Not checked
 

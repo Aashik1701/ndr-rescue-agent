@@ -860,7 +860,12 @@ async def test_urgent_cases_come_first(desk, engine, monkeypatch):
     # A customer who writes after an answer waits again, from that message only.
     await back("ANSWERED", 600)
     await say(ids["ANSWERED"], "Where is it?")
+    # The assistant answers a customer who comes back, so nobody has to.
     await say(ids["SILENT"], "Sorry, I was away")
+    (row,) = [i for i in (await inbox())["items"] if i["awb"] == "SILENT"]
+    assert row["attention"] is None and row["status"] == "AWAITING_INTENT"
+    # Asking for a person does need one.
+    await say(ids["SILENT"], "I want to talk to a person")
     found = {i["awb"]: i for i in (await inbox(view="attention"))["items"]}
     assert found["ANSWERED"]["attention"] == "unanswered"
     assert found["SILENT"]["attention"] == "waiting"

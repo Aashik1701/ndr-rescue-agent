@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { base, Failure, request, time } from "./api";
+import { base, ended, Failure, request, time, type Operator } from "./api";
+import { signedIn } from "./drafts";
 import { Logo } from "./Logo";
 
 const id = "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}";
@@ -87,7 +88,14 @@ function Login() {
     }
     wait(true);
     try {
-      await request(base, value, undefined, AbortSignal.timeout(10000));
+      const { operator } = await request<{ operator: Operator }>(
+        base,
+        value,
+        undefined,
+        AbortSignal.timeout(10000),
+      );
+      signedIn(operator.name);
+      sessionStorage.removeItem(ended);
       sessionStorage.setItem("ops", value);
       // Keep the case or list that this address asked for.
       location.replace(
@@ -122,6 +130,12 @@ function Login() {
           ? "For the delivery team. See every case, and take over a chat when a customer needs a person."
           : "For customers. Choose a new time, correct your address, pay online or return the order."}
       </p>
+      {ops && sessionStorage.getItem(ended) && (
+        <p className="ended" role="status">
+          <strong>Your desk session ended.</strong> Sign in again to continue
+          where you were. If you had an unsent reply, it is kept in this tab.
+        </p>
+      )}
       <form
         key={String(ops)}
         noValidate

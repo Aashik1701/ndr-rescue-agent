@@ -3,7 +3,6 @@ import {
   age,
   base,
   languages,
-  logout,
   reasons,
   statuses,
   when,
@@ -12,6 +11,7 @@ import {
   type Operator,
   type Shipment,
 } from "./api";
+import { dropDesk } from "./drafts";
 import { Logo } from "./Logo";
 import { Thread } from "./Thread";
 import { Queue } from "./Queue";
@@ -110,6 +110,13 @@ function Reach({ metrics: m }: { metrics: Inbox["metrics"] }) {
       })}
     </details>
   );
+}
+/** Leaving on purpose clears everything, because the next person may not be you. */
+function logout() {
+  dropDesk();
+  sessionStorage.removeItem("ops");
+  sessionStorage.removeItem("ops-search");
+  location.replace("/ops");
 }
 function reason(s: Shipment) {
   if (!s.attention) return when(s.updated);

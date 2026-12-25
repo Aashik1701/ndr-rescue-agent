@@ -117,10 +117,14 @@ export type Detail = Shipment & {
     slots: { id: string; text: string }[];
   }[];
 };
-export function logout() {
+/** Set when the service ended the session, so the sign-in page can say so. */
+export const ended = "ops-ended";
+/** The address and any unsent reply stay, so signing in again continues the work. */
+function expire() {
   sessionStorage.removeItem("ops");
   sessionStorage.removeItem("ops-search");
-  location.replace("/ops");
+  sessionStorage.setItem(ended, "1");
+  location.reload();
 }
 /** `status` is 0 when the service was never reached. */
 export class Failure extends Error {
@@ -150,7 +154,7 @@ export async function request<T>(
       "Connection interrupted. Check your network and try again.",
     );
   });
-  if (res.status === 401 && sessionStorage.getItem("ops")) logout();
+  if (res.status === 401 && sessionStorage.getItem("ops")) expire();
   if (!res.ok)
     throw new Failure(
       (await res.json().catch(() => null))?.detail || "Service unavailable",

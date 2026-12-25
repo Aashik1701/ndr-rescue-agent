@@ -57,6 +57,8 @@ class DeskAction(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     action: Literal["take", "release", "reply"]
     text: str | None = Field(default=None, min_length=1, max_length=1500)
+    # Who had the case on the screen where the button was pressed.
+    holder: str | None = Field(default=None, max_length=40)
 
 
 @ops.get("/conversations")
@@ -105,7 +107,12 @@ async def shipment(request: Request, chat: UUID, operator: Viewer):
 async def change(request: Request, chat: UUID, body: DeskAction, operator: Agent):
     try:
         await request.app.state.desk.act(
-            chat, body.action, body.text, body.submission, operator
+            chat,
+            body.action,
+            body.text,
+            body.submission,
+            operator,
+            **body.model_dump(include={"holder"}, exclude_unset=True),
         )
     except LookupError:
         raise HTTPException(404, "Conversation unavailable") from None

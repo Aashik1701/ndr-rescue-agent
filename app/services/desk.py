@@ -1,5 +1,6 @@
 import json
 from datetime import timedelta
+from types import EllipsisType
 from uuid import UUID
 
 from cryptography.fernet import InvalidToken
@@ -292,6 +293,12 @@ class Desk:
             )
             if not row:
                 raise LookupError
+            if not ops and (row["status"], row["outcome"]) == (
+                State.HANDOFF,
+                "no_reply",
+            ):
+                # The assistant still answers here, so do not promise a person.
+                row = {**row, "status": State.AWAITING_INTENT}
             items = select(events).where(events.c.conversation == row["id"])
             if not ops:
                 items = items.where(events.c.role.in_(("customer", "agent", "desk")))
@@ -393,6 +400,7 @@ class Desk:
         text: str | None,
         submission: UUID | None = None,
         operator: Operator = SHARED,
+        holder: str | None | EllipsisType = ...,
     ):
         svc = self.svc
         async with svc.engine.connect() as conn:
@@ -428,6 +436,16 @@ class Desk:
             # Only a lead may move or end somebody else's takeover.
             if other and (action == "reply" or not operator.can("lead")):
                 raise Conflict(f"{owner} is handling this conversation.")
+            # An old screen must not move or end a takeover it never showed.
+            holds = owner if session.human else None
+            if holder is not ... and holder != holds:
+                raise Conflict(
+                    "You already have this conversation."
+                    if holds == operator.name
+                    else f"This changed while you were looking. {holds} has it now."
+                    if holds
+                    else "This changed while you were looking. Nobody on the desk has it now."
+                )
             if action == "take" and other:
                 await svc.record(
                     conn,

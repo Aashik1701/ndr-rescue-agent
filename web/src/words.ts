@@ -69,7 +69,8 @@ export const words: Record<string, Words> = {
     resumed: "Our support team has left the chat. The assistant answers again.",
     desk: "You are chatting with our support team.",
     closed: "This chat is closed. Write here if you need help.",
-    stopped: "You have opted out. We will not message you again.",
+    stopped:
+      "You have opted out. We will not message this phone number again, about any parcel.",
     failed:
       "We could not check that this was sent. Draft saved. Press Send to try again.",
     offline: "Connection lost. Trying again.",
@@ -111,7 +112,8 @@ export const words: Record<string, Words> = {
     resumed: "Support team chat se chali gayi hai. Ab assistant jawab dega.",
     desk: "Aap support team se baat kar rahe hain.",
     closed: "Chat band hai. Madad chahiye to yahin likhein.",
-    stopped: "Messages band hain. Ab hum message nahi bhejenge.",
+    stopped:
+      "Messages band hain. Ab is phone number par kisi bhi parcel ka message nahi bhejenge.",
     failed:
       "Pata nahi chala ki message gaya ya nahi. Message yahin hai. Dobara bhejne ke liye button dabayein.",
     offline: "Connection nahi hai. Dobara koshish kar rahe hain.",
@@ -151,7 +153,7 @@ export const words: Record<string, Words> = {
     resumed: "सहायता टीम बातचीत से चली गई है। अब असिस्टेंट जवाब देगा।",
     desk: "आप हमारी सहायता टीम से बात कर रहे हैं।",
     closed: "यह बातचीत बंद है। मदद चाहिए तो यहीं लिखें।",
-    stopped: "संदेश बंद हैं। अब हम आपको संदेश नहीं भेजेंगे।",
+    stopped: "संदेश बंद हैं। अब इस फ़ोन नंबर पर किसी भी पार्सल का संदेश नहीं भेजेंगे।",
     failed:
       "पता नहीं चला कि संदेश गया या नहीं। आपका संदेश यहीं है। दोबारा भेजने के लिए बटन दबाएं।",
     offline: "कनेक्शन टूट गया। दोबारा कोशिश कर रहे हैं।",
@@ -192,7 +194,8 @@ export const words: Record<string, Words> = {
     resumed: "உதவிக் குழு உரையாடலிலிருந்து வெளியேறியது. இனி உதவியாளர் பதிலளிப்பார்.",
     desk: "எங்கள் உதவிக் குழுவுடன் பேசுகிறீர்கள்.",
     closed: "இந்த உரையாடல் முடிந்தது. உதவி தேவைப்பட்டால் இங்கே எழுதவும்.",
-    stopped: "செய்திகள் நிறுத்தப்பட்டன. இனி செய்தி அனுப்ப மாட்டோம்.",
+    stopped:
+      "செய்திகள் நிறுத்தப்பட்டன. இனி இந்த எண்ணுக்கு எந்தப் பார்சல் பற்றியும் செய்தி அனுப்ப மாட்டோம்.",
     failed:
       "செய்தி சென்றதா எனத் தெரியவில்லை. உங்கள் செய்தி இங்கேயே உள்ளது. மீண்டும் அனுப்ப பொத்தானை அழுத்தவும்.",
     offline: "இணைப்பு துண்டிக்கப்பட்டது. மீண்டும் முயற்சிக்கிறோம்.",

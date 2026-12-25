@@ -4,6 +4,18 @@ About 8 minutes. Everything uses sandbox data. No customer is contacted and no p
 
 Open <https://16-4-47-126.sslip.io> and use the judge token, which is shared privately. Locally, open <http://localhost:8000> and use the `OPS_TOKEN` from `.env`.
 
+## A way in for people who try it alone
+
+The home page needs a private chat link or a desk token, so give both with the submission. **Never put the token in this repository.**
+
+1. Make fresh customer chats: `uv run python -m scripts.demo_links https://16-4-47-126.sslip.io`. It prints six links in four languages. They need no sign-in.
+2. Give the judge token, which has the *agent* role.
+3. Give these steps: open the site, choose **Operations**, paste the token, pick a shipment, choose **Pilot inbox**, then **Open customer chat**.
+
+Each printed chat has its own test company, so **STOP** in one does not end another. These chats are not on the judge's desk. The shipments on the desk have their own phone numbers.
+
+A link keeps working after the reminder. If the customer writes late, the assistant answers, unless a person has taken the case. Anyone with a link can write in that chat, and its messages are deleted on the normal schedule.
+
 `tests/walkthrough.cjs` runs steps 1 to 5 in a private browser window.
 
 ## Script
@@ -18,7 +30,7 @@ Open <https://16-4-47-126.sslip.io> and use the judge token, which is shared pri
 | 6 | Open **Queue** | "Waiting, failed and uncertain requests. *Unknown* means there is no evidence. We never show it as zero" |
 | 7 | In another chat, write **STOP** | "It applies at once, to all of that customer's shipments. One acknowledgement, then silence" |
 
-The sandbox gives every created test shipment the same phone number, so do STOP last if you use created shipments.
+STOP covers a phone number, not one chat. The sandbox gives every created test shipment the same number and ignores any other, so created shipments in one tenant all stop together. A booking the TMS already accepted stays booked.
 
 **Correcting the wrong slot is not demonstrated.** The TMS API offers no change or cancel call, so the desk has to do it in the TMS itself.
 

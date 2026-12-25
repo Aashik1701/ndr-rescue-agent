@@ -2,6 +2,7 @@ import { useEffect, useState, useRef, useLayoutEffect } from "react";
 import {
   base,
   day,
+  Failure,
   languages,
   reasons,
   request,
@@ -39,6 +40,7 @@ const steps: Record<string, string> = {
   takeover: "Takeover",
   release: "Handed back",
   handoff: "Sent to the desk",
+  resume: "Customer came back",
   opt_out: "Opted out",
   recovery: "Recovery",
   review: "Reviewed",
@@ -159,6 +161,35 @@ function History({
     </div>
   );
 }
+/** Moving a colleague's case is allowed for a lead, but never by accident. */
+function Ask({ s, yes, no }: { s: Detail; yes: () => void; no: () => void }) {
+  const wrote = s.events
+    .filter((e) => e.role === "desk" && e.actor === s.owner)
+    .at(-1);
+  return (
+    <div
+      className="ask"
+      role="group"
+      aria-label={`Take this conversation from ${s.owner}`}
+      onKeyDown={(e) => e.key === "Escape" && no()}
+    >
+      <p>
+        <strong>{s.owner} is handling this conversation.</strong>{" "}
+        {wrote
+          ? `Their last reply was at ${time(wrote.at)}, ${day(wrote.at, "en-IN", false)}.`
+          : "They have not replied yet."}{" "}
+        If you take it, they cannot reply any more and may have a message half
+        written. The customer is not told. The move is recorded.
+      </p>
+      <button autoFocus onClick={no}>
+        Leave it with {s.owner}
+      </button>
+      <button className="primary" onClick={yes}>
+        Take it from {s.owner}
+      </button>
+    </div>
+  );
+}
 export function Thread({
   id,
   token,
@@ -181,10 +212,10 @@ export function Thread({
     true,
   );
   const [timeline, view] = useState(false);
-  const [draft, update] = useState(() => load(url, !token));
+  const [draft, update] = useState(() => load(url));
   const text = draft?.text ?? "";
   function keep(next: Draft) {
-    save(url, next, !token);
+    save(url, next);
     update(next);
     return next;
   }
@@ -214,16 +245,41 @@ export function Thread({
     draft?.after !== undefined &&
     s?.events.some(
       (e) =>
-        e.role === "customer" &&
+        e.role === (token ? "desk" : "customer") &&
+        (!token || e.actor === operator?.name) &&
         e.id > draft.after! &&
         e.text.trim() === draft.text.trim(),
     );
-  const over = missing || s?.cleared || s?.status === "OPTED_OUT";
+  const over = missing || s?.cleared || s?.purged || s?.status === "OPTED_OUT";
   useEffect(() => {
-    if (token || busy || !text || !(arrived || over)) return;
+    if (busy || !text || !(arrived || over)) return;
     edit("");
     fail("");
+    if (token && over)
+      tell(
+        "Your unsent reply was discarded. This customer cannot be written to.",
+      );
   }, [token, busy, text, arrived, over]);
+  // Tell the person who lost the case. Their reply box closes without a click.
+  const held = useRef("");
+  const holder = s?.owner ?? "";
+  useEffect(() => {
+    const before = held.current;
+    held.current = holder;
+    if (!token || !operator || before !== operator.name || !holder) return;
+    if (holder !== before) tell(`${holder} took this conversation from you.`);
+  }, [token, operator, holder]);
+  // The answer was lost, but the case shows that the button worked.
+  const tried = useRef("");
+  const settled =
+    tried.current === "take"
+      ? s?.status === "HUMAN" && holder === operator?.name
+      : tried.current === "release" && !!s && !holder && s.status !== "HUMAN";
+  useEffect(() => {
+    if (failure && settled) fail("");
+  }, [failure, settled]);
+  // The colleague named in the question. It closes if someone else gets the case.
+  const [asking, ask] = useState("");
   const w = words[(!token && s?.language) || "en"] ?? words.en;
   useEffect(() => {
     if (token || !s) return;
@@ -254,8 +310,10 @@ export function Thread({
     setBusy(true);
     fail("");
     tell("");
+    ask("");
+    tried.current = action;
     const sent =
-      !token && draft
+      draft && (!token || action === "reply")
         ? keep({ ...draft, after: draft.after ?? s?.events.at(-1)?.id ?? 0 })
         : draft;
     try {
@@ -267,6 +325,7 @@ export function Thread({
               action,
               submission: draft?.submission,
               text: action === "reply" ? text : undefined,
+              holder: s?.owner ?? null,
             }
           : {
               text,
@@ -283,10 +342,16 @@ export function Thread({
       changed?.();
     } catch (e) {
       refresh();
+      const why = e instanceof Error ? e.message : "The request failed.";
+      // Sending refused text again cannot help. It has to change first.
+      const refused = e instanceof Failure && e.status === 409;
       fail(
-        e instanceof Error
-          ? e.message
-          : "Check the conversation before retrying",
+        !token || action !== "reply"
+          ? why
+          : why +
+              (refused
+                ? " Your reply was not sent."
+                : " Draft saved. Retry with Send."),
       );
     } finally {
       setBusy(false);
@@ -384,7 +449,12 @@ export function Thread({
                 ref={control}
                 className="primary"
                 disabled={busy}
-                onClick={() => send(mine ? "release" : "take")}
+                aria-expanded={human && other ? asking === s.owner : undefined}
+                onClick={() =>
+                  human && other
+                    ? ask(s.owner!)
+                    : send(mine ? "release" : "take")
+                }
               >
                 {mine ? "Hand back" : "Take over"}
               </button>
@@ -417,6 +487,16 @@ export function Thread({
             {s.remote_opt_out === "rejected" &&
               " · Review in TMS. Keep messaging blocked."}
           </div>
+          {asking && asking === s.owner && !busy && (
+            <Ask
+              s={s}
+              yes={() => void send("take")}
+              no={() => {
+                ask("");
+                control.current?.focus();
+              }}
+            />
+          )}
           <Facts s={s} />
           <div className="tabs">
             {["Conversation", "Timeline"].map((tab, i) => (
@@ -473,8 +553,7 @@ export function Thread({
       {(failure || error) && (
         <div role="alert" className="feedback">
           {token
-            ? (failure || error) +
-              (failure && draft?.text ? " Draft saved. Retry with Send." : "")
+            ? failure || error
             : failure && draft?.text
               ? w.failed
               : w.offline}{" "}
@@ -489,32 +568,47 @@ export function Thread({
         (stopped && !token ? null : stopped || (token && !(mine && agent)) ? (
           <footer>
             {stopped
-              ? "Messaging stopped"
+              ? "Messaging stopped. An opt-out covers every parcel on that phone number"
               : closed
                 ? s.status === "RESOLVED"
                   ? "Resolved · If the customer writes again, the case opens for takeover"
                   : statuses[s.status]
                 : s.status === "HANDOFF"
-                  ? "Waiting for a team member"
+                  ? agent
+                    ? "The customer is waiting for a person · Take over to reply"
+                    : "Waiting for a team member"
                   : human
                     ? `${s.owner ?? "The desk"} is handling this conversation`
                     : agent
-                      ? "Assistant active · Take over to reply"
+                      ? "Assistant active · Take over to reply. The assistant then stops, and any change the customer has not agreed to is dropped."
                       : "Assistant active · Read only"}
+            {token && agent && text && (
+              <div className="unsent">
+                <strong>Your unsent reply</strong>
+                <p>{text}</p>
+                <button onClick={() => edit("")}>Discard</button>
+              </div>
+            )}
           </footer>
         ) : (
           <form
-            className={hint ? "hinted" : ""}
+            className={hint || token ? "hinted" : ""}
             onSubmit={(e) => {
               e.preventDefault();
               if (text.trim() && !busy) void send("reply");
             }}
           >
             {hint && <small id="hint">{w.format}</small>}
+            {token && (
+              <small id="hint">
+                You have this conversation. The assistant is paused until you
+                hand back.
+              </small>
+            )}
             <input
               ref={input}
               aria-label={w.message}
-              aria-describedby={hint ? "hint" : undefined}
+              aria-describedby={hint || token ? "hint" : undefined}
               placeholder={token ? "Reply as support…" : w.message}
               maxLength={1500}
               value={text}

@@ -86,3 +86,7 @@ Additional local checks on 22 December 2026 IST
 - The operator token for judges is shared privately, although the brief asks for test logins in the README. With it, anybody could answer customers as the desk.
 - An accepted webhook writes one fixed log line. Without it, polling would hide whether the TMS ever called.
 - GitHub runs the tests but does not release. That would need port 22 open to everyone, or a runner on the server that a stranger's pull request could use, because the repository is public. The accepted cost is one command by hand for each release. [How it works](deployment.md#automatic-tests).
+- **STOP keeps covering the whole phone number.** Limiting it to one chat would let us message somebody who asked us to stop. Demo chats are kept apart with one test tenant each instead.
+- **A landmark is optional.** The sandbox accepted an address without one and returned `"landmark": null` on 25 December 2026. A house number and a serviceable PIN are still needed.
+- **The city comes from the address when it ends with a well-known one.** The PIN check returns no city, so before this an address in Mumbai could keep the old city, Chennai. A town that is not on the list still keeps the old city, and the customer sees it before saying yes.
+- **A customer who writes after the reminder ran out is answered by the assistant**, unless a person has taken the case. Before this they got no reply until the desk handed the case back. The rule "one reminder, then the desk" is unchanged.
