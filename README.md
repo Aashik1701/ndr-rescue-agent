@@ -1,10 +1,19 @@
 # Dellivery NDR Rescue
 
+**Live: <https://16-4-47-126.sslip.io>** (sandbox data only, no sign-in needed to try the demo chat)
+
 An assistant that contacts customers after a failed cash-on-delivery attempt, in English, Hindi, Hinglish or Tamil.
 It agrees a new slot, a corrected address, online payment or a return, confirms it, and writes it to the TMS once.
 The desk sees every conversation, can explain every booking and can take over at any time.
 
-**Status, 25 December 2026:** live at <https://16-4-47-126.sslip.io> on sandbox data. Anyone can press **Start a demo chat** there, without signing in. Both evaluation hooks passed. **No real customers and no confirmed deliveries yet.** [What was checked](docs/deployment.md#public-checks)
+**Open it in this order:**
+
+1. **Customer side.** Choose **Try a demo chat**, pick a failure reason and a language, then press **Start a demo chat**. Reply as the customer: a new slot, a corrected address, paying online, a return, or STOP.
+2. **Operations.** Open the **Operations** tab on the same page and paste the desk token (the judge token, shared privately and never in this repository) to sign in.
+3. **What to look at.** Find the same parcel in the desk: its timeline, the confirmed action and the single write back to the TMS, then **Take over** and **Hand back** for human takeover, and **Metrics** for the figures.
+4. **One caveat.** The demo chat runs on its own throwaway parcel, so it never appears in the desk's 2,000-case sample. The filters, figures and takeover cases come from that sample.
+
+**Status, 25 December 2026:** both evaluation hooks passed against the hosted sandbox. **No real customers and no confirmed deliveries yet.** [What was checked](docs/deployment.md#public-checks)
 
 | Read | For |
 | --- | --- |
@@ -125,7 +134,7 @@ Only recognized delivery words from unresolved intent and scheduling turns are e
 
 ## Development
 
-Use uv with Python 3.12 and Node 22. The local test suite uses a fake TMS and a disposable PostgreSQL container on a random loopback port. Start Docker and ensure the image is cached first. The fixture only touches its own database.
+Use uv with Python 3.12 and Node 22. The local test suite uses a fake TMS and a disposable PostgreSQL container on a random loopback port. Start Docker and ensure the image is cached first. The fixture only touches its own database. The test command is `uv run pytest -q`; add `uv run ruff check app scripts tests` for lint.
 
 ```sh
 docker pull postgres:16-alpine
