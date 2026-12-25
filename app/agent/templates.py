@@ -1,3 +1,5 @@
+from datetime import date
+
 from app.config.brands import ACTIONS, policy_for
 
 OPENINGS = {
@@ -139,6 +141,79 @@ NATIVE = {
     "reminder": ("क्या अभी भी डिलीवरी चाहिए?", "இன்னும் டெலிவரி வேண்டுமா?"),
 }
 TEXT["reminder"] = ("Do you still need this delivery?", "Delivery abhi bhi chahiye?")
+
+
+# Every name here is also understood in a reply, so a customer can copy the date back.
+_ENGLISH = (
+    ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+    [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ],
+)
+_DATES = {
+    "en": _ENGLISH,
+    "hinglish": _ENGLISH,
+    "hi": (
+        ["सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार"],
+        [
+            "जनवरी",
+            "फरवरी",
+            "मार्च",
+            "अप्रैल",
+            "मई",
+            "जून",
+            "जुलाई",
+            "अगस्त",
+            "सितंबर",
+            "अक्टूबर",
+            "नवंबर",
+            "दिसंबर",
+        ],
+    ),
+    "ta": (
+        [
+            "திங்கட்கிழமை",
+            "செவ்வாய்க்கிழமை",
+            "புதன்கிழமை",
+            "வியாழக்கிழமை",
+            "வெள்ளிக்கிழமை",
+            "சனிக்கிழமை",
+            "ஞாயிற்றுக்கிழமை",
+        ],
+        [
+            "ஜனவரி",
+            "பிப்ரவரி",
+            "மார்ச்",
+            "ஏப்ரல்",
+            "மே",
+            "ஜூன்",
+            "ஜூலை",
+            "ஆகஸ்ட்",
+            "செப்டம்பர்",
+            "அக்டோபர்",
+            "நவம்பர்",
+            "டிசம்பர்",
+        ],
+    ),
+}
+
+
+def day_name(lang: str, day: str) -> str:
+    """ "2026-12-26" as "Saturday 26 December"."""
+    found = date.fromisoformat(day)
+    weekdays, months = _DATES[lang]
+    return f"{weekdays[found.weekday()]} {found.day} {months[found.month - 1]}"
 
 
 def say(lang: str, key: str) -> str:

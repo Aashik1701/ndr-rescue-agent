@@ -1025,6 +1025,10 @@ nav small::before {
   display: block;
   font-size: 17px;
 }
+.proposal .expired {
+  text-decoration: line-through;
+  color: #46525a;
+}
 .hinted {
   flex-wrap: wrap;
 }

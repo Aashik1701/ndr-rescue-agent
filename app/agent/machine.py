@@ -7,7 +7,7 @@ from enum import StrEnum
 from pydantic import BaseModel, Field
 
 from app.agent.slots import IST, available_slots
-from app.agent.templates import menu, say
+from app.agent.templates import day_name, menu, say
 from app.config.brands import DEFAULT, Policy
 from app.nlu import rules
 from app.nlu.model import Model
@@ -64,6 +64,9 @@ class Session(BaseModel):
             )
         return say(self.lang, key)
 
+    def day(self, day: str) -> str:
+        return day_name(self.lang, day)
+
     def restrict(self, policy: Policy):
         self.policy = policy
         self.lang = policy.language(self.lang)
@@ -94,7 +97,9 @@ class Session(BaseModel):
         self.state = State.AWAITING_CONFIRM
         detail = ""
         if self.action == "reattempt":
-            detail = f" · {self.fields['date']} · {self.text(self.fields['slot'])}"
+            detail = (
+                f" · {self.day(self.fields['date'])} · {self.text(self.fields['slot'])}"
+            )
         elif self.action == "address":
             detail = " · " + ", ".join(
                 self.fields[k] for k in ("line1", "landmark", "city", "pincode")
@@ -139,12 +144,16 @@ class Session(BaseModel):
         selected = self.fields.get("slot")
         if invalid:
             self.fields.clear()
-            return self.text("invalid") + " " + ", ".join(options)
+            return self.text("invalid") + " " + ", ".join(map(self.day, options))
         if chosen and chosen not in options:
             self.fields.pop("date", None)
-            return self.text("invalid") + " " + ", ".join(options)
+            return self.text("invalid") + " " + ", ".join(map(self.day, options))
         if not chosen:
-            return self.text("day" if selected else "ask") + " " + ", ".join(options)
+            return (
+                self.text("day" if selected else "ask")
+                + " "
+                + ", ".join(map(self.day, options))
+            )
         if selected not in options[chosen]:
             self.fields.pop("slot", None)
             return (

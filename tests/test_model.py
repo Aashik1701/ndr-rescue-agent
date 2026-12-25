@@ -89,7 +89,7 @@ async def test_private_payload_and_logs(caplog):
     assert all(secret not in captured[0] + caplog.text for secret in sensitive)
     assert "model-secret" not in caplog.text
     assert "Redacted" in caplog.text
-    assert "2026-12-23" in reply and "afternoon" in reply
+    assert "Wednesday 23 December" in reply and "afternoon" in reply
     assert c.state == State.AWAITING_CONFIRM
     assert c.model_tokens == 100 and c.model_cost_inr == Decimal(".025")
     await c.receive("yes", NOW, AsyncMock())

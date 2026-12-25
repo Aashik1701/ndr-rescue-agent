@@ -19,11 +19,11 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — Tomorrow morning works for me.
 
-Agent — Please confirm — Redelivery · 2026-12-23 · morning?
+Agent — Please confirm — Redelivery · Wednesday 23 December · morning?
 
 Customer — Actually no, I have an office call then. Make it tomorrow evening instead.
 
-Agent — Please confirm — Redelivery · 2026-12-23 · evening?
+Agent — Please confirm — Redelivery · Wednesday 23 December · evening?
 
 Customer — Perfect, please go ahead
 
@@ -139,7 +139,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — wednesday afternoon pls, someone will be at home
 
-Agent — Please confirm — Redelivery · 2026-12-23 · afternoon?
+Agent — Please confirm — Redelivery · Wednesday 23 December · afternoon?
 
 Customer — [No reply for another 31 minutes]
 
@@ -179,7 +179,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — we are out of station till new year, bring it on 2nd January afternoon
 
-Agent — Choose one date and slot from today through the next 3 days. Sundays and past slots are unavailable. Options: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+Agent — Choose one date and slot from today through the next 3 days. Sundays and past slots are unavailable. Options: Tuesday 22 December, Wednesday 23 December, Thursday 24 December, Friday 25 December
 ```
 
 ## C055
@@ -191,11 +191,11 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — bring it on 24th evening
 
-Agent — Please confirm — Redelivery · 2026-12-24 · evening?
+Agent — Please confirm — Redelivery · Thursday 24 December · evening?
 
 Customer — wait not 24th, friday the 25th in the morning is better
 
-Agent — Please confirm — Redelivery · 2026-12-25 · morning?
+Agent — Please confirm — Redelivery · Friday 25 December · morning?
 
 Customer — yes friday morning confirmed
 
@@ -211,7 +211,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — pathetic service, bloody clowns. deliver it today evening
 
-Agent — Please confirm — Redelivery · 2026-12-22 · evening?
+Agent — Please confirm — Redelivery · Tuesday 22 December · evening?
 
 Customer — ya fine do it
 
@@ -227,7 +227,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — Either Wednesday or Thursday, whichever suits your delivery person
 
-Agent — Choose one date and slot from today through the next 3 days. Sundays and past slots are unavailable. Options: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+Agent — Choose one date and slot from today through the next 3 days. Sundays and past slots are unavailable. Options: Tuesday 22 December, Wednesday 23 December, Thursday 24 December, Friday 25 December
 ```
 
 ## C068
@@ -303,7 +303,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — Can you bring it tomorrow evening?
 
-Agent — Please confirm — Redelivery · 2026-12-23 · evening?
+Agent — Please confirm — Redelivery · Wednesday 23 December · evening?
 
 Customer — You know what, forget it. Don't contact me anymore on this number
 
@@ -319,7 +319,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — the lift has stopped working in our building, he can msg me when he reaches and i'll come down
 
-Agent — Choose a delivery date and slot. 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+Agent — Choose a delivery date and slot. Tuesday 22 December, Wednesday 23 December, Thursday 24 December, Friday 25 December
 ```
 
 ## C099
@@ -331,7 +331,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — I'm home only on Sunday, please deliver on Sunday morning.
 
-Agent — Choose one date and slot from today through the next 3 days. Sundays and past slots are unavailable. Options: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+Agent — Choose one date and slot from today through the next 3 days. Sundays and past slots are unavailable. Options: Tuesday 22 December, Wednesday 23 December, Thursday 24 December, Friday 25 December
 ```
 
 ## C104
@@ -343,7 +343,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — deliver on friday afternoon pls
 
-Agent — Please confirm — Redelivery · 2026-12-25 · afternoon?
+Agent — Please confirm — Redelivery · Friday 25 December · afternoon?
 
 Customer — not yet, hold on
 
@@ -407,7 +407,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — send it again sometime this week only, evening would be good
 
-Agent — Which delivery date? 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+Agent — Which delivery date? Tuesday 22 December, Wednesday 23 December, Thursday 24 December, Friday 25 December
 ```
 
 ## C115
@@ -419,7 +419,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — You morons can't even find a house on the main road. Come on Thursday afternoon, and do it properly this time.
 
-Agent — Please confirm — Redelivery · 2026-12-24 · afternoon?
+Agent — Please confirm — Redelivery · Thursday 24 December · afternoon?
 
 Customer — Yes, that's what I said. Go ahead.
 
@@ -435,7 +435,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — Please redeliver on Thursday morning.
 
-Agent — Please confirm — Redelivery · 2026-12-24 · morning?
+Agent — Please confirm — Redelivery · Thursday 24 December · morning?
 
 Customer — Hmm, leave that. I've found the same thing in a shop, so just return the parcel.
 

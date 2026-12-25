@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from app.agent.machine import IST, Session, State
-from app.agent.templates import OPENINGS, opening
+from app.agent.templates import OPENINGS, day_name, opening
 from app.tms.contracts import Serviceability
 
 NOW = datetime(2026, 12, 22, 10, tzinfo=IST)
@@ -32,7 +32,7 @@ async def test_date_and_intent_precedence(text, offset, slot):
     assert c.state == State.AWAITING_CONFIRM
     assert c.fields["date"] == (NOW.date() + timedelta(days=offset)).isoformat()
     assert c.fields["slot"] == slot
-    assert c.fields["date"] in reply
+    assert day_name(c.lang, c.fields["date"]) in reply
 
 
 @pytest.mark.parametrize(
@@ -70,7 +70,7 @@ async def test_friday_invalid_dates(text):
     c = session()
     reply = await c.receive(text, datetime(2026, 12, 25, 10, tzinfo=IST), AsyncMock())
     assert c.state == State.AWAITING_DATE_SLOT
-    assert "2026-12-26" in reply and "2026-12-27" not in reply
+    assert "26 December" in reply and "27 December" not in reply
     assert "date" not in c.fields
 
 

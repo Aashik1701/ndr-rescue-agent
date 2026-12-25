@@ -32,7 +32,7 @@ A ✓ means fixed since the audit.
 | 2 ✓ | **A mistyped chat link shows raw code**, `{"detail":"Invalid request"}`. An unknown page shows `{"detail":"Not Found"}` | Seen | `main.py:135`, `main.py:162` | Entry |
 | 3 ✓ | **The inbox does not put urgent cases first.** It sorts by last update. A row does not say how long the customer has waited, although the database records it | Seen | `desk.py:148` | Queue |
 | 4 ✓ | **Refreshing the desk loses the open case and all filters.** Back leaves the desk, because the address never changes | Seen | `Desk.tsx:111` | Navigation |
-| 5 (part) | **Times follow the device, not India.** A New York browser showed 24 Dec, 08:54 pm for a message sent 25 Dec, 7:24 am IST. Slots are always IST, and nothing says so | Seen | `api.ts:149` | Reschedule, Detail |
+| 5 ✓ | **Times follow the device, not India.** A New York browser showed 24 Dec, 08:54 pm for a message sent 25 Dec, 7:24 am IST. Slots are always IST, and nothing says so | Seen | `api.ts:149` | Reschedule, Detail |
 | 6 | **When the desk session ends, a half-written reply is lost** and nothing explains the return to sign-in | Seen | `api.ts:77`, `Thread.tsx:160` | Takeover |
 | 7 | **The desk cannot see the shipment itself:** TMS status, booked slot, payment mode. It must be read from the event list | Code, and the API fields | `desk.py`, `detail` | Detail |
 | 8 ✓ | **Any crash or failed script leaves a blank page**, with no message or reload button | Seen | `main.tsx:175` | Conversation |
@@ -44,7 +44,7 @@ A ✓ means fixed since the audit.
 | 14 ✓ | A customer's unsent text is lost on refresh | Seen | `Thread.tsx:160` | Conversation |
 | 15 | Summary figures have no definitions or time window. The pilot API accepts dates and a brand, but the screen does not offer them | Code | `desk.py:91`, `Queue.tsx:186` | Metrics |
 | 16 ✓ | After asking for help, further messages get no sign that anyone has seen them. The line stays "Our delivery desk will reply here" | Seen | `Thread.tsx` | Help |
-| 17 | The assistant writes dates as `2026-12-26`. Changing this touches replies used in the evaluation | Seen | `machine.py`, `proposal` | Reschedule |
+| 17 ✓ | The assistant writes dates as `2026-12-26`. Changing this touches replies used in the evaluation | Seen | `machine.py`, `proposal` | Reschedule |
 
 ## Empty, loading and error states
 
@@ -78,7 +78,7 @@ Size is relative: S is a small change, M touches the API or several screens, L i
 
 **Recommended order:** entry, help, queue, navigation, then the rest as listed. Gaps 1 to 4 affect the most people.
 
-**Decide before the reschedule work:** should the assistant write "Saturday 26 December" instead of `2026-12-26`? It reads better, but the evaluated replies change.
+**Decided:** the assistant writes "Saturday 26 December" instead of `2026-12-26`. See [Reschedule](#reschedule-done).
 
 ## Entry and links, done
 
@@ -157,7 +157,7 @@ Tested in `refresh, back and links` in `tests/journeys.cjs` and `test_operations
 
 The unsent text keeps its submission ID, so sending it again after a refresh cannot repeat the message.
 
-Limits: unsent text can include an address, and it stays on the device until the tab closes. Desk drafts are still lost on refresh. The slot buttons do not say IST yet. The new line for a crashed page needs a native review in Hindi, Hinglish and Tamil. The page that never starts is in English only.
+Limits: unsent text can include an address, and it stays on the device until the tab closes. Desk drafts are still lost on refresh. The new line for a crashed page needs a native review in Hindi, Hinglish and Tamil. The page that never starts is in English only.
 
 Tested in `unsent text`, `page fails to load`, `times in India` and `customer connection loss` in `tests/journeys.cjs`, on this Mac only.
 
@@ -179,6 +179,22 @@ These already worked and now have their own tests:
 Limits: the current address is not shown, because the customer page does not receive it. The parts are not labelled. A page opened before this release does not send its position, so its yes works as before.
 
 Tested in `test_address.py`, and in `address card and old yes` in `tests/journeys.cjs`, on this Mac only.
+
+## Reschedule, done
+
+- **Readable dates.** The assistant writes "Saturday 26 December", and the same in Hindi and Tamil. The buttons fill the message box the same way. The TMS still gets the exact date.
+- **Copying a date back works.** Each written date is read back as the same day in all four languages, for a full year of start days, in `test_multilingual.py`.
+- **India time** is named on the slot buttons and on the card.
+- **A slot that passes while the customer decides** is crossed out. "Yes" is no longer offered, and the days still open are shown. The server checks again before it books, asks for another slot and never picks one itself.
+- **Two screens with different slots:** a yes only counts for the latest question, so one slot is booked, once.
+
+A lost TMS answer already showed "Request noted", not "booked". That did not change.
+
+**Evaluation after the change:** pilot cases 300/300, paraphrases 64/64, holdout 32/32, round 3 120/120 with language kept in 119 of 120 (C024 fails, as before). No writes in no-write cases. All of these cases were used for tuning before, so this shows that nothing broke. It is not proof on unseen messages. The grading does not look at how a date is written. The review transcripts were rebuilt with the new dates.
+
+Limits: slots are only named morning, afternoon and evening, because the TMS gives no exact hours. The Hindi and Tamil dates and the new "no longer available" line need a native review.
+
+Tested in `test_reschedule.py`, and in `slot that has passed` in `tests/journeys.cjs`, on this Mac only.
 
 ## Not checked
 

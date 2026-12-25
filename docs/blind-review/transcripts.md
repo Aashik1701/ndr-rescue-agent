@@ -114,7 +114,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 ऑनलाइन भुगतान करना चाहेंगे या डिलीवरी का नया दिन और समय चुनेंगे?
 
 Customer — வர்ற ஞாயிற்றுக்கிழமைதான் வீட்டுல இருப்பேன். அன்னிக்கு பார்சல் கொண்டு வாங்க.
-Agent — இன்று முதல் அடுத்த 3 நாட்களுக்குள் ஒரு தேதியையும் நேரத்தையும் தேர்வு செய்யவும். ஞாயிறு மற்றும் கடந்த நேரங்களைத் தேர்வு செய்ய முடியாது. விருப்பங்கள்: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+Agent — இன்று முதல் அடுத்த 3 நாட்களுக்குள் ஒரு தேதியையும் நேரத்தையும் தேர்வு செய்யவும். ஞாயிறு மற்றும் கடந்த நேரங்களைத் தேர்வு செய்ய முடியாது. விருப்பங்கள்: செவ்வாய்க்கிழமை 22 டிசம்பர், புதன்கிழமை 23 டிசம்பர், வியாழக்கிழமை 24 டிசம்பர், வெள்ளிக்கிழமை 25 டிசம்பர்
 ```
 
 ## R11
@@ -150,7 +150,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 ऑनलाइन भुगतान करना चाहेंगे या डिलीवरी का नया दिन और समय चुनेंगे?
 
 Customer — I was out when the rider came. Could you try again tomorrow afternoon?
-Agent — Please confirm — Redelivery · 2026-12-23 · afternoon?
+Agent — Please confirm — Redelivery · Wednesday 23 December · afternoon?
 
 Customer — Yes, please go ahead.
 Agent — Confirmed. Thank you!
@@ -275,7 +275,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 ऑनलाइन भुगतान करना चाहेंगे या डिलीवरी का नया दिन और समय चुनेंगे?
 
 Customer — இன்னிக்கு வீட்டுல யாரும் இல்லை. நாளைக்கு மதியம் மறுபடியும் பார்சல் கொண்டு வர முடியுமா?
-Agent — தயவுசெய்து உறுதி செய்யவும் — மீண்டும் டெலிவரி · 2026-12-23 · மதியம்?
+Agent — தயவுசெய்து உறுதி செய்யவும் — மீண்டும் டெலிவரி · புதன்கிழமை 23 டிசம்பர் · மதியம்?
 
 Customer — ஆமாம், நாளைக்கு மதியம் கொண்டு வாங்க.
 Agent — உறுதி செய்யப்பட்டது. நன்றி!
@@ -289,7 +289,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 ऑनलाइन भुगतान करना चाहेंगे या डिलीवरी का नया दिन और समय चुनेंगे?
 
 Customer — Could you bring it either tomorrow or the day after? I'm still figuring out which day I'll be home.
-Agent — Choose one date and slot from today through the next 3 days. Sundays and past slots are unavailable. Options: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+Agent — Choose one date and slot from today through the next 3 days. Sundays and past slots are unavailable. Options: Tuesday 22 December, Wednesday 23 December, Thursday 24 December, Friday 25 December
 ```
 
 ## R25
@@ -381,7 +381,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 ऑनलाइन भुगतान करना चाहेंगे या डिलीवरी का नया दिन और समय चुनेंगे?
 
 Customer — कल या परसों में से किसी दिन सामान ले आइए। अभी पक्का नहीं बता सकती कि किस दिन घर पर रहूँगी।
-Agent — आज से अगले 3 दिनों तक की एक तारीख और समय चुनें। रविवार और बीते हुए समय उपलब्ध नहीं हैं। विकल्प: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+Agent — आज से अगले 3 दिनों तक की एक तारीख और समय चुनें। रविवार और बीते हुए समय उपलब्ध नहीं हैं। विकल्प: मंगलवार 22 दिसंबर, बुधवार 23 दिसंबर, गुरुवार 24 दिसंबर, शुक्रवार 25 दिसंबर
 ```
 
 ## R32
@@ -392,7 +392,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 ऑनलाइन भुगतान करना चाहेंगे या डिलीवरी का नया दिन और समय चुनेंगे?
 
 Customer — Aaj office mein phas gaya tha, kal afternoon mein delivery dobara try kar lena please.
-Agent — Confirm karein — Dobara delivery · 2026-12-23 · dopahar?
+Agent — Confirm karein — Dobara delivery · Wednesday 23 December · dopahar?
 
 Customer — Haan ji, kal afternoon confirm hai.
 Agent — Confirm ho gaya. Shukriya!
@@ -478,7 +478,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 ऑनलाइन भुगतान करना चाहेंगे या डिलीवरी का नया दिन और समय चुनेंगे?
 
 Customer — Main trip pe hoon, 28 December 2026 ko hi parcel deliver karna please.
-Agent — Aaj se agle 3 din tak ek din aur slot chuniye. Sunday aur beete hue slot nahi milenge. Options: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+Agent — Aaj se agle 3 din tak ek din aur slot chuniye. Sunday aur beete hue slot nahi milenge. Options: Tuesday 22 December, Wednesday 23 December, Thursday 24 December, Friday 25 December
 ```
 
 ## R40
@@ -558,7 +558,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 ऑनलाइन भुगतान करना चाहेंगे या डिलीवरी का नया दिन और समय चुनेंगे?
 
 Customer — आज घर पर कोई नहीं था। कल दोपहर में फिर से सामान भिजवा दीजिए।
-Agent — कृपया पुष्टि करें — दोबारा डिलीवरी · 2026-12-23 · दोपहर?
+Agent — कृपया पुष्टि करें — दोबारा डिलीवरी · बुधवार 23 दिसंबर · दोपहर?
 
 Customer — हाँ, कल दोपहर ही ठीक है।
 Agent — पुष्टि हो गई। धन्यवाद!

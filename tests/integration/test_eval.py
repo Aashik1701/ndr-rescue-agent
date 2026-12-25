@@ -429,14 +429,18 @@ async def test_payment_and_return_require_localized_consent(
 async def test_restated_reattempt_after_restart(api, lang, message, consent):
     import json
 
-    from app.agent.templates import say
+    from app.agent.templates import day_name, say
 
     web, fake, restart = api
     chat = (await start(web))["conversation_id"]
     (proposal,) = await send(web, chat, message)
     assert all(
         s in proposal
-        for s in ("2026-12-23", say(lang, "confirm"), say(lang, "afternoon"))
+        for s in (
+            day_name(lang, "2026-12-23"),
+            say(lang, "confirm"),
+            say(lang, "afternoon"),
+        )
     )
     assert not any(r.method == "POST" for r in fake.requests)
     restart()
@@ -455,7 +459,7 @@ async def test_restated_reattempt_after_restart(api, lang, message, consent):
 async def test_stop_after_sunday_and_corrected_slot(api):
     web, fake, restart = api
     chat = (await start(web))["conversation_id"]
-    assert "2026-12-23" in (await send(web, chat, "ஞாயிற்றுக்கிழமை காலை"))[0]
+    assert "புதன்கிழமை 23 டிசம்பர்" in (await send(web, chat, "ஞாயிற்றுக்கிழமை காலை"))[0]
     await send(web, chat, "நாளைக்கு மதியம்")
     assert len(await send(web, chat, "STOP")) == 1
     restart()

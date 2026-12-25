@@ -19,6 +19,7 @@ type Words = {
   yes: string;
   no: string;
   check: string;
+  expired: string;
   change: string;
   noted: string;
   done: string;
@@ -57,6 +58,7 @@ export const words: Record<string, Words> = {
     yes: "Yes",
     no: "No",
     check: "Please check before you say yes",
+    expired: "This time is no longer available. Choose another one.",
     change: "Change day or time",
     noted: "Request noted. The delivery team has not confirmed it yet.",
     done: "The delivery team has accepted your request. If something is wrong, write here.",
@@ -96,6 +98,7 @@ export const words: Record<string, Words> = {
     yes: "Haan",
     no: "Nahi",
     check: "Haan bolne se pehle check karein",
+    expired: "Yeh time ab available nahi hai. Doosra time chunein.",
     change: "Din ya time badlein",
     noted: "Request note ho gayi. Delivery team ne abhi confirm nahi kiya.",
     done: "Delivery team ne request maan li hai. Kuch galat ho to yahin likhein.",
@@ -137,6 +140,7 @@ export const words: Record<string, Words> = {
     yes: "हाँ",
     no: "नहीं",
     check: "हाँ कहने से पहले जांच लें",
+    expired: "यह समय अब उपलब्ध नहीं है। दूसरा समय चुनें।",
     change: "दिन या समय बदलें",
     noted: "अनुरोध दर्ज है। डिलीवरी टीम ने अभी पुष्टि नहीं की है।",
     done: "डिलीवरी टीम ने अनुरोध स्वीकार कर लिया है। कुछ गलत हो तो यहीं लिखें।",
@@ -176,6 +180,7 @@ export const words: Record<string, Words> = {
     yes: "ஆம்",
     no: "இல்லை",
     check: "ஆம் என்று சொல்வதற்கு முன் சரிபார்க்கவும்",
+    expired: "இந்த நேரம் இப்போது கிடைக்காது. வேறு நேரத்தைத் தேர்ந்தெடுக்கவும்.",
     change: "நாள் அல்லது நேரத்தை மாற்றவும்",
     noted: "கோரிக்கை பதிவாகியுள்ளது. டெலிவரி குழு இன்னும் உறுதி செய்யவில்லை.",
     done: "டெலிவரி குழு கோரிக்கையை ஏற்றுக்கொண்டது. ஏதேனும் தவறு இருந்தால் இங்கே எழுதவும்.",

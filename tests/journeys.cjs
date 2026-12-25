@@ -146,8 +146,12 @@ async function pickSlot(page, lang, day = 1) {
   await days.nth(day).click();
   await exact(page, words[lang][3]).click();
   const text = await page.getByRole("textbox").inputValue();
-  assert.match(text, /^\d{4}-\d\d-\d\d /);
-  return { date: text.slice(0, 10), label };
+  const { options } = await page.evaluate(async () =>
+    (await fetch("/api" + location.pathname)).json(),
+  );
+  // People read a named day. The TMS still gets the exact date.
+  assert.equal(text, `${options[day].text} ${words[lang][3]}`);
+  return { date: options[day].date, label };
 }
 async function agree(page, lang) {
   await exact(page, words[lang][2]).click();
@@ -189,6 +193,9 @@ async function journey(lang, action, size) {
       const shown = await page.locator(".proposal strong").innerText();
       const day = String(Number(date.slice(8)));
       assert(shown.includes(day) && shown.includes(words[lang][3]), shown);
+      assert(shown.endsWith("(IST)"), shown);
+      const asked = await page.locator("article").last().innerText();
+      assert(!/\d{4}-\d\d/.test(asked) && asked.includes(` ${day} `), asked);
     }
     if (action === "address") {
       const card = page.locator(".proposal strong");
@@ -260,10 +267,9 @@ async function language() {
   await exact(page, "Yes").waitFor();
   await page.getByLabel("Language").selectOption("hi");
   await exact(page, "हाँ").waitFor();
-  assert.match(
-    await page.locator("article").last().innerText(),
-    new RegExp(date),
-  );
+  const repeated = await page.locator("article").last().innerText();
+  assert(repeated.includes(` ${Number(date.slice(8))} `), repeated);
+  assert.match(repeated, /वार \d+ \S+ · /);
   assert.equal((await writes("switch")).length, 0);
   await agree(page, "hi");
   await page.locator(".state-line").filter({ hasText: done }).waitFor();
@@ -515,6 +521,27 @@ async function addressCard() {
   await close(page);
 }
 
+async function expiredSlot() {
+  const page = await customer("expired", "small");
+  await pickSlot(page, "en", 0);
+  await say(page, null);
+  await exact(page, "Yes").waitFor();
+  // The offered day passes while the customer is still deciding.
+  await page.route("**/api/chat/*", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    const json = await response.json();
+    json.options.shift();
+    await route.fulfill({ response, json });
+  });
+  await page.getByText("This time is no longer available").waitFor();
+  assert.equal(await exact(page, "Yes").count(), 0);
+  await page.getByText("Choose a day · IST").waitFor();
+  await scan(page, "chat-expired-slot");
+  if (mock) assert.equal((await writes("expired")).length, 0);
+  await close(page);
+}
+
 async function book(name) {
   const page = await customer(name);
   const { date } = await pickSlot(page, "en");
@@ -606,8 +633,9 @@ async function wrongReschedule(name) {
   );
   const change = await line("Agreed change");
   assert(change.includes(spoken) && change.includes("evening"), change);
-  assert((await line("We proposed")).includes(date));
-  assert((await line("Customer asked")).includes(date));
+  const written = spoken.replace(",", "");
+  assert((await line("We proposed")).includes(written));
+  assert((await line("Customer asked")).includes(written));
   assert((await line("Customer replied")).startsWith(words[lang][2]));
   assert.match(await line("TMS answer"), /confirmed/);
   await agreed.getByText(/The customer wrote 1 more message/).waitFor();
@@ -1164,6 +1192,7 @@ async function main() {
       ["refresh, back and links", place],
       ["unsent text", drafts],
       ["address card and old yes", addressCard],
+      ["slot that has passed", expiredSlot],
       ["page fails to load", broken],
       ["times in India", indiaTime],
       ["filters, empty, paging, offline", filters],

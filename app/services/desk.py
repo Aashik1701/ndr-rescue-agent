@@ -5,7 +5,7 @@ from sqlalchemy import case, func, or_, select, true, update
 
 from app.agent.machine import Session, State
 from app.agent.slots import available_slots
-from app.agent.templates import say
+from app.agent.templates import day_name, say
 from app.config.brands import policy_for
 from app.config.operators import SHARED, Operator
 from app.nlu.rules import FINANCE
@@ -324,6 +324,7 @@ class Desk:
             extra["options"] = [
                 {
                     "date": day,
+                    "text": day_name(session.lang, day),
                     "slots": [{"id": s, "text": say(session.lang, s)} for s in slots],
                 }
                 for day, slots in available_slots(self.svc.clock()).items()

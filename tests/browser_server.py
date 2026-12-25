@@ -133,6 +133,7 @@ async def main(url, mode, port):
             "place",
             "draft",
             "address",
+            "expired",
         ):
             number += 1
             cases[name] = f"X{number:03}{name.upper()}"

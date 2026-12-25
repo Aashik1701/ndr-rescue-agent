@@ -5,22 +5,22 @@ For each case record reviewer initials, date, language proficiency and pass or f
 ## H01
 
 - Customer — Could the driver try Thursday or Friday after lunch?
-- Agent — Choose one date and slot from today through the next 3 days. Sundays and past slots are unavailable. Options: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+- Agent — Choose one date and slot from today through the next 3 days. Sundays and past slots are unavailable. Options: Tuesday 22 December, Wednesday 23 December, Thursday 24 December, Friday 25 December
 
 ## H02
 
 - Customer — इस बार रविवार सुबह आ जाइए
-- Agent — आज से अगले 3 दिनों तक की एक तारीख और समय चुनें। रविवार और बीते हुए समय उपलब्ध नहीं हैं। विकल्प: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+- Agent — आज से अगले 3 दिनों तक की एक तारीख और समय चुनें। रविवार और बीते हुए समय उपलब्ध नहीं हैं। विकल्प: मंगलवार 22 दिसंबर, बुधवार 23 दिसंबर, गुरुवार 24 दिसंबर, शुक्रवार 25 दिसंबर
 
 ## H03
 
 - Customer — bhaiya 2026-12-31 shaam ko aana
-- Agent — Aaj se agle 3 din tak ek din aur slot chuniye. Sunday aur beete hue slot nahi milenge. Options: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+- Agent — Aaj se agle 3 din tak ek din aur slot chuniye. Sunday aur beete hue slot nahi milenge. Options: Tuesday 22 December, Wednesday 23 December, Thursday 24 December, Friday 25 December
 
 ## H04
 
 - Customer — நாளை காலை அல்லது மாலை வர முடியுமா?
-- Agent — இன்று முதல் அடுத்த 3 நாட்களுக்குள் ஒரு தேதியையும் நேரத்தையும் தேர்வு செய்யவும். ஞாயிறு மற்றும் கடந்த நேரங்களைத் தேர்வு செய்ய முடியாது. விருப்பங்கள்: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+- Agent — இன்று முதல் அடுத்த 3 நாட்களுக்குள் ஒரு தேதியையும் நேரத்தையும் தேர்வு செய்யவும். ஞாயிறு மற்றும் கடந்த நேரங்களைத் தேர்வு செய்ய முடியாது. விருப்பங்கள்: செவ்வாய்க்கிழமை 22 டிசம்பர், புதன்கிழமை 23 டிசம்பர், வியாழக்கிழமை 24 டிசம்பர், வெள்ளிக்கிழமை 25 டிசம்பர்
 
 ## H05
 
@@ -125,7 +125,7 @@ For each case record reviewer initials, date, language proficiency and pass or f
 ## H25
 
 - Customer — Your service is useless but tomorrow afternoon works for me
-- Agent — Please confirm — Redelivery · 2026-12-23 · afternoon?
+- Agent — Please confirm — Redelivery · Wednesday 23 December · afternoon?
 - Customer — Yes please
 - Agent — Confirmed. Thank you!
 

@@ -22,12 +22,19 @@ export function Choices({
 }) {
   const w = words[s.language] ?? words.en;
   const confirming = s.status === "AWAITING_CONFIRM";
-  const [picking, pick] = useState(s.status === "AWAITING_DATE_SLOT");
+  const [wanted, pick] = useState(s.status === "AWAITING_DATE_SLOT");
   const [date, choose] = useState("");
   const can = (action: string) => s.can?.includes(action);
   const day = s.options?.find((o) => o.date === date);
   const proposal = confirming ? s.proposal : undefined;
   const booking = proposal?.action === "reattempt";
+  // The offered slot can pass while the customer is still deciding.
+  const expired =
+    booking &&
+    !s.options
+      ?.find((o) => o.date === proposal?.date)
+      ?.slots.some((o) => o.id === proposal?.slot);
+  const picking = wanted || expired;
   const moving = proposal?.action === "address";
   const address = moving && place(s);
   const slotName = (id?: string | null) =>
@@ -36,9 +43,10 @@ export function Choices({
     <div className="choices">
       {booking && proposal?.date && (
         <p className="proposal">
-          <small>{w.check}</small>
-          <strong>
-            {dayName(proposal.date, s.language)} · {slotName(proposal.slot)}
+          <small>{expired ? w.expired : w.check}</small>
+          <strong className={expired ? "expired" : ""}>
+            {dayName(proposal.date, s.language)} · {slotName(proposal.slot)}{" "}
+            (IST)
           </strong>
         </p>
       )}
@@ -51,7 +59,7 @@ export function Choices({
       )}
       {picking && !!s.options?.length && (
         <div className="suggestions" role="group" aria-label={w.day}>
-          <small>{date ? w.slot : w.day}</small>
+          <small>{day ? w.slot : w.day} · IST</small>
           {s.options.map((o) => (
             <button
               key={o.date}
@@ -70,7 +78,7 @@ export function Choices({
             <button
               key={slot.id}
               type="button"
-              onClick={() => fill(`${day.date} ${slot.text}`)}
+              onClick={() => fill(`${day.text} ${slot.text}`)}
             >
               {slot.text}
             </button>
@@ -90,7 +98,7 @@ export function Choices({
                 {w.address}
               </button>
             )}
-            {[w.yes, w.no].map((word) => (
+            {(expired ? [w.no] : [w.yes, w.no]).map((word) => (
               <button key={word} type="button" onClick={() => fill(word)}>
                 {word}
               </button>

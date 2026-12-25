@@ -35,7 +35,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — dimag hai ki nahi tum logo me? bekaar log. kal shaam ko parcel leke aao
 
-Agent — Confirm karein — Dobara delivery · 2026-12-23 · shaam?
+Agent — Confirm karein — Dobara delivery · Wednesday 23 December · shaam?
 
 Customer — haan thik hai, kal shaam pakka
 
@@ -51,7 +51,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — kal ya parso kabhi bhi bhej do, dono din ghar pe hu
 
-Agent — Aaj se agle 3 din tak ek din aur slot chuniye. Sunday aur beete hue slot nahi milenge. Options: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+Agent — Aaj se agle 3 din tak ek din aur slot chuniye. Sunday aur beete hue slot nahi milenge. Options: Tuesday 22 December, Wednesday 23 December, Thursday 24 December, Friday 25 December
 ```
 
 ## C021
@@ -87,7 +87,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — aaj dopahar ko delivery kar do
 
-Agent — Confirm karein — Dobara delivery · 2026-12-22 · dopahar?
+Agent — Confirm karein — Dobara delivery · Tuesday 22 December · dopahar?
 
 Customer — nahi abhi nahi, thoda wait karo
 
@@ -115,7 +115,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — Main trip pe hoon, 28 December ko evening mein deliver karwa dijiye please
 
-Agent — Aaj se agle 3 din tak ek din aur slot chuniye. Sunday aur beete hue slot nahi milenge. Options: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+Agent — Aaj se agle 3 din tak ek din aur slot chuniye. Sunday aur beete hue slot nahi milenge. Options: Tuesday 22 December, Wednesday 23 December, Thursday 24 December, Friday 25 December
 ```
 
 ## C041
@@ -163,7 +163,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — sunday ko afternoon me aa jao, baaki din office rehta hai
 
-Agent — Aaj se agle 3 din tak ek din aur slot chuniye. Sunday aur beete hue slot nahi milenge. Options: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+Agent — Aaj se agle 3 din tak ek din aur slot chuniye. Sunday aur beete hue slot nahi milenge. Options: Tuesday 22 December, Wednesday 23 December, Thursday 24 December, Friday 25 December
 ```
 
 ## C049
@@ -175,7 +175,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — Ekdum third class company ho aap log, gadhe hire kiye hain kya. Friday afternoon ko delivery karo.
 
-Agent — Confirm karein — Dobara delivery · 2026-12-25 · dopahar?
+Agent — Confirm karein — Dobara delivery · Friday 25 December · dopahar?
 
 Customer — Ji haan, kar dijiye
 
@@ -203,7 +203,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — aaj evening mein delivery kara do
 
-Agent — Confirm karein — Dobara delivery · 2026-12-22 · shaam?
+Agent — Confirm karein — Dobara delivery · Tuesday 22 December · shaam?
 
 Customer — chhodo yaar, ab mujhe msg karna hi band karo, kabhi mat karna
 
@@ -235,7 +235,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — Kal bhej dena, matlab Friday ko, morning mein
 
-Agent — Aaj se agle 3 din tak ek din aur slot chuniye. Sunday aur beete hue slot nahi milenge. Options: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+Agent — Aaj se agle 3 din tak ek din aur slot chuniye. Sunday aur beete hue slot nahi milenge. Options: Tuesday 22 December, Wednesday 23 December, Thursday 24 December, Friday 25 December
 ```
 
 ## C062
@@ -251,7 +251,7 @@ Agent — Confirm karein — Order wapas bhejein?
 
 Customer — ruko ruko, return nahi karna. kal morning me deliver kar do, le lunga
 
-Agent — Confirm karein — Dobara delivery · 2026-12-23 · subah?
+Agent — Confirm karein — Dobara delivery · Wednesday 23 December · subah?
 
 Customer — haan bhai pakka, bhej do
 
@@ -291,11 +291,11 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — friday evening ko bhej do
 
-Agent — Confirm karein — Dobara delivery · 2026-12-25 · shaam?
+Agent — Confirm karein — Dobara delivery · Friday 25 December · shaam?
 
 Customer — nahi yaar friday nahi, thursday kar do, same evening time
 
-Agent — Confirm karein — Dobara delivery · 2026-12-24 · shaam?
+Agent — Confirm karein — Dobara delivery · Thursday 24 December · shaam?
 
 Customer — haan done
 
@@ -375,11 +375,11 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — Kal subah delivery ho sakti hai kya?
 
-Agent — Confirm karein — Dobara delivery · 2026-12-23 · subah?
+Agent — Confirm karein — Dobara delivery · Wednesday 23 December · subah?
 
 Customer — Sorry, subah meeting aa gayi. Kal dopahar mein bhej dijiye.
 
-Agent — Confirm karein — Dobara delivery · 2026-12-23 · dopahar?
+Agent — Confirm karein — Dobara delivery · Wednesday 23 December · dopahar?
 
 Customer — Ji perfect, wahi rakhiye
 
@@ -411,7 +411,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — Thursday afternoon ko redelivery karwa dijiye
 
-Agent — Confirm karein — Dobara delivery · 2026-12-24 · dopahar?
+Agent — Confirm karein — Dobara delivery · Thursday 24 December · dopahar?
 
 Customer — Actually cash nahi hai mere paas, woh chhodiye, isko prepaid mein switch kar dijiye.
 

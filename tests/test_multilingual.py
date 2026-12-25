@@ -1,10 +1,11 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from unittest.mock import AsyncMock
 
 import pytest
 
 from app.agent.machine import IST, Session, State
-from app.agent.templates import OPENINGS, TEXT, opening, say
+from app.agent.templates import OPENINGS, TEXT, day_name, opening, say
+from app.nlu import rules
 from app.tms.contracts import Serviceability
 
 NOW = datetime(2026, 12, 22, 10, tzinfo=IST)
@@ -515,7 +516,8 @@ async def test_unavailable_day_never_shifts_or_executes(lang, message):
     now = NOW.replace(day=25)
     reply = await c.receive(message, now, AsyncMock())
     assert reply.startswith(say(lang, "invalid"))
-    assert "2026-12-27" not in reply and "2026-12-26" in reply and "2026-12-28" in reply
+    offered = [day_name(lang, f"2026-12-{day}") for day in (25, 26, 27, 28, 29)]
+    assert [d in reply for d in offered] == [True, True, False, True, False]
     assert c.state == State.AWAITING_DATE_SLOT and "date" not in c.fields
     await c.receive("yes", now, AsyncMock())
     assert c.state != State.EXECUTING
@@ -589,7 +591,7 @@ async def test_repeated_relative_date_after_midnight_needs_new_confirmation():
     reply = await c.receive(
         "Yes, tomorrow afternoon please", NOW.replace(day=23), AsyncMock()
     )
-    assert c.state == State.AWAITING_CONFIRM and "2026-12-24" in reply
+    assert c.state == State.AWAITING_CONFIRM and "Thursday 24 December" in reply
 
 
 @pytest.mark.parametrize(
@@ -838,3 +840,23 @@ async def test_changed_restated_slot_needs_new_consent(message, slot):
     assert say(c.lang, "confirm") in reply and say(c.lang, slot) in reply
     await c.receive("yes", NOW, AsyncMock())
     assert c.state == State.EXECUTING and c.fields["slot"] == slot
+
+
+@pytest.mark.parametrize("lang", ["en", "hinglish", "hi", "ta"])
+def test_every_written_date_is_understood_back(lang):
+    """A customer may copy the date from a message. It must mean the same day."""
+    for offset in range(370):
+        today = NOW.date() + timedelta(days=offset)
+        for ahead in range(4):
+            day = today + timedelta(days=ahead)
+            text = f"{day_name(lang, day.isoformat())} {say(lang, 'evening')}".lower()
+            assert rules.schedule(text, today) == (day, "evening"), text
+
+
+def test_written_dates():
+    assert [day_name(x, "2026-12-26") for x in ("en", "hinglish", "hi", "ta")] == [
+        "Saturday 26 December",
+        "Saturday 26 December",
+        "शनिवार 26 दिसंबर",
+        "சனிக்கிழமை 26 டிசம்பர்",
+    ]

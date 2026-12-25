@@ -51,7 +51,8 @@ async def test_language_repeats_the_open_proposal(desk):  # noqa: F811
     }
     case = (await choose(web, chat, "hi")).json()
     assert case["status"] == "AWAITING_CONFIRM"
-    assert option["date"] in roles(case, "agent")[-1]
+    assert option["text"] not in roles(case, "agent")[-1]
+    assert case["options"][-1]["text"] in roles(case, "agent")[-1]
     assert case["options"][-1]["slots"][-1] == {"id": "evening", "text": "शाम"}
     assert not fake.applied
     await say(web, chat, "हाँ")
@@ -108,7 +109,8 @@ async def test_every_offered_slot_is_understood(desk, lang):  # noqa: F811
     case = (await choose(web, chat, lang)).json()
     day = case["options"][-1]
     for slot in day["slots"]:
-        case = await say(web, chat, f"{day['date']} {slot['text']}")
+        case = await say(web, chat, f"{day['text']} {slot['text']}")
+        assert case["proposal"]["date"] == day["date"]
         assert case["proposal"]["slot"] == slot["id"]
         assert case["language"] == lang
     assert not fake.applied

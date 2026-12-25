@@ -86,7 +86,11 @@ export type Detail = Shipment & {
   languages?: string[];
   can?: string[];
   proposal?: { action: string; date: string | null; slot: string | null };
-  options?: { date: string; slots: { id: string; text: string }[] }[];
+  options?: {
+    date: string;
+    text: string;
+    slots: { id: string; text: string }[];
+  }[];
 };
 export function logout() {
   sessionStorage.removeItem("ops");
