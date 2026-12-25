@@ -3,12 +3,13 @@
 import json
 
 from cryptography.fernet import InvalidToken
-from sqlalchemy import and_, case, func, or_, select, update
+from sqlalchemy import and_, func, or_, select, update
 
 from app.agent.machine import State
 from app.config.operators import SHARED, Operator
 from app.services.conversations import Conversations, chats
 from app.services.desk import Conflict
+from app.services.outbox import UNREAD, pending, sent, state
 from app.services.outbox import table as rows
 from app.tms.client import applied
 from app.tms.limit import Priority
@@ -18,23 +19,6 @@ STUCK_WRITE = 300
 STALE_WORKER = 60
 OLD_HANDOFF = 1800
 
-# Closed without asking the TMS whether an earlier request had landed.
-UNREAD = ("CONTACT_OPTED_OUT", "BRAND_ACTION_DISABLED")
-pending = rows.c.status == "pending"
-sent = rows.c.sent_at.is_not(None)
-state = case(
-    (pending & (rows.c.error == "DECRYPTION_FAILED"), "blocked"),
-    # A first request refused with 429 was not processed.
-    (
-        pending & (rows.c.error == "RATE_LIMIT") & (rows.c.attempts <= 1),
-        "retrying",
-    ),
-    (pending & sent, "uncertain"),
-    (pending & (rows.c.attempts > 0), "retrying"),
-    (pending, "queued"),
-    (sent & rows.c.error.in_(UNREAD), "uncertain"),
-    else_="failed",
-)
 # STOP cancelling a write that never left is the intended result, not a failure.
 attention = or_(
     pending,

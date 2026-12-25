@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from weakref import WeakValueDictionary
 
 from cryptography.fernet import Fernet, InvalidToken
-from sqlalchemy import func, select, update
+from sqlalchemy import case, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
@@ -25,6 +25,24 @@ from app.tms.limit import Priority
 
 table = OutboxRow.__table__
 log = logging.getLogger(__name__)
+
+# Closed without asking the TMS whether an earlier request had landed.
+UNREAD = ("CONTACT_OPTED_OUT", "BRAND_ACTION_DISABLED")
+pending = table.c.status == "pending"
+sent = table.c.sent_at.is_not(None)
+state = case(
+    (pending & (table.c.error == "DECRYPTION_FAILED"), "blocked"),
+    # A first request refused with 429 was not processed.
+    (
+        pending & (table.c.error == "RATE_LIMIT") & (table.c.attempts <= 1),
+        "retrying",
+    ),
+    (pending & sent, "uncertain"),
+    (pending & (table.c.attempts > 0), "retrying"),
+    (pending, "queued"),
+    (sent & table.c.error.in_(UNREAD), "uncertain"),
+    else_="failed",
+)
 
 
 @dataclass(frozen=True)

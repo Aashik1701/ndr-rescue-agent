@@ -34,7 +34,7 @@ A ✓ means fixed since the audit.
 | 4 ✓ | **Refreshing the desk loses the open case and all filters.** Back leaves the desk, because the address never changes | Seen | `Desk.tsx:111` | Navigation |
 | 5 ✓ | **Times follow the device, not India.** A New York browser showed 24 Dec, 08:54 pm for a message sent 25 Dec, 7:24 am IST. Slots are always IST, and nothing says so | Seen | `api.ts:149` | Reschedule, Detail |
 | 6 | **When the desk session ends, a half-written reply is lost** and nothing explains the return to sign-in | Seen | `api.ts:77`, `Thread.tsx:160` | Takeover |
-| 7 | **The desk cannot see the shipment itself:** TMS status, booked slot, payment mode. It must be read from the event list | Code, and the API fields | `desk.py`, `detail` | Detail |
+| 7 ✓ | **The desk cannot see the shipment itself:** TMS status, booked slot, payment mode. It must be read from the event list | Code, and the API fields | `desk.py`, `detail` | Detail |
 | 8 ✓ | **Any crash or failed script leaves a blank page**, with no message or reload button | Seen | `main.tsx:175` | Conversation |
 | 9 ✓ | Address confirmation is one long sentence. A new slot gets a clear summary card | Seen | `desk.py:214` | Address |
 | 10 ✓ | The same sign-in message covers a wrong token and no connection | Seen | `main.tsx:149` | Entry |
@@ -195,6 +195,30 @@ A lost TMS answer already showed "Request noted", not "booked". That did not cha
 Limits: slots are only named morning, afternoon and evening, because the TMS gives no exact hours. The Hindi and Tamil dates and the new "no longer available" line need a native review.
 
 Tested in `test_reschedule.py`, and in `slot that has passed` in `tests/journeys.cjs`, on this Mac only.
+
+## Detail, done
+
+Each case now has a "Shipment" panel. Closed, it shows the newest change and its state. Open, it shows when and why the delivery failed, the new slot, the payment type, whether it was delivered, and every change we asked the TMS to make.
+
+| State | Meaning |
+| --- | --- |
+| Queued, Retrying | Not accepted by the TMS yet. It sends by itself |
+| Uncertain | It was sent and we do not know if it landed. If a lead checked, the finding is shown |
+| Confirmed | The TMS showed the change back to us |
+| Rejected | The TMS did not accept it, or it can no longer be sent |
+| Cancelled | A STOP or a brand rule ended it before it was sent |
+| Blocked | The stored request cannot be read |
+
+These are the same states as in the Queue view. The timeline now says "Confirmed by the TMS", "Not confirmed yet" or "Not accepted by the TMS" instead of raw codes.
+
+- **Our records only.** Opening a case never calls the TMS. The panel says when the TMS last answered, and that the shipment may have changed since.
+- **Unknown stays unknown.** A booking is never shown as a delivery. A payment link is never shown as paid.
+- **No new personal data.** The panel has no name, phone or address. All three roles see the same facts. The customer's page gets none of this.
+- **Partial data** says "Not recorded", for example after scheduled deletion.
+
+Limits: the live TMS status is not shown, because we do not store it. The payment type is from the day the delivery failed. A STOP sent from the customer's other parcel is shown in the line above the panel, not in it.
+
+Tested in `test_detail.py`, and in the `wrong reschedule`, `TMS outage` and `layouts` journeys, on this Mac only.
 
 ## Not checked
 

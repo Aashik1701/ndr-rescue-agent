@@ -1,6 +1,8 @@
+import json
 from datetime import timedelta
 from uuid import UUID
 
+from cryptography.fernet import InvalidToken
 from sqlalchemy import case, func, or_, select, true, update
 
 from app.agent.machine import Session, State
@@ -11,6 +13,7 @@ from app.config.operators import SHARED, Operator
 from app.nlu.rules import FINANCE
 from app.services.channel import stage_metrics
 from app.services.conversations import Conversations, chats, events, operations
+from app.services.outbox import UNREAD, sent, state
 
 # One remote operation belongs to the originating shipment. Show its
 # state on every case suppressed by the same tenant-scoped contact.
@@ -122,6 +125,17 @@ def visible(row, operator: Operator) -> dict:
     if not operator.can("agent"):
         case["id"] = case["ref"]
     return case
+
+
+# Each requested change, as far as our own records can tell.
+progress = case(
+    (operations.c.status == "confirmed", "confirmed"),
+    (
+        (operations.c.status == "rejected") & ~sent & operations.c.error.in_(UNREAD),
+        "cancelled",
+    ),
+    else_=state,
+)
 
 
 class Conflict(Exception):
@@ -284,6 +298,7 @@ class Desk:
             history = (
                 await conn.execute(items.order_by(events.c.id.desc()).limit(500))
             ).all()
+            changes = await self.changes(conn, row["id"]) if ops else []
         case = (
             visible({k: v for k, v in row.items() if k != "sealed"}, operator)
             if ops
@@ -295,6 +310,8 @@ class Desk:
         if not ops:
             case |= self.choices(row)
             case["cleared"] = row["purged"] is not None
+        else:
+            case["changes"] = changes
         case["events"] = [
             {
                 "id": event.id,
@@ -306,6 +323,44 @@ class Desk:
             for event in reversed(history)
         ]
         return case
+
+    async def changes(self, conn, chat: UUID) -> list[dict]:
+        """What was asked of the TMS, oldest first. This never calls the TMS."""
+        rows = await conn.execute(
+            select(
+                operations.c.action,
+                progress.label("state"),
+                operations.c.created,
+                operations.c.sent_at,
+                operations.c.error,
+                operations.c.checked_at,
+                operations.c.finding,
+                operations.c.reviewed_at,
+                operations.c.reviewed_by,
+                operations.c.sealed,
+            )
+            .join(
+                chats,
+                (chats.c.tenant == operations.c.tenant)
+                & (chats.c.ndr == operations.c.ndr)
+                & (chats.c.awb == operations.c.awb),
+            )
+            .where(chats.c.id == chat)
+            .order_by(operations.c.created, operations.c.identity)
+        )
+        found = []
+        for row in rows.mappings():
+            change = {k: v for k, v in row.items() if k != "sealed"}
+            change["date"] = change["slot"] = None
+            if row["action"] == "reattempt" and row["sealed"]:
+                # The rest of the stored request holds the key. Take only the slot.
+                try:
+                    _, body = json.loads(self.svc.cipher.decrypt(row["sealed"]))
+                    change |= {k: body[k] for k in ("date", "slot")}
+                except InvalidToken:
+                    pass
+            found.append(change)
+        return found
 
     def choices(self, row) -> dict:
         """What the customer's screen may offer. Address text stays in the chat."""

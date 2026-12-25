@@ -46,7 +46,7 @@ type Pilot = {
   cost: { model_inr: number; model_inr_per_delivered: number | null };
 };
 
-const states: Record<Item["state"], [string, string]> = {
+export const states: Record<Item["state"], [string, string]> = {
   queued: ["Queued", "Waiting for its first send."],
   retrying: [
     "Retrying",
@@ -67,7 +67,7 @@ const errors: Record<string, string> = {
   DEADLINE: "Took too long",
   NDR_CLOSED: "The delivery failure is already closed",
 };
-const reason = (code: string | null) =>
+export const reason = (code: string | null) =>
   code ? (errors[code] ?? code.toLowerCase().replaceAll("_", " ")) : "—";
 
 function Row({

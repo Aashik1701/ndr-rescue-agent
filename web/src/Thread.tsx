@@ -17,6 +17,8 @@ import { Missing } from "./Entry";
 import { Logo } from "./Logo";
 import { Agreement, readable } from "./Agreement";
 import { Choices } from "./Choices";
+import { Facts } from "./Facts";
+import { reason } from "./Queue";
 import { current, load, save, type Draft } from "./drafts";
 import { names, script, tags, words } from "./words";
 const speakers: Record<string, string> = {
@@ -43,6 +45,13 @@ const steps: Record<string, string> = {
   retention: "Data deleted",
   language: "Customer chose a language",
 };
+/** The answer at that moment. A later retry can still change it. */
+const results: Record<string, string> = {
+  confirmed: "Confirmed by the TMS",
+  pending: "Not confirmed yet",
+  rejected: "Not accepted by the TMS",
+  handoff: "Not sent. The desk must review it",
+};
 function TimelineText({ event }: { event: Message }) {
   if (event.role === "operation")
     return (
@@ -52,6 +61,15 @@ function TimelineText({ event }: { event: Message }) {
     );
   if (["parse", "confirmation", "language"].includes(event.role))
     return <>{readable(event.text.replace("Customer confirmed ", ""))}</>;
+  if (event.role === "result") {
+    const [status, code] = event.text.split(" · ");
+    return (
+      <>
+        {results[status] ?? status}
+        {code && ` · ${reason(code)}`}
+      </>
+    );
+  }
   if (event.role !== "ndr") return <>{event.text}</>;
   try {
     const n = JSON.parse(event.text);
@@ -399,6 +417,7 @@ export function Thread({
             {s.remote_opt_out === "rejected" &&
               " · Review in TMS. Keep messaging blocked."}
           </div>
+          <Facts s={s} />
           <div className="tabs">
             {["Conversation", "Timeline"].map((tab, i) => (
               <button

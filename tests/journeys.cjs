@@ -568,6 +568,13 @@ async function outage() {
     await page.locator(".state-line").filter({ hasText: noted }).waitFor();
     assert(!done.test(await page.locator(".state-line").innerText()));
     await scan(page, "chat-noted");
+    await find(ops, "outage");
+    const facts = ops.locator(".facts");
+    await facts.getByText("Book re-attempt · Uncertain").waitFor();
+    await facts.locator("summary").click();
+    await facts.getByText(/we do not know if it landed/).waitFor();
+    assert.equal(await facts.getByText("Confirmed by the TMS").count(), 0);
+    await scan(ops, "desk-facts-uncertain");
     await exact(ops, "Queue").click();
     const item = ops
       .locator(".work > li")
@@ -615,6 +622,21 @@ async function wrongReschedule(name) {
   await ops.getByLabel("status", { exact: true }).selectOption("HANDOFF");
   await find(ops, name);
   await exact(ops, "Timeline").click();
+  const facts = ops.locator(".facts");
+  await facts.getByText("Book re-attempt · Confirmed").waitFor();
+  await ops.locator(".facts summary").focus();
+  await ops.keyboard.press("Enter");
+  const fact = (label) =>
+    facts
+      .locator("dl > div")
+      .filter({ hasText: label })
+      .locator("dd")
+      .innerText();
+  assert.match(await fact("New delivery slot"), /\d+ \S+ · evening \(IST\)/);
+  assert.match(await fact("Payment"), /^COD when delivery failed/);
+  assert.equal(await fact("Delivered"), "Not yet known");
+  await scan(ops, "desk-facts");
+  await ops.keyboard.press("Enter");
   const agreed = ops.getByRole("region", { name: "What was agreed" });
   const line = (label) =>
     agreed
@@ -1132,6 +1154,10 @@ async function layouts() {
     const ops = await desk("lead", size);
     await scan(ops, `desk-inbox-${size}`);
     await find(ops, "narrow");
+    await ops.getByText("No change requested").click();
+    await ops.getByText(/Nothing has been sent to the TMS/).waitFor();
+    await scan(ops, `desk-facts-${size}`);
+    await ops.getByText("No change requested").click();
     await scan(ops, `desk-case-${size}`);
     await exact(ops, "Timeline").click();
     await scan(ops, `desk-timeline-${size}`);

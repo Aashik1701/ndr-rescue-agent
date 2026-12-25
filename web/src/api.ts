@@ -65,6 +65,8 @@ export type Shipment = {
   receipt_delivered?: boolean;
   remote_opt_out?: "pending" | "confirmed" | "rejected" | null;
   updated: string;
+  attempted_at?: string | null;
+  delivered?: string | null;
   owner?: string | null;
   // Only in the list.
   attention?: keyof typeof urgent | null;
@@ -78,8 +80,31 @@ export type Message = {
   at: string;
   actor?: string | null;
 };
+/** One change we asked the TMS to make. */
+export type Change = {
+  action: string;
+  state:
+    | "queued"
+    | "retrying"
+    | "uncertain"
+    | "blocked"
+    | "failed"
+    | "confirmed"
+    | "cancelled";
+  created: string;
+  sent_at: string | null;
+  error: string | null;
+  checked_at: string | null;
+  finding: string | null;
+  reviewed_at: string | null;
+  reviewed_by: string | null;
+  date: string | null;
+  slot: string | null;
+};
 export type Detail = Shipment & {
   events: Message[];
+  // Only on the desk.
+  changes?: Change[];
   outcome?: string;
   // Only on the customer's screen.
   cleared?: boolean;
