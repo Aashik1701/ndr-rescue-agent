@@ -268,8 +268,35 @@ The home page offered only a private link or a desk token, so a visitor could no
 - **Limited.** 10 a minute and 120 an hour, for all visitors together. The page explains a refusal and a sandbox failure.
 - **The address question** no longer asks for a landmark as if it were required, in all four languages.
 
-Tested in `test_demo.py`, the `demo chat from the first page` journey, and once against the hosted sandbox from this Mac. Not yet on the live site.
+Tested in `test_demo.py`, the `demo chat from the first page` journey, and on the live site after the release of 25 December 2026: the button, all four address questions, an address without a landmark, a booking, and STOP in one chat while another stayed open.
+
+## Phones, accessibility and languages, done
+
+Checked in Chrome at 1360×884, 390×844 and 320×640, plus 844×390 (a phone on its side) and 320×256 (a laptop at 400% zoom). The axe scans were already clean. These problems were found by measuring.
+
+| Found | Now |
+| --- | --- |
+| Focus went back to the top of the page after *New delivery time*, *Change day or time*, STOP, *Clear filters* and other buttons that go away or turn off | It moves to the nearest control still there. Paging, sign-in and queue buttons stay in reach while they work |
+| At 400% zoom the messages had 8 px, the reply box was partly off screen, and the opt-out and "nothing changes" lines were hidden | The page scrolls, and nothing is hidden |
+| On a phone on its side, a line of the desk covered the top bar | Fixed |
+| The edges of fields had a contrast of 1.0 to 1.4 | At least 3 to 1 |
+| Fields below 16 px make Safari on iPhone zoom the page | 16 px on phones |
+| Screen readers were told that English brand names were Tamil or Hindi, and that some Tamil and Hindi was English | Each line says its own language |
+| The status line appeared together with its box, which some screen readers do not announce | The box is always there |
+| High contrast mode did not show which view was chosen | It has a line |
+| English and Hinglish customers read "TMS payment link" | "Payment link", as in Hindi and Tamil |
+
+Nothing on the pages moves, so there is no motion to reduce.
+
+**Gaps that remain**
+
+- The home page, the desk, the simulated inbox, and the pages for a wrong link or a chat that does not load are in English only. The first screen of a chat is too, because the language is not known yet.
+- An error while changing the language uses the general "connection lost" line.
+- Text sizes are fixed. Browser zoom works. A larger default text size in the browser settings has no effect.
+- A customer who mixes English into a Hindi or Tamil chat is read in an English voice, even if they wrote Hindi in Latin letters.
+
+Tested in `test_words.py` and the journeys `focus is never lost`, `zoom, landscape and spacing` and `voices, fields and high contrast`, on this Mac only.
 
 ## Not checked
 
-Real phones, Safari, Firefox, screen readers, 200% text, real users, and the live site's desk. Native speakers have not reviewed the Hindi, Hinglish or Tamil text.
+Real phones, Safari, Firefox, a real screen reader, real users, and the live site's desk. Native speakers have not reviewed the Hindi, Hinglish or Tamil text.

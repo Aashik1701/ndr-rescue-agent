@@ -144,10 +144,12 @@ async def main(url, mode, port):
             "draft",
             "address",
             "expired",
+            "focus",
+            "zoom",
         ):
             number += 1
             cases[name] = f"X{number:03}{name.upper()}"
-            language = None if name == "greeting" else "en"
+            language = {"greeting": None, "zoom": "ta"}.get(name, "en")
             fake.add(cases[name], REASONS["reattempt"], language, number)
         for extra in range(45):
             fake.add(f"BULK{extra:03}", REASONS["rto"], "en", 500 + extra)

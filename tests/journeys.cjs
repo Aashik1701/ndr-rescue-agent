@@ -341,6 +341,7 @@ async function connection() {
   await page.keyboard.press("Enter");
   await page.getByText(/Draft saved/).waitFor();
   assert.equal(posts, 1);
+  assert.equal(await exact(page, "Try now").count(), 0, "one way to go on");
   await exact(page, "Send").click();
   await exact(page, "Yes").waitFor();
   assert.equal(posts, 2);
@@ -797,6 +798,25 @@ async function help() {
   await line("support team");
   await say(page, "The north gate");
   await line("Nobody has replied to it yet");
+  // The numbers above load later and must not push the newest message away.
+  await one.setViewportSize({ width: 1360, height: 720 });
+  await one.route("**/api/ops/pilot*", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await one.reload();
+  await one.getByText("The north gate").waitFor();
+  assert.equal(await one.locator(".metrics").count(), 0);
+  await one.locator(".metrics").waitFor();
+  await one.unrouteAll({ behavior: "ignoreErrors" });
+  await one.waitForFunction(() => {
+    const box = document.querySelector(".history");
+    const last = [...box.querySelectorAll("article")].at(-1);
+    return (
+      box.scrollHeight > box.clientHeight &&
+      last.getBoundingClientRect().bottom <= box.getBoundingClientRect().bottom
+    );
+  });
   await exact(one, "Hand back").click();
   await line("The assistant answers again");
   await say(page, "tomorrow evening");
@@ -1097,6 +1117,243 @@ async function keyboard() {
   await close(chat);
 }
 
+// A control that goes away must not send the person back to the top of the page.
+async function focusKept() {
+  const at = (page) =>
+    page.evaluate(() => {
+      const el = document.activeElement;
+      return el === document.body
+        ? "lost"
+        : (el.getAttribute("aria-label") || el.innerText || el.tagName).trim();
+    });
+  const press = async (page, name, expected) => {
+    const button = exact(page, name).first();
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(600);
+    assert.match(await at(page), expected, "after " + name);
+  };
+  const chat = await customer("focus", "phone");
+  await press(chat, "I want to pay online", /^Message$/);
+  await chat.getByRole("textbox").fill("tomorrow evening");
+  await chat.keyboard.press("Enter");
+  await exact(chat, "Change day or time").waitFor();
+  await press(chat, "Change day or time", /\d/);
+  // A finger must not open the keyboard on the screen by surprise.
+  await exact(chat, "No").click();
+  await say(chat, "STOP");
+  await chat.locator(".state-line").waitFor();
+  await chat.waitForFunction(() =>
+    document.activeElement.matches(".history[role=log]"),
+  );
+  await close(chat);
+
+  const ops = await desk("lead");
+  await ops.getByRole("searchbox").fill("BULK00");
+  await press(ops, "Clear filters", /^All$/);
+  await press(ops, "What these numbers mean", /^Metrics$/);
+  assert.equal(await ops.title(), "Metrics · Rescue desk · Dellivery");
+  await press(ops, "Inbox", /^Inbox$/);
+  await ops.locator(".row").first().waitFor();
+  // The last page turns Next off. It stays in reach, and pressing it does nothing.
+  await press(ops, "Next", /^Next$/);
+  await press(ops, "Next", /^Next$/);
+  await ops.waitForFunction(() =>
+    [...document.querySelectorAll("aside footer button")]
+      .at(-1)
+      .matches('[aria-disabled="true"]'),
+  );
+  const last = await ops.locator("aside footer span").innerText();
+  await press(ops, "Next", /^Next$/);
+  assert.equal(await ops.locator("aside footer span").innerText(), last);
+  // A refused request on the queue: open the note, cancel, open it again, save.
+  let left = true;
+  await ops.route(/\/api\/ops\/queue/, async (route) => {
+    if (route.request().method() === "POST") left = false;
+    const real = await ops.request.get(server.origin + "/api/ops/queue", {
+      headers: { Authorization: "Bearer " + server.tokens.lead },
+    });
+    const item = {
+      identity: "example",
+      conversation: null,
+      awb: "EXAMPLE",
+      brand: null,
+      action: "address",
+      state: "failed",
+      status: "rejected",
+      attempts: 1,
+      error: null,
+      created: new Date().toISOString(),
+      checked_at: null,
+      finding: null,
+    };
+    const handoffs = { waiting: 0, oldest_seconds: null };
+    await route.fulfill({
+      json: { ...(await real.json()), handoffs, items: left ? [item] : [] },
+    });
+  });
+  await exact(ops, "Queue").click();
+  await exact(ops, "Mark handled").waitFor();
+  await press(ops, "Mark handled", /^What was done$/);
+  await press(ops, "Cancel", /^Mark handled$/);
+  await press(ops, "Mark handled", /^What was done$/);
+  await ops.keyboard.type("Told the TMS team");
+  await ops.keyboard.press("Enter");
+  await ops.getByText("Every request to the TMS is confirmed.").waitFor();
+  assert.equal(await at(ops), "Queue");
+  await ops.unrouteAll({ behavior: "ignoreErrors" });
+  await close(ops);
+}
+
+// 320 by 256 is a laptop at 400% zoom. 844 by 390 is a phone on its side.
+async function reflow() {
+  const page = await customer("zoom", "small");
+  const inside = (selector) =>
+    page.locator(selector).evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return box.top >= 0 && box.bottom <= innerHeight + 1;
+    });
+  await page.setViewportSize({ width: 320, height: 256 });
+  await page.reload();
+  await page.locator("article").first().waitFor();
+  for (const part of [".sandbox", ".welcome", ".choices", "form"])
+    assert(await page.locator(part).isVisible(), part + " is hidden at 400%");
+  // Nothing is squeezed into a small box: the page itself scrolls.
+  assert(
+    await page
+      .locator(".history")
+      .evaluate((el) => el.clientHeight >= el.scrollHeight - 1),
+  );
+  await page.getByRole("textbox").focus();
+  assert(await inside("form input"), "the reply box can be reached");
+  await scan(page, "chat-zoom");
+  await page.setViewportSize({ width: 844, height: 390 });
+  assert(await inside("form"), "the reply box fits on a phone on its side");
+  const tall = (await page.locator(".history").boundingBox()).height;
+  assert(tall > 90, "messages on a phone on its side: " + tall);
+  await scan(page, "chat-side");
+  // Spacing that a reader may choose for themselves.
+  await page.setViewportSize(sizes.small);
+  await page.evaluate(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(
+      "*{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}",
+    );
+    document.adoptedStyleSheets = [sheet];
+  });
+  assert(await inside("form"));
+  await scan(page, "chat-spaced");
+  assert.deepEqual(
+    await page
+      .getByRole("button")
+      .evaluateAll((all) =>
+        all
+          .filter((b) => b.scrollWidth > b.clientWidth + 1)
+          .map((b) => b.innerText),
+      ),
+    [],
+  );
+  await close(page);
+  const ops = await desk("lead", "desktop");
+  await ops.setViewportSize({ width: 844, height: 390 });
+  const [nav, list] = await Promise.all(
+    ["nav", ".workspace"].map((c) => ops.locator(c).first().boundingBox()),
+  );
+  assert(nav.y + nav.height <= list.y + 1, "nothing covers the top bar");
+  assert.equal(await ops.locator(".period").isVisible(), false);
+  await scan(ops, "desk-side");
+  await close(ops);
+}
+
+async function senses() {
+  const untagged = (page) =>
+    page.evaluate(() => {
+      const wrong = [];
+      const walk = document.createTreeWalker(
+        document.body,
+        NodeFilter.SHOW_TEXT,
+      );
+      while (walk.nextNode()) {
+        const { data, parentElement } = walk.currentNode;
+        const lang = parentElement.closest("[lang]").lang;
+        const wanted = /[\u0b80-\u0bff]/.test(data)
+          ? /^ta/
+          : /[\u0900-\u097f]/.test(data)
+            ? /^hi(-IN)?$/
+            : /[a-z]{4}/i.test(data)
+              ? /^(en|hi-Latn)/
+              : /./;
+        if (!wanted.test(lang)) wrong.push(lang + ": " + data);
+      }
+      return wrong;
+    });
+  // An edge of 3:1, and 16px so that an iPhone does not zoom the page.
+  const fields = (page) =>
+    page.locator("input, select").evaluateAll((all) => {
+      const light = (color) =>
+        color
+          .match(/[\d.]+/g)
+          .slice(0, 3)
+          .map((v) => v / 255)
+          .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+          .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+      return all
+        .filter((el) => el.getClientRects().length)
+        .filter((el) => {
+          const style = getComputedStyle(el);
+          const edge = 1.05 / (light(style.borderTopColor) + 0.05);
+          return edge < 3.4 || parseFloat(style.fontSize) < 16;
+        })
+        .map((el) => el.getAttribute("aria-label") || el.name || el.tagName);
+    });
+  for (const lang of ["en", "hinglish", "hi", "ta"]) {
+    const page = await customer(lang + "/address");
+    assert.deepEqual(await untagged(page), [], lang);
+    assert.deepEqual(await fields(page), [], lang);
+    assert.equal(
+      await page.locator(".history").getAttribute("aria-label"),
+      words[lang][0],
+    );
+    await close(page);
+  }
+  const page = await open();
+  await page.goto(server.origin);
+  await exact(page, "Start a demo chat →").waitFor();
+  assert.deepEqual(await untagged(page), []);
+  assert.deepEqual(await fields(page), []);
+  await page.goto(server.origin + "/inbox/" + server.cases["ta/rto"].id);
+  await page.locator("article").waitFor();
+  assert.deepEqual(await untagged(page), []);
+  await close(page);
+  const ops = await desk("lead", "phone");
+  assert.deepEqual(await fields(ops), []);
+  // High contrast removes colours, so the chosen view needs a line.
+  await ops.emulateMedia({ forcedColors: "active" });
+  const line = (name) =>
+    exact(ops, name).evaluate((b) => getComputedStyle(b).outlineStyle);
+  assert.equal(await line("Inbox"), "solid");
+  assert.equal(await line("Queue"), "none");
+  await ops.emulateMedia({ forcedColors: "none" });
+  await exact(ops, "Metrics").click();
+  await ops.getByText("Returned / dispatched shipments").waitFor();
+  assert.deepEqual(await fields(ops), []);
+  // Nothing moves by itself, so there is nothing to reduce.
+  assert.equal(
+    await ops.evaluate(
+      () =>
+        [...document.querySelectorAll("*")].filter((el) => {
+          const s = getComputedStyle(el);
+          return (
+            parseFloat(s.transitionDuration) > 0 ||
+            parseFloat(s.animationDuration) > 0
+          );
+        }).length,
+    ),
+    0,
+  );
+  await close(ops);
+}
+
 async function demo() {
   for (const size of ["desktop", "phone", "small"]) {
     const page = await open(size);
@@ -1372,6 +1629,9 @@ async function main() {
       ["times in India", indiaTime],
       ["filters, empty, paging, offline", filters],
       ["keyboard only", keyboard],
+      ["focus is never lost", focusKept],
+      ["zoom, landscape and spacing", reflow],
+      ["voices, fields and high contrast", senses],
       ["demo chat from the first page", demo],
       ["entry and wrong links", entry],
       ["honest metrics", honestMetrics],

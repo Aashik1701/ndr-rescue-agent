@@ -4,6 +4,7 @@ import { Desk } from "./Desk";
 import { Entry, Missing } from "./Entry";
 import { PilotInbox } from "./PilotInbox";
 import { Thread } from "./Thread";
+import { keepFocus } from "./focus";
 import "./style.css";
 
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -21,4 +22,6 @@ function page() {
   return location.pathname === "/" ? <Entry /> : <Missing />;
 }
 
-createRoot(document.getElementById("root")!).render(<Crash>{page()}</Crash>);
+const root = document.getElementById("root")!;
+keepFocus(root);
+createRoot(root).render(<Crash>{page()}</Crash>);

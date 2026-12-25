@@ -218,9 +218,11 @@ export const tags: Record<string, string> = {
   hi: "hi-IN",
   ta: "ta-IN",
 };
-export function script(text: string) {
+/** The voice a screen reader needs. Latin letters are English, unless it is Hinglish. */
+export function voice(text: string, language?: string) {
   if (/[\u0b80-\u0bff]/.test(text)) return "ta";
   if (/[\u0900-\u097f]/.test(text)) return "hi";
+  return language === "hinglish" ? tags.hinglish : tags.en;
 }
 export function dayName(date: string, language: string, short = false) {
   const locale = language === "hinglish" ? "en-IN" : tags[language];

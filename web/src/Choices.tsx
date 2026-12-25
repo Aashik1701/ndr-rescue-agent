@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { Detail } from "./api";
 import { dayName, words } from "./words";
 
@@ -24,6 +25,12 @@ export function Choices({
   const confirming = s.status === "AWAITING_CONFIRM";
   const [wanted, pick] = useState(s.status === "AWAITING_DATE_SLOT");
   const [date, choose] = useState("");
+  const days = useRef<HTMLDivElement>(null);
+  /** The button that opens the days goes away, so continue on the first day. */
+  function openDays() {
+    flushSync(() => pick(true));
+    days.current?.querySelector("button")?.focus();
+  }
   const can = (action: string) => s.can?.includes(action);
   const day = s.options?.find((o) => o.date === date);
   const proposal = confirming ? s.proposal : undefined;
@@ -58,7 +65,7 @@ export function Choices({
         </p>
       )}
       {picking && !!s.options?.length && (
-        <div className="suggestions" role="group" aria-label={w.day}>
+        <div className="suggestions" role="group" aria-label={w.day} ref={days}>
           <small>{day ? w.slot : w.day} · IST</small>
           {s.options.map((o) => (
             <button
@@ -89,7 +96,7 @@ export function Choices({
         {confirming ? (
           <>
             {booking && !picking && (
-              <button type="button" onClick={() => pick(true)}>
+              <button type="button" onClick={openDays}>
                 {w.change}
               </button>
             )}
@@ -107,7 +114,7 @@ export function Choices({
         ) : (
           <>
             {!picking && can("reattempt") && !!s.options?.length && (
-              <button type="button" onClick={() => pick(true)}>
+              <button type="button" onClick={openDays}>
                 {w.time}
               </button>
             )}

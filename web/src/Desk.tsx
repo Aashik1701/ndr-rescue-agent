@@ -97,8 +97,9 @@ export function Desk({ token }: { token: string }) {
     return () => clearTimeout(timer);
   }, [q]);
   useEffect(() => {
-    document.title = "Rescue desk · Dellivery";
-  }, []);
+    const name = { inbox: "", queue: "Queue · ", metrics: "Metrics · " }[tab];
+    document.title = name + "Rescue desk · Dellivery";
+  }, [tab]);
   const offset = (page - 1) * 40;
   const { data, error, refresh, loading } = useFeed<Inbox>(
     base +
@@ -306,8 +307,8 @@ export function Desk({ token }: { token: string }) {
               </div>
               <footer>
                 <button
-                  disabled={loading || !offset}
-                  onClick={() => turn(page - 1)}
+                  aria-disabled={loading || !offset}
+                  onClick={() => !loading && offset && turn(page - 1)}
                 >
                   Previous
                 </button>
@@ -321,8 +322,10 @@ export function Desk({ token }: { token: string }) {
                       data.count}
                 </span>
                 <button
-                  disabled={loading || offset + 40 >= data.count}
-                  onClick={() => turn(page + 1)}
+                  aria-disabled={loading || offset + 40 >= data.count}
+                  onClick={() =>
+                    !loading && offset + 40 < data.count && turn(page + 1)
+                  }
                 >
                   Next
                 </button>

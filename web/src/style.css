@@ -12,6 +12,8 @@
   --green: #007863;
   --line: #dfe6e7;
   --muted: #5a6e78;
+  /* The edge of a field needs 3:1 against the page to be found. */
+  --field: #6b7c84;
 }
 body,
 h2,
@@ -42,7 +44,12 @@ button:hover,
 select:hover {
   background: #eef6f5;
 }
-button:disabled {
+input,
+select {
+  border-color: var(--field);
+}
+button:disabled,
+button[aria-disabled="true"] {
   opacity: 0.52;
   cursor: default;
 }
@@ -407,9 +414,6 @@ pre {
 .chat header {
   background: #075e54;
   padding: 16px;
-}
-.chat span {
-  font-size: 12px;
 }
 .chat .history,
 .chat form {
@@ -777,17 +781,19 @@ nav small::before {
   }
 }
 @media (max-height: 600px) {
+  .thread.chat {
+    height: 100dvh;
+    margin: 0 auto;
+  }
   .desk {
     min-height: 550px;
   }
-  .desk .metrics {
+  .desk .metrics,
+  .desk .period {
     display: none;
   }
   .thread.chat header {
     padding: 6px 12px;
-  }
-  .chat .sandbox {
-    display: none;
   }
   .thread.chat form {
     padding: 6px;
@@ -1088,12 +1094,6 @@ nav small::before {
     gap: 0;
   }
 }
-@media (max-height: 600px) {
-  .chat .welcome,
-  .choices .suggestions small {
-    display: none;
-  }
-}
 .login .limits {
   margin-top: 12px;
   font-size: 13px;
@@ -1302,7 +1302,7 @@ footer:has(.unsent) {
 .range input {
   min-height: 40px;
   padding: 8px 10px;
-  border: 1px solid #c5d0d5;
+  border: 1px solid var(--field);
   border-radius: 8px;
   background: white;
   font: inherit;
@@ -1440,4 +1440,69 @@ footer:has(.unsent) {
 }
 .try p[role="alert"] {
   margin: 10px 0 0;
+}
+.pilot-inbox a {
+  display: inline-block;
+  padding: 12px 0;
+}
+.reach summary {
+  padding: 4px 0;
+}
+@media (min-width: 761px) {
+  .desk header a {
+    padding: 6px 0;
+  }
+}
+@media (max-width: 760px) {
+  /* Safari on iPhone zooms the page when a smaller field gets the focus. */
+  :is(.desk, .chat header, .login) :is(input, select) {
+    font-size: 16px;
+  }
+  .desk :is(nav, .scopes, .tabs, .controls) button {
+    min-height: 40px;
+  }
+}
+/* A phone on its side. Wide rows of suggestions leave more room for messages. */
+@media (max-height: 480px) {
+  .thread.chat {
+    width: 100%;
+    border-radius: 0;
+  }
+  .chat .choices {
+    max-height: 32%;
+  }
+}
+/* 400% zoom, or a very low screen. The page scrolls instead of a tiny box. */
+@media (max-height: 380px) {
+  .thread.chat {
+    height: auto;
+    min-height: 100dvh;
+    margin: 0 auto;
+    overflow: visible;
+  }
+  .chat .history,
+  .chat .choices {
+    overflow: visible;
+    max-height: none;
+    flex: none;
+  }
+  .chat .history {
+    flex: 1 0 auto;
+  }
+}
+/* High contrast modes remove backgrounds, so show what is chosen with a line. */
+@media (forced-colors: active) {
+  [aria-pressed="true"],
+  [aria-current="true"] {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+}
+.pilot-inbox p {
+  padding: 8px 0;
+}
+@media (max-width: 760px) {
+  .desk header div + a {
+    margin-left: 0;
+  }
 }

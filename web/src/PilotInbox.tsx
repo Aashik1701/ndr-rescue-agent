@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Missing } from "./Entry";
+import { Lines } from "./Lines";
 import { request, useFeed } from "./api";
 
 type Letter = { id: number; text: string; delivered: boolean };
@@ -70,7 +71,9 @@ export function PilotInbox({ id }: { id: string }) {
       <h1>Dellivery · Simulated inbox</h1>
       {message ? (
         <>
-          <article>{message.text}</article>
+          <article>
+            <Lines text={message.text} />
+          </article>
           <a href={"/chat/" + id}>Open customer chat →</a>
         </>
       ) : (

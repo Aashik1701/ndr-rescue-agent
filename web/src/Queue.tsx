@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { actions, age, ops, request, useFeed, type Operator } from "./api";
 
 type Item = {
@@ -69,6 +70,7 @@ function Row({
   const [failure, fail] = useState("");
   const [note, write] = useState("");
   const [closing, close] = useState(false);
+  const handled = useRef<HTMLButtonElement>(null);
   async function act(action: string) {
     if (busy) return;
     wait(true);
@@ -119,17 +121,21 @@ function Row({
           <button onClick={() => open(item.conversation!)}>Open case</button>
         )}
         {lead && (
-          <button disabled={busy} onClick={() => act("check")}>
+          <button aria-disabled={busy} onClick={() => act("check")}>
             Check TMS
           </button>
         )}
         {lead && item.status === "pending" && (
-          <button disabled={busy} onClick={() => act("retry")}>
+          <button aria-disabled={busy} onClick={() => act("retry")}>
             Retry now
           </button>
         )}
         {lead && item.status === "rejected" && !closing && (
-          <button disabled={busy} onClick={() => close(true)}>
+          <button
+            ref={handled}
+            aria-disabled={busy}
+            onClick={() => close(true)}
+          >
             Mark handled
           </button>
         )}
@@ -151,10 +157,20 @@ function Row({
             value={note}
             onChange={(e) => write(e.target.value)}
           />
-          <button className="primary" disabled={busy || !note.trim()}>
+          <button
+            className="primary"
+            disabled={!note.trim()}
+            aria-disabled={busy}
+          >
             Save
           </button>
-          <button type="button" onClick={() => close(false)}>
+          <button
+            type="button"
+            onClick={() => {
+              flushSync(() => close(false));
+              handled.current?.focus();
+            }}
+          >
             Cancel
           </button>
         </form>

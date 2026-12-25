@@ -72,8 +72,8 @@ TEXT = {
     "change": ("Update address", "Pata badlein"),
     "rto": ("Return the order to the sender", "Order wapas bhejein"),
     "payment-mode": (
-        "Switch to prepaid via a TMS payment link",
-        "TMS link se online payment",
+        "Switch to prepaid with a payment link",
+        "Payment link se online payment",
     ),
     "morning": ("morning", "subah"),
     "afternoon": ("afternoon", "dopahar"),

@@ -139,7 +139,7 @@ function Demo() {
           </select>
         </label>
       </div>
-      <button className="primary" disabled={busy} onClick={begin}>
+      <button className="primary" aria-disabled={busy} onClick={begin}>
         {busy ? "Making your parcel…" : "Start a demo chat →"}
       </button>
       {error && <p role="alert">{error}</p>}
@@ -257,7 +257,7 @@ function Login() {
             {error}
           </p>
         )}
-        <button disabled={busy} className="primary">
+        <button aria-disabled={busy} className="primary">
           {busy
             ? "Signing in…"
             : ops
@@ -311,7 +311,13 @@ export function Entry() {
           />
           <circle cx="306" cy="37" r="9" fill="#073e3b" />
         </svg>
-        <p>English · Hinglish · हिन्दी · தமிழ்</p>
+        <p>
+          {Object.entries(names).map(([code, name], i) => (
+            <span key={code} lang={tags[code]}>
+              {(i ? " · " : "") + name}
+            </span>
+          ))}
+        </p>
       </div>
       <div className="entry">
         <Login />

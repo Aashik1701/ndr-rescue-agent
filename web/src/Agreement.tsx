@@ -1,4 +1,5 @@
 import { actions, languages, statuses, time, type Message } from "./api";
+import { Lines } from "./Lines";
 import { dayName } from "./words";
 
 /** "reattempt · 2026-12-25 · evening" with names people use. */
@@ -17,9 +18,11 @@ export function readable(text: string) {
 export function Agreement({
   events,
   status,
+  language,
 }: {
   events: Message[];
   status: string;
+  language?: string;
 }) {
   const at = events.map((e) => e.role).lastIndexOf("confirmation");
   if (at < 0)
@@ -55,9 +58,13 @@ export function Agreement({
             <dd>
               {event ? (
                 <>
-                  {name === "Agreed change"
-                    ? readable(event.text.replace("Customer confirmed ", ""))
-                    : event.text}{" "}
+                  {name === "Agreed change" ? (
+                    readable(event.text.replace("Customer confirmed ", ""))
+                  ) : name === "TMS answer" ? (
+                    event.text
+                  ) : (
+                    <Lines text={event.text} language={language} />
+                  )}{" "}
                   <time dateTime={event.at}>{time(event.at)}</time>
                 </>
               ) : (

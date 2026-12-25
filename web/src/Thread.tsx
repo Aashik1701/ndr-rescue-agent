@@ -21,7 +21,8 @@ import { Choices } from "./Choices";
 import { Facts } from "./Facts";
 import { reason } from "./Queue";
 import { current, load, save, type Draft } from "./drafts";
-import { names, script, tags, words } from "./words";
+import { Lines } from "./Lines";
+import { names, tags, voice, words } from "./words";
 const speakers: Record<string, string> = {
   agent: "Delivery assistant",
   desk: "Support team",
@@ -97,11 +98,15 @@ function History({
   status,
   empty = "No messages yet",
   locale,
+  language,
+  label = "Messages",
   children,
 }: {
   events: Message[];
   empty?: string;
   locale?: string;
+  language?: string;
+  label?: string;
   ops: boolean;
   timeline: boolean;
   status: string;
@@ -111,14 +116,28 @@ function History({
   const follow = useRef(true);
   useLayoutEffect(() => {
     const el = ref.current;
-    if (el && follow.current) el.scrollTop = timeline ? 0 : el.scrollHeight;
+    if (!el || !follow.current) return;
+    el.scrollTop = timeline ? 0 : el.scrollHeight;
+    // On a very low screen the page scrolls, not this box.
+    if (!timeline && getComputedStyle(el).overflowY === "visible")
+      el.lastElementChild?.scrollIntoView({ block: "nearest" });
   }, [events.at(-1)?.id]);
+  // Parts around the messages can load later and take space from them.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || timeline) return;
+    const watch = new ResizeObserver(() => {
+      if (follow.current) el.scrollTop = el.scrollHeight;
+    });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [timeline]);
   let shown = "";
   return (
     <div
       className={"history " + (timeline ? "audit" : "")}
       tabIndex={0}
-      aria-label={timeline ? "Shipment history" : "Messages"}
+      aria-label={timeline ? "Shipment history" : label}
       role="log"
       ref={ref}
       onScroll={(e) => {
@@ -127,7 +146,7 @@ function History({
       }}
     >
       {children}
-      {timeline && <Agreement events={events} status={status} />}
+      {timeline && <Agreement {...{ events, status, language }} />}
       {events
         .filter((e) => timeline || speakers[e.role])
         .map((e) => {
@@ -140,19 +159,25 @@ function History({
               <article
                 data-message={e.id}
                 data-role={e.role}
-                lang={speakers[e.role] ? script(e.text) : undefined}
+                lang={speakers[e.role] ? voice(e.text, language) : undefined}
                 className={(e.role === "customer") !== ops ? "mine" : ""}
               >
                 {(ops || timeline) && (
-                  <b>
+                  <b lang="en-IN">
                     {speakers[e.role] ||
                       steps[e.role] ||
                       e.role.replaceAll("_", " ")}
                     {e.actor && <span className="actor"> by {e.actor}</span>}
                   </b>
                 )}
-                <TimelineText event={e} />
-                <time dateTime={e.at}>{time(e.at, timeline)}</time>
+                {speakers[e.role] ? (
+                  <Lines text={e.text} language={language} />
+                ) : (
+                  <TimelineText event={e} />
+                )}
+                <time dateTime={e.at} lang="en-IN">
+                  {time(e.at, timeline)}
+                </time>
               </article>
             </div>
           );
@@ -223,6 +248,7 @@ export function Thread({
     keep({ text: value, submission: crypto.randomUUID() });
   const input = useRef<HTMLInputElement>(null);
   const header = useRef<HTMLElement>(null);
+  const section = useRef<HTMLElement>(null);
   const loaded = !!s;
   useLayoutEffect(() => {
     if (token && loaded) header.current?.focus({ preventScroll: true });
@@ -237,7 +263,12 @@ export function Thread({
     if (busy || !acted.current) return;
     const release = acted.current === "release";
     acted.current = "";
-    ((!release && input.current) || control.current)?.focus();
+    // After an opt-out there is no box to write in. The answer is in the messages.
+    (
+      (!release && input.current) ||
+      control.current ||
+      section.current?.querySelector<HTMLElement>(".history")
+    )?.focus();
   }, [busy]);
   // The message arrived but its answer was lost. The chat already shows it, so do
   // not ask for it again. Nothing may be sent after an opt-out or a deletion.
@@ -411,7 +442,7 @@ export function Thread({
     }[s.status] ?? (open && last && last !== "agent" ? w.resumed : undefined);
   const hint = !token && s.status === "AWAITING_ADDRESS";
   return (
-    <section className={token ? "thread" : "thread chat"}>
+    <section ref={section} className={token ? "thread" : "thread chat"}>
       <header ref={header} tabIndex={-1}>
         {token ? (
           <button className="back" onClick={back}>
@@ -421,8 +452,8 @@ export function Thread({
           <Logo />
         )}
         <div>
-          {token ? <h2>{s.brand}</h2> : <h1>Dellivery</h1>}
-          <small>{token ? s.awb : s.brand + " · " + s.awb}</small>
+          {token ? <h2>{s.brand}</h2> : <h1 lang="en-IN">Dellivery</h1>}
+          <small lang="en-IN">{token ? s.awb : s.brand + " · " + s.awb}</small>
         </div>
         {token ? (
           <>
@@ -512,7 +543,10 @@ export function Thread({
         </>
       )}
       {!token && (
-        <div className="sandbox">Sandbox chat{!stopped && " · " + w.stop}</div>
+        <div className="sandbox">
+          <span lang="en-IN">Sandbox chat</span>
+          {!stopped && " · " + w.stop}
+        </div>
       )}
       <History
         key={String(timeline)}
@@ -520,6 +554,8 @@ export function Thread({
         ops={!!token}
         timeline={timeline}
         status={s.status}
+        language={s.language}
+        label={token ? undefined : w.message}
         locale={token || s.language === "hinglish" ? "en-IN" : tags[s.language]}
         empty={s.cleared ? w.cleared : undefined}
       >
@@ -532,24 +568,20 @@ export function Thread({
           </div>
         )}
       </History>
-      {!token && state && (
-        <div className="state-line" role="status">
-          {state}
+      {/* These boxes always exist, so a screen reader hears text added to them. */}
+      {!token && (
+        <div role="status">
+          {state && <div className="state-line">{state}</div>}
         </div>
       )}
       {!token && open && !text && !busy && (
         <Choices key={s.status + s.events.at(-1)?.id} s={s} fill={suggest} />
       )}
-      {notice && !busy && (
-        <div className="feedback" role="status">
-          {notice}
-        </div>
-      )}
-      {busy && (
-        <div className="feedback" role="status">
-          {w.sending}
-        </div>
-      )}
+      <div role="status">
+        {(busy || notice) && (
+          <div className="feedback">{busy ? w.sending : notice}</div>
+        )}
+      </div>
       {(failure || error) && (
         <div role="alert" className="feedback">
           {token
@@ -557,7 +589,8 @@ export function Thread({
             : failure && draft?.text
               ? w.failed
               : w.offline}{" "}
-          {error && (
+          {/* The kept message goes with Send, so offer only that. */}
+          {error && (token || !failure || !draft?.text) && (
             <button onClick={() => refresh()}>
               {token ? "Reconnect" : w.retry}
             </button>
