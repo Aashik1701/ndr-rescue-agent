@@ -6,13 +6,19 @@ Open <https://16-4-47-126.sslip.io> and use the judge token, which is shared pri
 
 ## A way in for people who try it alone
 
-The home page needs a private chat link or a desk token, so give both with the submission. **Never put the token in this repository.**
+**The customer side is open to everyone.** On the home page, choose why delivery failed and a language, then **Start a demo chat**. No link or token is needed.
 
-1. Make fresh customer chats: `uv run python -m scripts.demo_links https://16-4-47-126.sslip.io`. It prints six links in four languages. They need no sign-in.
-2. Give the judge token, which has the *agent* role.
-3. Give these steps: open the site, choose **Operations**, paste the token, pick a shipment, choose **Pilot inbox**, then **Open customer chat**.
+The desk can answer customers, so it needs the judge token (*agent* role). Give it privately with the submission. **Never put the token in this repository.**
 
-Each printed chat has its own test company, so **STOP** in one does not end another. These chats are not on the judge's desk. The shipments on the desk have their own phone numbers.
+1. Give these steps: open the site, choose **Operations**, paste the token, pick a shipment, choose **Pilot inbox**, then **Open customer chat**.
+
+2. If you want ready links too, run `uv run python -m scripts.demo_links https://16-4-47-126.sslip.io`. It prints six chats in four languages.
+
+Each demo chat has its own test company, so **STOP** in one does not end another. These chats are not on the judge's desk.
+
+**On the desk, try STOP last.** It covers a phone number. The shipments imported there have their own numbers, but any that somebody creates in the desk's own test company share one, so STOP would end all of those.
+
+At most 10 demo chats a minute and 120 an hour can start, for all visitors together. After that the page asks people to wait. `EVAL_HOOKS=false` removes the demo from the page.
 
 A link keeps working after the reminder. If the customer writes late, the assistant answers, unless a person has taken the case. Anyone with a link can write in that chat, and its messages are deleted on the normal schedule.
 
@@ -27,7 +33,7 @@ A link keeps working after the reminder. If the customer writes late, the assist
 | 3 | Pick tomorrow and **evening**, **Send**, then **Yes**, **Send** | "Nothing is written before the yes. *Accepted* appears only after the TMS accepts" |
 | 4 | As the customer, write "This is wrong, I wanted the morning". On the desk, open **Timeline** | "*What was agreed* shows what they asked, what we proposed, what they agreed to and the TMS answer. Here the booking matches the request, so the customer changed their mind" |
 | 5 | **Take over**, reply, then **Hand back** | "The assistant stays silent while a person has the case. It never books a second visit. The desk corrects the slot in the TMS" |
-| 6 | Open **Queue** | "Waiting, failed and uncertain requests. *Unknown* means there is no evidence. We never show it as zero" |
+| 6 | Open **Queue**, then **Metrics** | "Waiting, failed and uncertain requests. On Metrics, every number says what it counts. *Not yet known* means there is no evidence. We never show it as zero" |
 | 7 | In another chat, write **STOP** | "It applies at once, to all of that customer's shipments. One acknowledgement, then silence" |
 
 STOP covers a phone number, not one chat. The sandbox gives every created test shipment the same number and ignores any other, so created shipments in one tenant all stop together. A booking the TMS already accepted stays booked.

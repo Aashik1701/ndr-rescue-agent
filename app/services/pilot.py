@@ -31,6 +31,10 @@ async def measures(
     if brand:
         where.append(chats.c.brand == brand)
     booked = chats.c.outcome == "reattempt"
+    accepted = chats.c.resolved.is_not(None)
+    silent = (chats.c.status == State.HANDOFF) & func.coalesce(
+        chats.c.outcome == "no_reply", False
+    )
     # One row per shipment. A repeat NDR on the same AWB is not a new shipment.
     s = (
         select(
@@ -40,6 +44,15 @@ async def measures(
             func.min(chats.c.resolved).filter(booked).label("booked"),
             func.min(chats.c.delivered).label("delivered"),
             func.min(chats.c.chat_delivered_at).label("reached"),
+            func.min(chats.c.replied_at).label("replied"),
+            func.bool_or(accepted & (chats.c.outcome == "address_update")).label(
+                "address"
+            ),
+            func.bool_or(accepted & (chats.c.outcome == "prepaid")).label("prepaid"),
+            func.bool_or(accepted & (chats.c.outcome == "rto")).label("sent_back"),
+            func.bool_or(chats.c.handoff.is_not(None) & ~silent).label("person"),
+            func.bool_and(silent).label("silent"),
+            func.min(chats.c.received).label("received"),
             func.count(chats.c.opening_id).label("openings"),
             func.bool_or(chats.c.outcome == "rto").label("returned"),
             func.bool_and(chats.c.status == State.OPTED_OUT).label("stopped"),
@@ -79,6 +92,17 @@ async def measures(
                     n.filter(eligible & known & wait.between(0, 1800)).label("quick"),
                     n.filter(eligible & known & c.reached.is_(None)).label("unreached"),
                     n.filter(eligible & (~known | (wait < 0))).label("undated"),
+                    n.filter(eligible & c.reached.is_not(None)).label("reached"),
+                    n.filter(eligible & c.replied.is_not(None)).label("replied"),
+                    n.filter(c.resolved.is_not(None)).label("resolved"),
+                    n.filter(c.address).label("address"),
+                    n.filter(c.prepaid).label("prepaid"),
+                    n.filter(c.sent_back).label("sent_back"),
+                    n.filter(c.person).label("person"),
+                    n.filter(c.silent).label("silent"),
+                    n.filter(c.stopped).label("stopped"),
+                    func.min(c.received).label("first"),
+                    func.max(c.received).label("last"),
                     n.filter(c.delivered.is_not(None)).label("all_delivered"),
                     func.coalesce(func.sum(c.cost), 0).label("cost"),
                 ).select_from(s)
@@ -86,6 +110,29 @@ async def measures(
         ).one()
     return {
         "shipments": r.shipments,
+        "as_of": now,
+        "first": r.first,
+        "last": r.last,
+        # Counts of shipments. None of them is a rate or a promise.
+        "summary": {
+            "greeted": r.eligible,
+            "reached": r.reached,
+            "replied": r.replied,
+            "resolved": r.resolved,
+            "booked": r.booked,
+            "address": r.address,
+            "prepaid": r.prepaid,
+            "sent_back": r.sent_back,
+            "delivered": r.delivered,
+            "mature": r.mature,
+            "mature_delivered": r.mature_delivered,
+            "median_seconds": float(r.median) if r.median is not None else None,
+            "timed": r.timed,
+            "person": r.person,
+            "silent": r.silent,
+            "stopped": r.stopped,
+            "model": svc.model is not None,
+        },
         "observation_days": OBSERVE.days,
         "measures": [
             {

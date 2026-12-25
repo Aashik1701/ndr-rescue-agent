@@ -86,7 +86,10 @@ class Recovery:
             waiting, since = (
                 await conn.execute(
                     select(func.count(), func.min(chats.c.handoff)).where(
-                        chats.c.tenant == self.tenant, chats.c.status == State.HANDOFF
+                        chats.c.tenant == self.tenant,
+                        chats.c.status == State.HANDOFF,
+                        # A silent customer is not waiting for anybody.
+                        chats.c.outcome.is_distinct_from("no_reply"),
                     )
                 )
             ).one()

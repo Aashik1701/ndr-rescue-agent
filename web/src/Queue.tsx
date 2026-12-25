@@ -28,24 +28,6 @@ type Report = {
   alerts: string[];
   operator: Operator;
 };
-type Measure = {
-  name: string;
-  unit: string;
-  value: number | null;
-  target: string;
-  numerator: number | null;
-  denominator: number | null;
-  pending: number;
-  unknown: number;
-  note: string;
-};
-type Pilot = {
-  shipments: number;
-  observation_days: number;
-  measures: Measure[];
-  cost: { model_inr: number; model_inr_per_delivered: number | null };
-};
-
 export const states: Record<Item["state"], [string, string]> = {
   queued: ["Queued", "Waiting for its first send."],
   retrying: [
@@ -182,66 +164,6 @@ function Row({
   );
 }
 
-function PilotTable({ token }: { token: string }) {
-  const { data, error } = useFeed<Pilot>(ops + "/pilot", token, 30000);
-  if (!data) return <p role="status">{error || "Loading measures…"}</p>;
-  const shown = (m: Measure) =>
-    m.value === null
-      ? "Not yet known"
-      : m.unit === "s"
-        ? age(m.value)
-        : m.value.toFixed(1) + "%";
-  return (
-    <>
-      <div
-        className="scroll"
-        role="region"
-        aria-label="Pilot measures table"
-        tabIndex={0}
-      >
-        <table>
-          <thead>
-            <tr>
-              <th>Measure</th>
-              <th>Now</th>
-              <th>Target</th>
-              <th>Counted</th>
-              <th>Pending</th>
-              <th>Unknown</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.measures.map((m) => (
-              <tr key={m.name}>
-                <th scope="row">
-                  {m.name}
-                  <small>{m.note}</small>
-                </th>
-                <td>{shown(m)}</td>
-                <td>{m.unit === "s" ? "below 2h" : m.target}</td>
-                <td>
-                  {m.numerator !== null && m.numerator + " of "}
-                  {m.denominator ?? "unknown"}
-                </td>
-                <td>{m.pending}</td>
-                <td>{m.unknown}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p>
-        {data.shipments} unique shipments. Sandbox data, not pilot results.
-        Model cost ₹{data.cost.model_inr.toFixed(2)}, per delivered shipment{" "}
-        {data.cost.model_inr_per_delivered === null
-          ? "not yet known"
-          : "₹" + data.cost.model_inr_per_delivered.toFixed(2)}
-        . Staff, hosting and messaging costs are not measured.
-      </p>
-    </>
-  );
-}
-
 export function Queue({
   token,
   open,
@@ -319,10 +241,6 @@ export function Queue({
             which this desk cannot open.
           </p>
         )}
-      </section>
-      <section>
-        <h2>Pilot measures</h2>
-        <PilotTable token={token} />
       </section>
     </div>
   );

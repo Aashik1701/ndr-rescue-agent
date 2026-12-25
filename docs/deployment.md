@@ -136,7 +136,9 @@ Set the expected ping period to 1 minute for health and desk with 5 minutes of g
 - `.env`, `monitor.env` and `operators.txt` are readable by root only. The image contains no secrets. The monitor has a read-only token.
 - Only ports 22, 80 and 443 are open, SSH by key only. PostgreSQL has no public port. The app port listens on the server itself only.
 - Chat links and the webhook token are part of web addresses, so Caddy logs no requests and removes them from errors.
-- **The two evaluation hooks are public by design.** Each caller supplies a TMS key and can reach only that key's data. There is no per-visitor limit, so somebody could fill the database with test cases. The disk alert covers that. Turn the hooks off after judging with `EVAL_HOOKS=false`.
+- **The two evaluation hooks are public by design.** Each caller supplies a TMS key and can reach only that key's data. There is no per-visitor limit, so somebody could fill the database with test cases. The disk alert covers that.
+- **The demo chat on the home page is public too.** It takes no key and returns only a chat link. All visitors together can start 10 a minute and 120 an hour, and a restart resets that count. One person could use up the hour for everybody else.
+- Turn the hooks and the demo off after judging with `EVAL_HOOKS=false`.
 - Use sandbox data only. **Give operator tokens to judges privately.** One in the public repository would let anybody answer as the desk.
 
 ## Live check, after approval

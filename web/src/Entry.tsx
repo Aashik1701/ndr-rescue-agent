@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { base, ended, Failure, request, time, type Operator } from "./api";
 import { signedIn } from "./drafts";
 import { Logo } from "./Logo";
+import { names, tags } from "./words";
 
 const id = "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}";
 const linkPattern = new RegExp(
@@ -59,6 +60,91 @@ function signInError(e: unknown) {
     return "This token was not accepted. Copy all of it and try again, or ask your desk lead for a new one.";
   if (status) return "The service is not available right now. Try again soon.";
   return "Cannot reach the service. Check your connection and try again.";
+}
+
+const situations: Record<string, string> = {
+  CUSTOMER_NOT_REACHABLE: "Nobody home",
+  ADDRESS_ISSUE: "Wrong address",
+  COD_NOT_READY: "Cash not ready",
+  CUSTOMER_REFUSED: "Parcel refused",
+};
+/** A visitor has no delivery message, so make them a chat of their own. */
+function Demo() {
+  const [open, offer] = useState(false);
+  const [reason, choose] = useState("CUSTOMER_NOT_REACHABLE");
+  const [language, speak] = useState("en");
+  const [busy, wait] = useState(false);
+  const [error, fail] = useState("");
+  useEffect(() => {
+    request<{ open: boolean }>("/api/demo")
+      .then((d) => offer(d.open))
+      .catch(() => {});
+    // Back from the chat may show this page as it was left.
+    const shown = () => wait(false);
+    addEventListener("pageshow", shown);
+    return () => removeEventListener("pageshow", shown);
+  }, []);
+  if (!open) return null;
+  async function begin() {
+    if (busy) return;
+    wait(true);
+    fail("");
+    try {
+      const made = await request<{ conversation_id: string }>(
+        "/api/demo",
+        undefined,
+        { reason, language },
+        AbortSignal.timeout(40000),
+      );
+      location.assign("/chat/" + made.conversation_id);
+    } catch (e) {
+      wait(false);
+      fail(e instanceof Error ? e.message : "Please try again.");
+    }
+  }
+  return (
+    <section className="try" aria-labelledby="try">
+      <h2 id="try">Try a demo chat</h2>
+      <p>
+        No link or sign-in needed. You are the customer, and the parcel is made
+        up.
+      </p>
+      <div>
+        <label>
+          Why delivery failed
+          <select
+            value={reason}
+            disabled={busy}
+            onChange={(e) => choose(e.target.value)}
+          >
+            {Object.entries(situations).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Chat language
+          <select
+            value={language}
+            disabled={busy}
+            onChange={(e) => speak(e.target.value)}
+          >
+            {Object.entries(names).map(([value, label]) => (
+              <option key={value} value={value} lang={tags[value]}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <button className="primary" disabled={busy} onClick={begin}>
+        {busy ? "Making your parcel…" : "Start a demo chat →"}
+      </button>
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
 }
 
 function Login() {
@@ -124,6 +210,7 @@ function Login() {
           </button>
         ))}
       </div>
+      {!ops && <Demo />}
       <h2>{ops ? "Open the rescue desk" : "Find your conversation"}</h2>
       <p>
         {ops
@@ -178,10 +265,10 @@ function Login() {
               : "Open customer chat →"}
         </button>
       </form>
-      {!ops && (
+      {ops && (
         <p className="demo">
-          Trying the demo? Sign in to Operations, open a shipment and choose{" "}
-          <b>Pilot inbox</b> to see its message.
+          No token? The desk can answer customers, so it stays private. You can
+          try the other side under <b>Customer chat</b>.
         </p>
       )}
     </>

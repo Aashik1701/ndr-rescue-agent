@@ -14,6 +14,7 @@ import {
 import { dropDesk } from "./drafts";
 import { Logo } from "./Logo";
 import { Thread } from "./Thread";
+import { Metrics, Strip } from "./Metrics";
 import { Queue } from "./Queue";
 import { savedSearch, saveSearch, start, useRoute } from "./route";
 type Inbox = {
@@ -31,57 +32,16 @@ type Inbox = {
     dispatched: number;
     [key: `${"dispatch" | "delivery"}_${string}`]: number | null;
     contacted: number;
-    resolved: number;
-    scheduled: number;
-    rescued: number | null;
-    median: number | null;
-    handoffs: number;
-    cost: number;
-    cost_per_rescue: number | null;
   };
 };
-function Metrics({ metrics: m }: { metrics: Inbox["metrics"] }) {
-  const [expanded, expand] = useState(false);
-  const values = {
-    "Chat delivered (sim.)": m.contacted,
-    Resolved: m.resolved,
-    "Re-attempt scheduled": m.scheduled,
-    Rescued: m.rescued === null ? "Not yet known" : m.rescued.toFixed(1) + "%",
-    "Median resolution":
-      m.median === null
-        ? "—"
-        : m.median < 60
-          ? Math.round(m.median) + "s"
-          : Math.round(m.median / 60) + "m",
-    Handoffs: m.handoffs,
-    "Model cost per rescue":
-      m.cost_per_rescue === null
-        ? "Not yet known"
-        : "₹" + m.cost_per_rescue.toFixed(2),
-    "Model cost": "₹" + m.cost.toFixed(2),
-  };
-  return (
-    <div className={"metrics " + (expanded ? "expanded" : "")}>
-      {Object.entries(values).map(([k, v]) => (
-        <div key={k}>
-          <small>{k}</small>
-          <b className={v === "Not yet known" ? "unknown" : ""}>{v}</b>
-        </div>
-      ))}
-      <button aria-expanded={expanded} onClick={() => expand(!expanded)}>
-        {expanded ? "Less ↑" : "Metrics ↓"}
-      </button>
-    </div>
-  );
-}
 function Reach({ metrics: m }: { metrics: Inbox["metrics"] }) {
   const minutes = (n: number | null) =>
     n === null ? "—" : (n / 60).toFixed(1);
   return (
     <details className="reach">
       <summary>
-        Simulated inbox · {m.dispatched} dispatched · {m.contacted} delivered ·{" "}
-        {m.opened} opened · {m.replied} replied
+        Simulated inbox, all time and brands · {m.dispatched} dispatched ·{" "}
+        {m.contacted} delivered · {m.opened} opened · {m.replied} replied
       </summary>
       <p>
         From failed attempt · {m.eligible} eligible openings · times in minutes.
@@ -127,7 +87,7 @@ function reason(s: Shipment) {
 }
 export function Desk({ token }: { token: string }) {
   const { route, go, close } = useRoute();
-  const { tab, page, open, ...filters } = route;
+  const { tab, page, open, period, from, to, ...filters } = route;
   const [q, write] = useState(savedSearch);
   // Search once typing pauses, not on every key.
   const [typed, search] = useState(q);
@@ -190,13 +150,13 @@ export function Desk({ token }: { token: string }) {
         <h1>Dellivery</h1>
         <span>Rescue desk</span>
         <div className="views">
-          {(["inbox", "queue"] as const).map((v) => (
+          {(["inbox", "queue", "metrics"] as const).map((v) => (
             <button
               key={v}
               aria-pressed={tab === v}
               onClick={() => go({ tab: v })}
             >
-              {v === "inbox" ? "Inbox" : "Queue"}
+              {{ inbox: "Inbox", queue: "Queue", metrics: "Metrics" }[v]}
             </button>
           ))}
         </div>
@@ -210,7 +170,8 @@ export function Desk({ token }: { token: string }) {
           onClick={logout}
           title={data && `${data.operator.name} · ${data.operator.role}`}
         >
-          Sign out{data && " " + data.operator.name}
+          Sign out
+          {data && <b className="who"> {data.operator.name}</b>}
         </button>
       </nav>
       {error && (
@@ -223,14 +184,17 @@ export function Desk({ token }: { token: string }) {
           token={token}
           waiting={() => {
             write("");
-            go({ ...start, status: "HANDOFF" });
+            go({ ...start, view: "attention" });
           }}
           open={(ref) => go({ tab: "inbox", open: ref })}
         />
+      ) : tab === "metrics" ? (
+        <Metrics {...{ token, route, go }} brands={options.brand}>
+          {data && <Reach metrics={data.metrics} />}
+        </Metrics>
       ) : data ? (
         <>
-          <Metrics metrics={data.metrics} />
-          <Reach metrics={data.metrics} />
+          <Strip token={token} more={() => go({ ...start, tab: "metrics" })} />
           <div className={"workspace " + (open ? "opened" : "")}>
             <aside>
               <div className="filters">

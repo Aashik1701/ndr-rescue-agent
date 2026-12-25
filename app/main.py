@@ -18,6 +18,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException as RouteError
 
 from app.api.channels import router as channels
+from app.api.demo import router as demo
 from app.api.eval import router
 from app.config.operators import parse
 from app.db.session import create_engine
@@ -116,6 +117,7 @@ app = FastAPI(
 
 app.include_router(router)
 app.include_router(channels)
+app.include_router(demo)
 
 
 @app.middleware("http")

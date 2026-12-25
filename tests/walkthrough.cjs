@@ -86,9 +86,7 @@ const step = (text) => console.log("PASS", text);
     assert.equal(await operations(), 1);
     step("4 nothing is sent before Yes, then the TMS accepts one booking");
 
-    await chat
-      .getByRole("textbox")
-      .fill("This is wrong, I wanted the morning");
+    await chat.getByRole("textbox").fill("This is wrong, I wanted the morning");
     await button(chat, "Send").click();
     await button(ops, "Timeline").click();
     const agreed = ops.getByRole("region", { name: "What was agreed" });
@@ -113,7 +111,12 @@ const step = (text) => console.log("PASS", text);
     step("6 operator takes over, replies and hands back, still one booking");
 
     await button(ops, "Queue").click();
-    await ops.getByText(/not yet known|unknown/i).first().waitFor();
+    await ops.getByRole("heading", { name: "TMS requests" }).waitFor();
+    await button(ops, "Metrics").click();
+    await ops
+      .getByText(/not yet known|unknown/i)
+      .first()
+      .waitFor();
     await shot(ops, "walk-4-queue");
     step("7 queue and pilot measures open, unknown results stay unknown");
     assert.deepEqual(problems, []);

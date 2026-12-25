@@ -252,7 +252,10 @@ class Conversations:
             values["due"] = None
         if session.state == State.RESOLVED:
             values["resolved"] = func.coalesce(chats.c.resolved, now)
-        if session.human or session.state == State.HANDOFF:
+        if session.went_quiet:
+            # Nobody asked for the desk, so this is not a handoff yet.
+            values["handoff"] = None
+        elif session.human or session.state == State.HANDOFF:
             values["handoff"] = func.coalesce(chats.c.handoff, now)
         await conn.execute(update(chats).where(chats.c.id == chat).values(**values))
 
@@ -416,10 +419,18 @@ class Conversations:
                     return reply
                 reply = session.complete(result.status, result.error)
             async with self.engine.begin() as conn:
-                if returned and session.state != State.OPTED_OUT:
-                    await self.record(
-                        conn, chat, "resume", "The customer wrote. Automation resumed"
+                if returned:
+                    # Older cases still hold the time when the customer went quiet.
+                    await conn.execute(
+                        update(chats).where(chats.c.id == chat).values(handoff=None)
                     )
+                    if session.state != State.OPTED_OUT:
+                        await self.record(
+                            conn,
+                            chat,
+                            "resume",
+                            "The customer wrote. Automation resumed",
+                        )
                 if not queued:
                     await self.incoming(
                         conn, chat, text, session, submission, web_reply

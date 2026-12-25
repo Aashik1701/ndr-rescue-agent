@@ -49,6 +49,16 @@ class Double(FakeTms):
             return httpx.Response(
                 200, json={"data": rows[end - 50 : end], "next_page": more}
             )
+        if path[-2] == "sandbox" and not self.faults:
+            self.requests.append(request)
+            if path[-1] == "tenants":
+                return httpx.Response(201, json={"api_key": secrets.token_hex()})
+            body = json.loads(request.content)
+            awb = f"DEMO{len(self.ndrs)}"
+            self.add(awb, body["reason_code"], body["language"], len(self.ndrs))
+            # The hosted sandbox really does this.
+            self.ndrs[awb]["customer"]["phone"] = "9000000000"
+            return httpx.Response(201, json=self.ndrs[awb])
         response = await super().__call__(request)
         if request.method == "GET" and path[-2] == "shipments":
             state = response.json()
@@ -153,7 +163,7 @@ async def main(url, mode, port):
         TMS_API_KEY=key,
         WEBHOOK_TOKEN=hook,
         MODEL_API_KEY="",
-        EVAL_HOOKS="false",
+        EVAL_HOOKS="true",
         OPS_TOKEN="",
         OPS_OPERATORS=",".join(
             f"{names[role]}:{role}:{hashlib.sha256(token.encode()).hexdigest()}"

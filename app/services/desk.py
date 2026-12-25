@@ -188,7 +188,9 @@ class Desk:
             *stage_metrics(chats.c.dispatched_at, "dispatch", now),
             *stage_metrics(chats.c.chat_delivered_at, "delivery", now),
             func.count(chats.c.resolved).label("resolved"),
-            func.count(chats.c.handoff).label("handoffs"),
+            func.count(chats.c.handoff)
+            .filter(chats.c.outcome.is_distinct_from("no_reply"))
+            .label("handoffs"),
             func.count(chats.c.delivered).label("delivered"),
             func.count(chats.c.awb.distinct())
             .filter(chats.c.delivered.is_not(None))

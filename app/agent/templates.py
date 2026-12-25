@@ -14,9 +14,9 @@ OPENINGS = {
         "आपने बाद में डिलीवरी मांगी थी। कौन सा दिन और समय चाहिए?",
     ),
     "ADDRESS_ISSUE": (
-        "Please send your house number, street, landmark and six-digit pincode.",
-        "Ghar ka number, gali, landmark aur 6 digit PIN bhejein.",
-        "मकान नंबर, गली, पास की पहचान और छह अंकों का पिन भेजें।",
+        "Please send your house number, street and six-digit pincode. A nearby landmark helps, if there is one.",
+        "Ghar ka number, gali aur 6 digit PIN bhejein. Paas mein koi landmark ho to woh bhi likhein.",
+        "मकान नंबर, गली और छह अंकों का पिन भेजें। पास की कोई पहचान हो तो वह भी लिखें।",
     ),
     "COD_NOT_READY": (
         "Would you like to switch to prepaid or choose another delivery day and slot?",
@@ -84,7 +84,7 @@ TEXT = {
 TAMIL_OPENINGS = {
     "CUSTOMER_NOT_REACHABLE": "உங்களைத் தொடர்பு கொள்ள முடியவில்லை. மறுபடியும் எந்த நாள், எந்த நேரத்தில் வரலாம்?",
     "FUTURE_DELIVERY_REQUESTED": "பிறகு டெலிவரி செய்யக் கேட்டிருந்தீர்கள். எந்த நாள், எந்த நேரம் வசதியாக இருக்கும்?",
-    "ADDRESS_ISSUE": "வீட்டு எண், தெரு, அருகிலுள்ள அடையாளம் மற்றும் ஆறு இலக்க அஞ்சல் குறியீட்டை அனுப்பவும்.",
+    "ADDRESS_ISSUE": "வீட்டு எண், தெரு மற்றும் ஆறு இலக்க அஞ்சல் குறியீட்டை அனுப்பவும். அருகில் அடையாளம் இருந்தால் அதையும் சேர்க்கவும்.",
     "COD_NOT_READY": "ஆன்லைனில் பணம் செலுத்த விரும்புகிறீர்களா அல்லது வேறு நாள் மற்றும் நேரத்தைத் தேர்ந்தெடுக்க விரும்புகிறீர்களா?",
     "CUSTOMER_REFUSED": "டெலிவரி மறுக்கப்பட்டது. இந்த ஆர்டர் இன்னும் வேண்டுமா?",
 }

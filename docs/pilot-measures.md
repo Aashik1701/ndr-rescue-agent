@@ -1,6 +1,6 @@
 # Four-week pilot measures
 
-**No pilot has run.** This fixes the definitions before any result exists. The desk shows the same measures under **Queue**, from `GET /api/ops/pilot?start=&end=&brand=`. Everything there today is sandbox data.
+**No pilot has run.** This fixes the definitions before any result exists. The desk shows the same measures under **Metrics**, from `GET /api/ops/pilot?start=&end=&brand=`. Everything there today is sandbox data.
 
 ## Setup
 

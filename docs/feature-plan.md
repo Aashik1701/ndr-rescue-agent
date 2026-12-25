@@ -42,7 +42,7 @@ A ✓ means fixed since the audit.
 | 12 ✓ | The entry form waits for the health check. With a 5-second delay it appeared after 5.4 seconds | Seen | `main.tsx:184` | Entry |
 | 13 ✓ | A lead takes a case from a colleague with one click and no warning. The colleague's reply box closes, and only the footer says who has it | Seen | `Thread.tsx:341` | Takeover |
 | 14 ✓ | A customer's unsent text is lost on refresh | Seen | `Thread.tsx:160` | Conversation |
-| 15 | Summary figures have no definitions or time window. The pilot API accepts dates and a brand, but the screen does not offer them | Code | `desk.py:91`, `Queue.tsx:186` | Metrics |
+| 15 ✓ | Summary figures have no definitions or time window. The pilot API accepts dates and a brand, but the screen does not offer them | Code | `desk.py:91`, `Queue.tsx:186` | Metrics |
 | 16 ✓ | After asking for help, further messages get no sign that anyone has seen them. The line stays "Our delivery desk will reply here" | Seen | `Thread.tsx` | Help |
 | 17 ✓ | The assistant writes dates as `2026-12-26`. Changing this touches replies used in the evaluation | Seen | `machine.py`, `proposal` | Reschedule |
 
@@ -234,6 +234,41 @@ Unchanged: the states, roles, STOP, and the record of each takeover. A client th
 Limits: people who share one desk token cannot be told apart, so they can see each other's draft in the same tab. A draft does not move to another tab or computer. After an ended session, the draft stays in that tab until it is closed or somebody signs in.
 
 Tested in `test_takeover.py` and in the `takeover between operators` journey, on this Mac only.
+
+## Metrics, done
+
+A new **Metrics** page explains every figure. The strip above the inbox uses the same numbers, so the two cannot disagree.
+
+| Figure | Counts | Out of |
+| --- | --- | --- |
+| Greeting reached | The greeting opened in the simulated inbox | Shipments greeted |
+| Accepted by the TMS | A new slot, address, prepaid or return the customer agreed to and the TMS accepted | All shipments |
+| Re-attempt scheduled | New slots the TMS accepted. Never called a delivery | All shipments |
+| Rescued | The TMS shows `DELIVERED` | New slots booked at least 7 days ago |
+| Time to accept | Median from the failed delivery to the TMS accepting a change | Shipments with both times |
+| Needed a person | Sent to the desk, or taken over by it, at least once | All shipments |
+| No reply | No answer to the greeting or the reminder, and nobody has taken the case | All shipments |
+| Model cost | Usage the provider reports | – |
+
+- **Period and brand.** Today, 7 days, 28 days or chosen dates, by the day the shipment first arrived. Days start at midnight in India. The choice is in the address.
+- **One parcel counts once**, even when its delivery fails twice.
+- **Silence is no longer a handoff.** On the live sandbox desk, "Handoffs" showed 1,997 and the Queue view said that they were waiting for the desk. All of them were customers who never replied.
+- **Time to accept used to start when we imported the shipment**, which looked much faster. It now starts at the failed delivery, as in the [pilot measures](pilot-measures.md).
+- **No evidence means "Not yet known"**, never zero.
+
+Limits: replies sent through the evaluation hooks are not in "Replied". A model call that reports no usage counts as zero cost. A shipment stays in the period it first arrived in, so an old period can still change. The inbox detail at the bottom covers all time and all brands.
+
+Tested in `test_metrics.py` and the `honest metrics` journey, on this Mac only.
+
+## Demo entry, done
+
+The home page offered only a private link or a desk token, so a visitor could not get in. **Start a demo chat** now makes a parcel and opens its chat, with no link or token.
+
+- **Kept apart.** Every chat gets its own disposable sandbox company. It never appears on the desk, and STOP in one does not end another.
+- **Limited.** 10 a minute and 120 an hour, for all visitors together. The page explains a refusal and a sandbox failure.
+- **The address question** no longer asks for a landmark as if it were required, in all four languages.
+
+Tested in `test_demo.py`, the `demo chat from the first page` journey, and once against the hosted sandbox from this Mac. Not yet on the live site.
 
 ## Not checked
 

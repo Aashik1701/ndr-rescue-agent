@@ -3,7 +3,7 @@ import { languages, reasons, statuses } from "./api";
 
 /** What the desk shows. All of it is in the address, except the search text. */
 export type Route = {
-  tab: "inbox" | "queue";
+  tab: "inbox" | "queue" | "metrics";
   view: string;
   status: string;
   reason: string;
@@ -12,6 +12,10 @@ export type Route = {
   page: number;
   // The desk's own reference. Never the id that opens the customer's chat.
   open: string;
+  // Which shipments the metrics count. Days are in India.
+  period: string;
+  from: string;
+  to: string;
 };
 export const start: Route = {
   tab: "inbox",
@@ -22,14 +26,22 @@ export const start: Route = {
   brand: "",
   page: 1,
   open: "",
+  period: "",
+  from: "",
+  to: "",
 };
+const date = (v: string) =>
+  /^20\d\d-\d\d-\d\d$/.test(v) && !isNaN(Date.parse(v));
 const known: Record<string, (value: string) => boolean> = {
-  tab: (v) => v === "queue",
+  tab: (v) => v === "queue" || v === "metrics",
   view: (v) => v === "attention" || v === "mine",
   status: (v) => Object.hasOwn(statuses, v),
   reason: (v) => Object.hasOwn(reasons, v),
   language: (v) => Object.hasOwn(languages, v),
   brand: (v) => v.length <= 100,
+  period: (v) => ["today", "week", "month", "dates"].includes(v),
+  from: date,
+  to: date,
   page: (v) => /^[1-9]\d{0,5}$/.test(v),
   open: (v) => /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v),
 };

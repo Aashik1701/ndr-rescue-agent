@@ -1097,6 +1097,56 @@ async function keyboard() {
   await close(chat);
 }
 
+async function demo() {
+  for (const size of ["desktop", "phone", "small"]) {
+    const page = await open(size);
+    await page.goto(server.origin);
+    const start = exact(page, "Start a demo chat →");
+    await start.waitFor();
+    await scan(page, "entry-demo-" + size);
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await close(page);
+  }
+  const page = await open();
+  await page.goto(server.origin);
+  const start = exact(page, "Start a demo chat →");
+  // A failure says so and leaves the button ready.
+  await page.route("**/api/demo", (r) =>
+    r.request().method() === "POST"
+      ? r.fulfill({
+          status: 503,
+          json: {
+            detail: "The demo could not start just now. Please try again.",
+          },
+        })
+      : r.continue(),
+  );
+  await start.click();
+  await page.getByRole("alert").getByText("could not start").waitFor();
+  await page.unroute("**/api/demo");
+  // The real thing, in Tamil, with the keyboard.
+  await page.getByLabel("Why delivery failed").selectOption("ADDRESS_ISSUE");
+  await page.getByLabel("Chat language").selectOption("ta");
+  await start.focus();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/\/chat\/[0-9a-f-]{36}$/);
+  await page.locator("article").first().getByText("வீட்டு எண்").waitFor();
+  // Back from the chat, the button works again.
+  await page.goBack();
+  await start.waitFor();
+  assert(await start.isEnabled());
+  // The desk side points a visitor without a token to the demo.
+  await exact(page, "Operations").click();
+  await page.getByText("No token?").waitFor();
+  assert.equal(await start.count(), 0);
+  await scan(page, "entry-ops");
+  await close(page);
+}
+
 async function entry() {
   const page = await open();
   const home = server.origin + "/";
@@ -1174,6 +1224,50 @@ async function entry() {
   await close(page);
 }
 
+async function honestMetrics() {
+  const page = await desk("viewer");
+  const strip = page.locator(".metrics");
+  await strip.getByText("Rescued").waitFor();
+  // No booking is seven days old, so there is no rate to show.
+  const rescued = strip.locator("div").filter({ hasText: "Rescued" });
+  assert.match(await rescued.innerText(), /Not yet known/);
+  await exact(page, "What these numbers mean").click();
+  await page.getByRole("heading", { name: "Summary" }).waitFor();
+  const figure = (name) =>
+    page
+      .locator(".figures > div")
+      .filter({ has: page.getByText(name, { exact: true }) })
+      .innerText();
+  assert.match(await figure("Rescued"), /DELIVERED/);
+  assert.match(await figure("No reply"), /^No reply\n+\d+ of \d+ shipments/);
+  assert.match(await figure("Model cost"), /No model is connected/);
+  // The period is in the address, so a refresh and a shared link keep it.
+  const period = page.getByLabel("Shipments received");
+  await period.selectOption("today");
+  await page.getByText(/received .+ Counted at/).waitFor();
+  await page.reload();
+  await page.getByText(/received .+ Counted at/).waitFor();
+  assert.equal(await period.inputValue(), "today");
+  await period.selectOption("dates");
+  await page.getByLabel("First day").fill("2026-01-02");
+  await page.getByLabel("Last day").fill("2026-01-03");
+  await page.getByText("No shipments were received in this period.").waitFor();
+  await scan(page, "desk-metrics-empty");
+  await page.getByLabel("Last day").fill("2026-01-01");
+  await page.getByText("The first day is after the last day.").waitFor();
+  await period.selectOption("");
+  await page.getByText("Returned / dispatched shipments").waitFor();
+  // Losing the connection keeps the old numbers and says so.
+  await page.route("**/api/ops/pilot*", (r) => r.abort());
+  await period.selectOption("month");
+  await page
+    .getByText(/Connection interrupted/)
+    .first()
+    .waitFor();
+  await page.unroute("**/api/ops/pilot*");
+  await close(page);
+}
+
 async function layouts() {
   for (const size of Object.keys(sizes)) {
     const chat = await customer("narrow", size);
@@ -1196,6 +1290,15 @@ async function layouts() {
     await close(chat);
     const ops = await desk("lead", size);
     await scan(ops, `desk-inbox-${size}`);
+    const [list, row] = await Promise.all(
+      [".rows", ".row"].map((c) => ops.locator(c).first().boundingBox()),
+    );
+    assert(list.height >= row.height, "a case fits in the list: " + size);
+    const out = await ops.locator("nav > button").evaluate((b) => {
+      const box = b.getBoundingClientRect();
+      return b.scrollWidth <= b.clientWidth && box.right <= innerWidth;
+    });
+    assert(out, "Sign out fits: " + size);
     await find(ops, "narrow");
     await ops.getByText("No change requested").click();
     await ops.getByText(/Nothing has been sent to the TMS/).waitFor();
@@ -1205,8 +1308,11 @@ async function layouts() {
     await exact(ops, "Timeline").click();
     await scan(ops, `desk-timeline-${size}`);
     await exact(ops, "Queue").click();
-    await ops.getByText("Returned / dispatched shipments").waitFor();
+    await ops.getByRole("heading", { name: "TMS requests" }).waitFor();
     await scan(ops, `desk-queue-${size}`);
+    await exact(ops, "Metrics").click();
+    await ops.getByText("Returned / dispatched shipments").waitFor();
+    await scan(ops, `desk-metrics-${size}`);
     await close(ops);
     const home = await open(size);
     await home.goto(server.origin);
@@ -1266,7 +1372,9 @@ async function main() {
       ["times in India", indiaTime],
       ["filters, empty, paging, offline", filters],
       ["keyboard only", keyboard],
+      ["demo chat from the first page", demo],
       ["entry and wrong links", entry],
+      ["honest metrics", honestMetrics],
       ["layouts and accessibility", layouts],
     );
     const only = process.env.ONLY && new RegExp(process.env.ONLY);
