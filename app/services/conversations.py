@@ -322,7 +322,9 @@ class Conversations:
         submission: UUID | None = None,
         *,
         web_reply: bool = False,
+        seen: int | None = None,
     ) -> str | None:
+        """`seen` is the last message on the customer's screen when they sent this."""
         async with self.engine.connect() as conn:
             contact = await conn.scalar(
                 select(chats.c.contact).where(chats.c.id == chat)
@@ -349,12 +351,32 @@ class Conversations:
                         )
                     ).one()
                     session.complete(result.status, result.error)
+                asked = session.state == State.AWAITING_CONFIRM and seen is not None
+                unseen = asked and await conn.scalar(
+                    select(events.c.id)
+                    .where(
+                        events.c.conversation == chat,
+                        events.c.role == "agent",
+                        events.c.id > seen,
+                    )
+                    .limit(1)
+                )
+            before = session.model_copy(deep=True)
             reply = await session.receive(
                 text,
                 self.clock(),
                 lambda pin: self.tms.pincode(session.key, pin),
                 self.model,
             )
+            if (
+                unseen
+                and session.state == State.EXECUTING
+                and session.action != "opt-out"
+            ):
+                # This yes answers an older question. Ask about the current one.
+                session = before
+                session.replied = True
+                reply = session.proposal()
             queued = False
             if (
                 session.state == State.EXECUTING

@@ -36,7 +36,7 @@ A ✓ means fixed since the audit.
 | 6 | **When the desk session ends, a half-written reply is lost** and nothing explains the return to sign-in | Seen | `api.ts:77`, `Thread.tsx:160` | Takeover |
 | 7 | **The desk cannot see the shipment itself:** TMS status, booked slot, payment mode. It must be read from the event list | Code, and the API fields | `desk.py`, `detail` | Detail |
 | 8 ✓ | **Any crash or failed script leaves a blank page**, with no message or reload button | Seen | `main.tsx:175` | Conversation |
-| 9 | Address confirmation is one long sentence. A new slot gets a clear summary card | Seen | `desk.py:214` | Address |
+| 9 ✓ | Address confirmation is one long sentence. A new slot gets a clear summary card | Seen | `desk.py:214` | Address |
 | 10 ✓ | The same sign-in message covers a wrong token and no connection | Seen | `main.tsx:149` | Entry |
 | 11 ✓ | An unknown chat link says "Conversation unavailable", offers a pointless Retry and keeps asking the server every 4 seconds | Seen | `api.ts:134` | Entry |
 | 12 ✓ | The entry form waits for the health check. With a 5-second delay it appeared after 5.4 seconds | Seen | `main.tsx:184` | Entry |
@@ -160,6 +160,25 @@ The unsent text keeps its submission ID, so sending it again after a refresh can
 Limits: unsent text can include an address, and it stays on the device until the tab closes. Desk drafts are still lost on refresh. The slot buttons do not say IST yet. The new line for a crashed page needs a native review in Hindi, Hinglish and Tamil. The page that never starts is in English only.
 
 Tested in `unsent text`, `page fails to load`, `times in India` and `customer connection loss` in `tests/journeys.cjs`, on this Mac only.
+
+## Address, done
+
+- **Card before Yes:** the new address is shown on its own card, with the city and PIN on a separate line. It is taken from the assistant's own question, so it cannot differ from what a yes confirms. The API sends no extra address text.
+- **Correction:** "My address is wrong" is offered beside Yes and No. The customer can send a new address, or only a new PIN.
+- **An old yes confirms nothing.** Each message says what was last on the customer's screen. If the proposal changed since then, in another tab for example, the assistant asks again and sends nothing. This covers every action. STOP and No always work.
+
+These already worked and now have their own tests:
+
+| Case | What the customer sees |
+| --- | --- |
+| PIN is incomplete or not served | Asked again. The third bad PIN goes to the desk |
+| TMS refuses the address after a yes | Asked for another PIN. Never "confirmed" |
+| No answer, or an answer without the new address | "Request noted", not confirmed, or a person takes over |
+| The same tap twice | One message, one change |
+
+Limits: the current address is not shown, because the customer page does not receive it. The parts are not labelled. A page opened before this release does not send its position, so its yes works as before.
+
+Tested in `test_address.py`, and in `address card and old yes` in `tests/journeys.cjs`, on this Mac only.
 
 ## Not checked
 

@@ -48,6 +48,8 @@ ops = APIRouter(prefix="/api/ops", dependencies=[Depends(authenticate)])
 
 class ChatMessage(Message):
     submission: UUID | None = None
+    # The last message on screen, so an old yes cannot confirm a newer proposal.
+    seen: int | None = Field(default=None, ge=0, lt=2**63)
 
 
 class DeskAction(BaseModel):
@@ -174,7 +176,7 @@ async def customer(request: Request, chat: UUID):
 async def message(request: Request, chat: UUID, body: ChatMessage):
     try:
         await request.app.state.conversations.receive(
-            chat, body.text, body.submission, web_reply=True
+            chat, body.text, body.submission, web_reply=True, seen=body.seen
         )
     except LookupError:
         raise HTTPException(404, "Conversation unavailable") from None

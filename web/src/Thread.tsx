@@ -250,7 +250,11 @@ export function Thread({
               submission: draft?.submission,
               text: action === "reply" ? text : undefined,
             }
-          : { text, submission: draft?.submission },
+          : {
+              text,
+              submission: draft?.submission,
+              seen: s?.events.at(-1)?.id,
+            },
       );
       refresh(result);
       if (action === "reply" && current(url) === sent) edit("");

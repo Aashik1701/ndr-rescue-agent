@@ -190,6 +190,11 @@ async function journey(lang, action, size) {
       const day = String(Number(date.slice(8)));
       assert(shown.includes(day) && shown.includes(words[lang][3]), shown);
     }
+    if (action === "address") {
+      const card = page.locator(".proposal strong");
+      assert.match(await card.first().innerText(), /^Flat 302, .*SBI ATM$/);
+      assert.match(await card.last().innerText(), / 560038$/);
+    }
     const before = await timeline(name);
     assert(
       !before.events.some((e) => e.role === "operation"),
@@ -469,6 +474,45 @@ async function indiaTime() {
     .split(":");
   const clock = `${String(hour % 12 || 12).padStart(2, "0")}:${minute}`;
   assert(home.shown.startsWith(clock), `${home.shown} is not ${clock}`);
+}
+
+async function addressCard() {
+  const page = await customer("address", "small");
+  const card = page.locator(".proposal");
+  await say(page, "Flat 302, Lake Road, near SBI ATM, 560038");
+  await card.getByText("Lake Road").waitFor();
+  const [, street, area] = (await card.innerText()).split("\n");
+  assert.equal(street, "Flat 302, Lake Road, SBI ATM");
+  assert.match(area, / 560038$/);
+  await scan(page, "chat-address-card");
+  // A second tab changes the address while this one cannot hear about it.
+  await page.route("**/api/chat/*", (r) =>
+    r.request().method() === "GET" ? r.abort() : r.continue(),
+  );
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  await exact(other, "My address is wrong").click();
+  await say(other, null);
+  await say(other, "House 9, Park Street, near Old Temple, 560001");
+  await other.locator(".proposal").getByText("Park Street").waitFor();
+  // This tab still shows Lake Road, so its yes must not approve Park Street.
+  await card.getByText("Lake Road").waitFor();
+  await exact(page, "Yes").click();
+  await exact(page, "Send").click();
+  await card.getByText("Park Street").waitFor();
+  assert.equal(await card.getByText("Lake Road").count(), 0);
+  if (mock) assert.equal((await writes("address")).length, 0);
+  await page.unroute("**/api/chat/*");
+  await agree(page, "en");
+  await page.locator(".state-line").filter({ hasText: done }).waitFor();
+  assert.equal(await card.count(), 0);
+  if (mock) {
+    const [[, , body], ...more] = await writes("address");
+    assert.equal(JSON.parse(body).line1, "House 9, Park Street");
+    assert.equal(more.length, 0);
+  }
+  await other.close();
+  await close(page);
 }
 
 async function book(name) {
@@ -1119,6 +1163,7 @@ async function main() {
       ["urgent cases first", urgentFirst],
       ["refresh, back and links", place],
       ["unsent text", drafts],
+      ["address card and old yes", addressCard],
       ["page fails to load", broken],
       ["times in India", indiaTime],
       ["filters, empty, paging, offline", filters],

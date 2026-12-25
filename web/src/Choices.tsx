@@ -2,6 +2,16 @@ import { useState } from "react";
 import type { Detail } from "./api";
 import { dayName, words } from "./words";
 
+/**
+ * The address exactly as the assistant asked about it, so the card cannot differ
+ * from what a yes confirms. Without a clear match the message itself is enough.
+ */
+function place(s: Detail) {
+  const asked = s.events.filter((e) => e.role === "agent").at(-1)?.text ?? "";
+  const found = asked.match(/^.+? — .+? · (.+), ([^,]+), ([1-9]\d{5})\?$/s);
+  return found && { street: found[1], area: `${found[2]} ${found[3]}` };
+}
+
 /** Suggestions fill the message box. Only the customer can send them. */
 export function Choices({
   s,
@@ -18,6 +28,8 @@ export function Choices({
   const day = s.options?.find((o) => o.date === date);
   const proposal = confirming ? s.proposal : undefined;
   const booking = proposal?.action === "reattempt";
+  const moving = proposal?.action === "address";
+  const address = moving && place(s);
   const slotName = (id?: string | null) =>
     s.options?.flatMap((o) => o.slots).find((o) => o.id === id)?.text ?? id;
   return (
@@ -28,6 +40,13 @@ export function Choices({
           <strong>
             {dayName(proposal.date, s.language)} · {slotName(proposal.slot)}
           </strong>
+        </p>
+      )}
+      {address && (
+        <p className="proposal">
+          <small>{w.check}</small>
+          <strong>{address.street}</strong>
+          <strong>{address.area}</strong>
         </p>
       )}
       {picking && !!s.options?.length && (
@@ -64,6 +83,11 @@ export function Choices({
             {booking && !picking && (
               <button type="button" onClick={() => pick(true)}>
                 {w.change}
+              </button>
+            )}
+            {moving && (
+              <button type="button" onClick={() => fill(w.address)}>
+                {w.address}
               </button>
             )}
             {[w.yes, w.no].map((word) => (
