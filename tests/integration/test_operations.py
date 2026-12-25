@@ -139,7 +139,37 @@ async def test_viewer_never_receives_the_customer_link(ops):
     assert detail.is_success and chat not in detail.text
     assert (await web.get("/api/chat/" + ref)).status_code == 404
     assert (await web.post("/api/chat/" + ref, json={"text": "yes"})).status_code == 404
-    assert (await web.get(ROOT, headers=auth("asha"))).json()["items"][0]["id"] == chat
+    # Agents get both. The desk's reference opens the same case, so links can be shared.
+    row = (await web.get(ROOT, headers=auth("asha"))).json()["items"][0]
+    assert (row["id"], row["ref"]) == (chat, ref)
+    detail = await web.get(f"{ROOT}/{ref}", headers=auth("asha"))
+    assert detail.json()["id"] == chat
+    # The customer's own page never learns the reference.
+    assert ref not in (await web.get("/api/chat/" + chat)).text
+
+
+async def test_a_shared_link_opens_only_on_its_own_desk(ops):
+    web, fake, _ = ops
+    chat = (await start(web))["conversation_id"]
+    other = (await start(web, key="other"))["conversation_id"]
+    async with app.state.conversations.engine.connect() as conn:
+        refs = dict((await conn.execute(select(chats.c.id, chats.c.ref))).all())
+    refs = {str(k): str(v) for k, v in refs.items()}
+    for who in ("vik", "asha", "lee"):
+        found = await web.get(f"{ROOT}/{refs[chat]}", headers=auth(who))
+        assert found.is_success
+        hidden = await web.get(f"{ROOT}/{refs[other]}", headers=auth(who))
+        missing = await web.get(f"{ROOT}/{uuid4()}", headers=auth(who))
+        assert hidden.status_code == missing.status_code == 404
+        assert hidden.json() == missing.json()
+    assert (await web.get(f"{ROOT}/{refs[chat]}")).status_code == 401
+    # The TMS queue points to cases the same way.
+    fake.faults.extend([500] * 2)
+    await send(web, chat, "STOP")
+    for who in ("vik", "asha", "lee"):
+        page = await web.get("/api/ops/queue", headers=auth(who))
+        assert page.json()["items"][0]["conversation"] == refs[chat]
+        assert chat not in page.text
 
 
 async def test_other_tenants_stay_invisible(ops):

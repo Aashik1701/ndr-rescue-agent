@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { base, Failure, request } from "./api";
+import { base, Failure, request, time } from "./api";
 import { Logo } from "./Logo";
 
 const id = "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}";
@@ -25,7 +25,7 @@ async function checkHealth(): Promise<Status> {
   } catch {
     message = "Cannot reach the service";
   }
-  return { ready, message, at: new Date().toLocaleTimeString("en-IN") };
+  return { ready, message, at: time(new Date().toISOString(), true) + " IST" };
 }
 
 function Health() {
@@ -89,7 +89,10 @@ function Login() {
     try {
       await request(base, value, undefined, AbortSignal.timeout(10000));
       sessionStorage.setItem("ops", value);
-      location.replace("/ops");
+      // Keep the case or list that this address asked for.
+      location.replace(
+        "/ops" + (location.pathname === "/ops" ? location.search : ""),
+      );
     } catch (e) {
       wait(false);
       fail(signInError(e));

@@ -316,21 +316,24 @@ async function connection() {
   await page.unroute("**/api/chat/*");
   // The server answers but the phone never hears it. A retry must not repeat it.
   let posts = 0;
+  // Reading fails too, so the screen cannot see that the message arrived.
   await page.route("**/api/chat/*", async (route) => {
-    if (route.request().method() !== "POST") return route.continue();
+    if (route.request().method() !== "POST") return route.abort();
     posts++;
     await new Promise((resolve) => setTimeout(resolve, 600));
-    await route.fetch();
-    await route.abort();
+    const answer = await route.fetch();
+    if (posts === 1) await route.abort();
+    else await route.fulfill({ response: answer });
   });
   await page.keyboard.press("Enter");
   await page.getByText("Sending…").waitFor();
   await page.keyboard.press("Enter");
   await page.getByText(/Draft saved/).waitFor();
   assert.equal(posts, 1);
-  await page.unroute("**/api/chat/*");
   await exact(page, "Send").click();
   await exact(page, "Yes").waitFor();
+  assert.equal(posts, 2);
+  await page.unroute("**/api/chat/*");
   assert.equal(await page.locator("article.mine").count(), 1);
   // Losing the connection while reading.
   await page.route("**/api/chat/*", (r) => r.abort());
@@ -346,6 +349,126 @@ async function connection() {
     .waitFor();
   await page.getByRole("link", { name: "Enter another link" }).waitFor();
   await close(page);
+}
+
+async function drafts() {
+  const page = await customer("draft");
+  const box = page.getByRole("textbox");
+  const mine = page.locator("article.mine");
+  const stored = () => page.evaluate(() => Object.keys(sessionStorage).length);
+  // Unsent text survives a refresh, in this tab only.
+  await box.fill("Please call before you come");
+  await page.reload();
+  await box.waitFor();
+  assert.equal(await box.inputValue(), "Please call before you come");
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  await other.getByRole("textbox").waitFor();
+  assert.equal(await other.getByRole("textbox").inputValue(), "");
+  await other.close();
+  await box.fill("");
+
+  // The message arrives and the answer is lost. The chat shows it, so the box
+  // empties by itself instead of asking for it again.
+  await pickSlot(page, "en");
+  const lost = async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await route.fetch();
+    await route.abort();
+  };
+  await page.route("**/api/chat/*", lost);
+  await exact(page, "Send").click();
+  await mine.waitFor();
+  await exact(page, "Yes").waitFor();
+  assert.equal(await box.inputValue(), "");
+  assert.equal(await page.getByText(/Draft saved/).count(), 0);
+  assert.equal(await stored(), 0, "a sent message is not kept");
+  await page.unroute("**/api/chat/*");
+
+  // Refreshed while the answer was on its way: still one message.
+  let posted;
+  const reached = new Promise((resolve) => (posted = resolve));
+  await page.route("**/api/chat/*", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await route.fetch();
+    posted();
+  });
+  await exact(page, "No").click();
+  await exact(page, "Send").click();
+  await reached;
+  await page.unroute("**/api/chat/*");
+  await page.reload();
+  await mine.nth(1).waitFor();
+  await page.waitForFunction(
+    () => document.querySelector("form input").value === "",
+  );
+  assert.equal(await mine.count(), 2);
+
+  // The same text as an older message is a new message, not an answered one.
+  await box.fill("No");
+  await page.reload();
+  await mine.nth(1).waitFor();
+  assert.equal(await box.inputValue(), "No");
+
+  // Opting out clears whatever was typed.
+  await box.fill("STOP");
+  await page.keyboard.press("Enter");
+  await box.waitFor({ state: "detached" });
+  assert.equal(await stored(), 0);
+  await close(page);
+}
+
+async function broken() {
+  // The page's own script never arrives.
+  const page = await open();
+  const url = server.origin + "/chat/" + server.cases.narrow.id;
+  await page.route("**/assets/*.js", (r) => r.abort());
+  await page.goto(url);
+  assert(!(await page.getByText(/taking too long/).isVisible()));
+  await page.getByText(/taking too long/).waitFor();
+  await scan(page, "page-not-started");
+  await page.unroute("**/assets/*.js");
+  await page.getByRole("link", { name: "Reload" }).click();
+  await page.locator("article").first().waitFor();
+  // The screen fails while it is open.
+  await page.route("**/api/chat/*", (r) =>
+    r.fulfill({ json: { status: "AWAITING_INTENT", language: "hi" } }),
+  );
+  await page.getByText(/This page stopped working/).waitFor();
+  await scan(page, "page-crashed");
+  assert(page.problems.length, "the failure is still reported");
+  page.problems.length = 0;
+  await page.unroute("**/api/chat/*");
+  await page.keyboard.press("Enter");
+  await page.locator("article").first().waitFor();
+  await close(page);
+}
+
+async function indiaTime() {
+  // A phone set to New York shows the same times as one in India.
+  const read = async (timezoneId) => {
+    const context = await browser.newContext({ timezoneId });
+    const page = await context.newPage();
+    await page.goto(server.origin + "/chat/" + server.cases.narrow.id);
+    const first = page.locator("article").first();
+    await first.waitFor();
+    const at = await first.locator("time").getAttribute("datetime");
+    const shown = await first.locator("time").innerText();
+    const day = await page.locator(".day").first().innerText();
+    await context.close();
+    return { at, shown, day };
+  };
+  const [home, away] = await Promise.all(
+    ["Asia/Kolkata", "America/New_York"].map(read),
+  );
+  assert.deepEqual(home, away);
+  assert(home.day.endsWith(" · IST"));
+  const [hour, minute] = new Date(Date.parse(home.at) + 5.5 * 3600e3)
+    .toISOString()
+    .slice(11, 16)
+    .split(":");
+  const clock = `${String(hour % 12 || 12).padStart(2, "0")}:${minute}`;
+  assert(home.shown.startsWith(clock), `${home.shown} is not ${clock}`);
 }
 
 async function book(name) {
@@ -650,6 +773,121 @@ async function filters() {
   await close(page);
 }
 
+async function place() {
+  const page = await desk("agent");
+  const { id, awb } = server.cases.place;
+  const query = () => Object.fromEntries(new URL(page.url()).searchParams);
+  const shows = (want) =>
+    page.waitForFunction(
+      (w) => location.search === w,
+      want ? "?" + new URLSearchParams(want) : "",
+    );
+  const status = page.getByLabel("status", { exact: true });
+  const language = page.getByLabel("language", { exact: true });
+  const search = page.getByRole("searchbox");
+  const thread = page.locator(".thread article").first();
+  const row = page.locator(".row").filter({ hasText: awb });
+
+  // Combined filters and a search all survive a refresh.
+  await status.selectOption("AWAITING_DATE_SLOT");
+  await language.selectOption("en");
+  await search.fill(awb);
+  await row.waitFor();
+  await page.waitForFunction(
+    () => document.querySelectorAll(".row").length === 1,
+  );
+  await row.click();
+  await thread.waitFor();
+  const ref = query().open;
+  assert(ref && ref !== id, "the address holds the desk's own reference");
+  await page.reload();
+  await thread.waitFor();
+  assert.equal(await status.inputValue(), "AWAITING_DATE_SLOT");
+  assert.equal(await language.inputValue(), "en");
+  assert.equal(await search.inputValue(), awb);
+  assert.equal(
+    await page.getByRole("link", { name: /Open chat/ }).getAttribute("href"),
+    "/chat/" + id,
+  );
+  // Neither the search nor the customer's link is ever in the address.
+  assert(!page.url().includes(awb) && !page.url().includes(id));
+
+  // Back closes the case onto its row, then undoes one filter at a time.
+  await page.goBack();
+  await thread.waitFor({ state: "detached" });
+  assert(await row.evaluate((e) => e === document.activeElement));
+  await page.goForward();
+  await thread.waitFor();
+  await page.goBack();
+  await page.goBack();
+  await shows({ status: "AWAITING_DATE_SLOT" });
+  assert.equal(await language.inputValue(), "");
+  await page.goBack();
+  await shows(null);
+  assert.equal(await status.inputValue(), "");
+
+  // Pages too, and a refresh stays on the page.
+  await exact(page, "Clear filters").click();
+  await exact(page, "Next").click();
+  await page.getByText(/^41–/).waitFor();
+  await page.reload();
+  await page.getByText(/^41–/).waitFor();
+  await page.goBack();
+  await page.getByText(/^1–40/).waitFor();
+
+  // The Inbox button leaves no closed case behind for Back to reopen.
+  await page.setViewportSize(sizes.phone);
+  await page.locator(".row").first().click();
+  await thread.waitFor();
+  await page.getByRole("button", { name: /Inbox/ }).last().click();
+  await thread.waitFor({ state: "detached" });
+  assert.equal(query().open, undefined);
+  await page.setViewportSize(sizes.desktop);
+
+  await exact(page, "Queue").click();
+  await page.getByRole("region", { name: "Queue", exact: true }).waitFor();
+  await page.reload();
+  await page.getByRole("region", { name: "Queue", exact: true }).waitFor();
+  await page.goBack();
+  await page.locator(".row").first().waitFor();
+
+  // A stale page, edited values and a case that is not here.
+  await page.goto(server.origin + "/ops?page=999");
+  await page.waitForFunction(() => !location.search.includes("999"));
+  await page.locator(".row").first().waitFor();
+  await page.goto(server.origin + "/ops?status=NOPE&view=x&page=-1&open=abc");
+  await page.getByText(/^1–40/).waitFor();
+  assert.equal(await status.inputValue(), "");
+  await page.goto(
+    server.origin + "/ops?open=00000000-0000-4000-8000-000000000000",
+  );
+  await page.getByText(/not available on this desk/).waitFor();
+  await scan(page, "desk-missing");
+  await page.keyboard.press("Enter");
+  await page.getByText(/not available on this desk/).waitFor({
+    state: "detached",
+  });
+
+  // A shared link opens after sign in, for a viewer too, without the customer's id.
+  await page.goto(server.origin + "/ops?open=" + ref);
+  await thread.waitFor();
+  await search.fill("private");
+  await page.getByRole("button", { name: /^Sign out/ }).click();
+  await page.getByLabel("Desk token").waitFor();
+  assert.equal(
+    await page.evaluate(() => sessionStorage.length),
+    0,
+    "signing out forgets the search",
+  );
+  const viewer = await open("desktop");
+  await viewer.goto(server.origin + "/ops?open=" + ref);
+  await viewer.getByLabel("Desk token").fill(server.tokens.viewer);
+  await viewer.keyboard.press("Enter");
+  await viewer.locator(".thread article").first().waitFor();
+  assert(!(await viewer.content()).includes(id));
+  for (const p of [page, viewer]) await close(p);
+}
+
 async function keyboard() {
   const page = await open("desktop");
   const focused = () =>
@@ -879,6 +1117,10 @@ async function main() {
       ["takeover between operators", takeoverRace],
       ["asking for a person", help],
       ["urgent cases first", urgentFirst],
+      ["refresh, back and links", place],
+      ["unsent text", drafts],
+      ["page fails to load", broken],
+      ["times in India", indiaTime],
       ["filters, empty, paging, offline", filters],
       ["keyboard only", keyboard],
       ["entry and wrong links", entry],

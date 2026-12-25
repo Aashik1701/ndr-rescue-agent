@@ -34,6 +34,7 @@ type Words = {
   retry: string;
   replies: string;
   cleared: string;
+  broken: string;
 };
 export const words: Record<string, Words> = {
   en: {
@@ -73,6 +74,7 @@ export const words: Record<string, Words> = {
     retry: "Try now",
     replies: "Suggested replies",
     cleared: "Older messages in this chat have been deleted.",
+    broken: "This page stopped working. Reload it to see the latest messages.",
   },
   hinglish: {
     message: "Message",
@@ -113,6 +115,8 @@ export const words: Record<string, Words> = {
     retry: "Abhi try karein",
     replies: "Jawab ke options",
     cleared: "Is chat ke purane messages delete ho chuke hain.",
+    broken:
+      "Yeh page ruk gaya hai. Naye messages dekhne ke liye page dobara kholein.",
   },
   hi: {
     message: "संदेश",
@@ -150,6 +154,7 @@ export const words: Record<string, Words> = {
     retry: "अभी कोशिश करें",
     replies: "सुझाए गए जवाब",
     cleared: "इस चैट के पुराने संदेश हटा दिए गए हैं।",
+    broken: "यह पेज रुक गया है। नए संदेश देखने के लिए पेज दोबारा खोलें।",
   },
   ta: {
     message: "செய்தி",
@@ -189,6 +194,7 @@ export const words: Record<string, Words> = {
     retry: "இப்போது முயற்சி",
     replies: "பரிந்துரைக்கப்பட்ட பதில்கள்",
     cleared: "இந்த உரையாடலின் பழைய செய்திகள் நீக்கப்பட்டன.",
+    broken: "இந்தப் பக்கம் நின்றுவிட்டது. புதிய செய்திகளைப் பார்க்க மீண்டும் திறக்கவும்.",
   },
 };
 export const names: Record<string, string> = {

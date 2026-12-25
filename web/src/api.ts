@@ -53,6 +53,8 @@ export const urgent = {
 };
 export type Shipment = {
   id: string;
+  // Opens the case on the desk only. Safe to keep in the address.
+  ref: string;
   awb: string;
   brand: string;
   reason: string;
@@ -88,6 +90,7 @@ export type Detail = Shipment & {
 };
 export function logout() {
   sessionStorage.removeItem("ops");
+  sessionStorage.removeItem("ops-search");
   location.replace("/ops");
 }
 /** `status` is 0 when the service was never reached. */
@@ -175,16 +178,22 @@ export function useFeed<T>(url: string, token?: string, every = 4000) {
   }
   return { data, error, missing, refresh: reload, loading: loaded !== url };
 }
-export const time = (at: string) =>
+/** Shipments, slots and the desk all run on India time, wherever the screen is. */
+const india = { timeZone: "Asia/Kolkata" };
+export const time = (at: string, seconds = false) =>
   new Date(at).toLocaleTimeString("en-IN", {
+    ...india,
     hour: "2-digit",
     minute: "2-digit",
+    second: seconds ? "2-digit" : undefined,
+  });
+export const day = (at: string | Date, locale = "en-IN", year = true) =>
+  new Date(at).toLocaleDateString(locale, {
+    ...india,
+    day: "numeric",
+    month: "short",
+    year: year ? "numeric" : undefined,
   });
 /** Time today, otherwise the date. A bare time hides how old a case is. */
 export const when = (at: string) =>
-  new Date(at).toDateString() === new Date().toDateString()
-    ? time(at)
-    : new Date(at).toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-      });
+  day(at) === day(new Date()) ? time(at) : day(at, "en-IN", false);

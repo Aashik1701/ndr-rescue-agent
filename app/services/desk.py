@@ -117,11 +117,10 @@ inbox = chats.outerjoin(own, own.c.identity == chats.c.operation).outerjoin(
 
 
 def visible(row, operator: Operator) -> dict:
-    """The case id opens the customer's own chat. Viewers get a desk-only one."""
+    """The case id opens the customer's own chat. Viewers get only the desk's reference."""
     case = dict(row)
-    ref = case.pop("ref")
     if not operator.can("agent"):
-        case["id"] = ref
+        case["id"] = case["ref"]
     return case
 
 

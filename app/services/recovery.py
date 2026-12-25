@@ -87,9 +87,8 @@ class Recovery:
                             rows.c.checked_at,
                             rows.c.finding,
                             chats.c.brand,
-                            (
-                                chats.c.id if operator.can("agent") else chats.c.ref
-                            ).label("conversation"),
+                            # Opens the case on the desk, never the customer's chat.
+                            chats.c.ref.label("conversation"),
                         )
                         .select_from(joined)
                         .where(mine, attention)

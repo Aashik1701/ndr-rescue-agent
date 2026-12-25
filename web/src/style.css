@@ -1155,3 +1155,17 @@ nav small::before {
   color: #952c28;
   font-weight: 600;
 }
+/* A normal start replaces this long before it shows. */
+.boot {
+  padding: 48px 24px;
+  text-align: center;
+  animation: late 0s 5s both;
+}
+@keyframes late {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}

@@ -15,6 +15,7 @@ import {
 import { Logo } from "./Logo";
 import { Thread } from "./Thread";
 import { Queue } from "./Queue";
+import { savedSearch, saveSearch, start, useRoute } from "./route";
 type Inbox = {
   items: Shipment[];
   count: number;
@@ -110,14 +111,6 @@ function Reach({ metrics: m }: { metrics: Inbox["metrics"] }) {
     </details>
   );
 }
-const none = {
-  status: "",
-  language: "",
-  brand: "",
-  reason: "",
-  q: "",
-  view: "",
-};
 function reason(s: Shipment) {
   if (!s.attention) return when(s.updated);
   const label = urgent[s.attention];
@@ -126,19 +119,20 @@ function reason(s: Shipment) {
     : `${label} ${age(s.waiting_seconds)}`;
 }
 export function Desk({ token }: { token: string }) {
-  const [filters, filter] = useState(none);
-  const [offset, page] = useState(0);
-  const [selected, select] = useState("");
-  const [view, show] = useState<"inbox" | "queue">("inbox");
+  const { route, go, close } = useRoute();
+  const { tab, page, open, ...filters } = route;
+  const [q, write] = useState(savedSearch);
   // Search once typing pauses, not on every key.
-  const [typed, search] = useState("");
+  const [typed, search] = useState(q);
   useEffect(() => {
-    const timer = window.setTimeout(() => search(filters.q), 250);
+    saveSearch(q);
+    const timer = window.setTimeout(() => search(q), 250);
     return () => clearTimeout(timer);
-  }, [filters.q]);
+  }, [q]);
   useEffect(() => {
     document.title = "Rescue desk · Dellivery";
   }, []);
+  const offset = (page - 1) * 40;
   const { data, error, refresh, loading } = useFeed<Inbox>(
     base +
       "?" +
@@ -149,19 +143,38 @@ export function Desk({ token }: { token: string }) {
     status: statuses,
     reason: reasons,
     language: languages,
-    brand: Object.fromEntries((data?.brands ?? []).map((b) => [b, b])),
+    brand: Object.fromEntries(
+      // Keep a brand from the address in the list even if it has no cases.
+      [...new Set([...(data?.brands ?? []), filters.brand])]
+        .filter(Boolean)
+        .map((b) => [b, b]),
+    ),
   };
-  const active = selected;
+  const filtered = !!q || Object.values(filters).some(Boolean);
   const list = useRef<HTMLDivElement>(null);
-  function reset() {
-    filter(none);
-    page(0);
-    select("");
+  // Cases may be answered or filtered away while a later page is open.
+  const past = !loading && !!data?.count && offset >= data.count;
+  useEffect(() => {
+    if (past) go({ page: Math.ceil(data!.count / 40) }, true);
+  }, [past]);
+  // When a case closes, with the button or with Back, return to its row.
+  const last = useRef(open);
+  useEffect(() => {
+    const row = last.current;
+    last.current = open;
+    if (row && !open)
+      list.current?.querySelector<HTMLElement>(`[data-ref="${row}"]`)?.focus();
+  }, [open]);
+  function change(next: Partial<typeof filters>) {
+    go({ ...next, page: 1, open: "" });
   }
-  function change(key: string, value: string) {
-    filter({ ...filters, [key]: value });
-    page(0);
-    select("");
+  function turn(to: number) {
+    list.current?.scrollTo(0, 0);
+    go({ page: to, open: "" });
+  }
+  function reset() {
+    write("");
+    go({ ...start });
   }
   return (
     <div className="desk">
@@ -171,7 +184,11 @@ export function Desk({ token }: { token: string }) {
         <span>Rescue desk</span>
         <div className="views">
           {(["inbox", "queue"] as const).map((v) => (
-            <button key={v} aria-pressed={view === v} onClick={() => show(v)}>
+            <button
+              key={v}
+              aria-pressed={tab === v}
+              onClick={() => go({ tab: v })}
+            >
               {v === "inbox" ? "Inbox" : "Queue"}
             </button>
           ))}
@@ -194,31 +211,26 @@ export function Desk({ token }: { token: string }) {
           {error} <button onClick={() => refresh()}>Retry</button>
         </div>
       )}
-      {view === "queue" ? (
+      {tab === "queue" ? (
         <Queue
           token={token}
           waiting={() => {
-            filter({ ...none, status: "HANDOFF" });
-            page(0);
-            select("");
-            show("inbox");
+            write("");
+            go({ ...start, status: "HANDOFF" });
           }}
-          open={(id) => {
-            select(id);
-            show("inbox");
-          }}
+          open={(ref) => go({ tab: "inbox", open: ref })}
         />
       ) : data ? (
         <>
           <Metrics metrics={data.metrics} />
           <Reach metrics={data.metrics} />
-          <div className={"workspace " + (selected ? "opened" : "")}>
+          <div className={"workspace " + (open ? "opened" : "")}>
             <aside>
               <div className="filters">
                 <h2>
                   Inbox{" "}
                   <span>{loading ? "…" : data.count.toLocaleString()}</span>
-                  {Object.values(filters).some(Boolean) && (
+                  {filtered && (
                     <button className="clear" onClick={reset}>
                       Clear filters
                     </button>
@@ -235,7 +247,7 @@ export function Desk({ token }: { token: string }) {
                     <button
                       key={value}
                       aria-pressed={filters.view === value}
-                      onClick={() => change("view", value)}
+                      onClick={() => change({ view: value })}
                     >
                       {label}
                     </button>
@@ -245,16 +257,20 @@ export function Desk({ token }: { token: string }) {
                   type="search"
                   aria-label="Search shipments"
                   placeholder="Search AWB or brand"
-                  value={filters.q}
+                  value={q}
                   maxLength={100}
-                  onChange={(e) => change("q", e.target.value)}
+                  onChange={(e) => {
+                    write(e.target.value);
+                    // A new search starts at the top. It adds no step to Back.
+                    go({ page: 1, open: "" }, true);
+                  }}
                 />
                 {(Object.keys(options) as (keyof typeof options)[]).map((k) => (
                   <select
                     key={k}
                     aria-label={k}
                     value={filters[k]}
-                    onChange={(e) => change(k, e.target.value)}
+                    onChange={(e) => change({ [k]: e.target.value })}
                   >
                     <option value="">
                       All {k === "status" ? "statuses" : k + "s"}
@@ -273,8 +289,9 @@ export function Desk({ token }: { token: string }) {
                     <button
                       className="row"
                       key={s.id}
-                      aria-current={active === s.id}
-                      onClick={() => select(s.id)}
+                      data-ref={s.ref}
+                      aria-current={open === s.ref}
+                      onClick={() => go({ open: s.ref })}
                     >
                       <strong>{s.brand}</strong>
                       <small
@@ -309,7 +326,7 @@ export function Desk({ token }: { token: string }) {
                       {data.views.attention === 0 &&
                       filters.view === "attention"
                         ? "Nobody is waiting. New cases appear here by themselves."
-                        : Object.values(filters).some(Boolean)
+                        : filtered
                           ? "No matching shipments. Try clearing the filters."
                           : "No shipments yet. Incoming cases will appear here."}
                     </p>
@@ -319,11 +336,7 @@ export function Desk({ token }: { token: string }) {
               <footer>
                 <button
                   disabled={loading || !offset}
-                  onClick={() => {
-                    list.current?.scrollTo(0, 0);
-                    page(offset - 40);
-                    select("");
-                  }}
+                  onClick={() => turn(page - 1)}
                 >
                   Previous
                 </button>
@@ -338,32 +351,19 @@ export function Desk({ token }: { token: string }) {
                 </span>
                 <button
                   disabled={loading || offset + 40 >= data.count}
-                  onClick={() => {
-                    list.current?.scrollTo(0, 0);
-                    page(offset + 40);
-                    select("");
-                  }}
+                  onClick={() => turn(page + 1)}
                 >
                   Next
                 </button>
               </footer>
             </aside>
-            {active ? (
+            {open ? (
               <Thread
-                key={active}
-                id={active}
+                key={open}
+                id={open}
                 token={token}
                 operator={data.operator}
-                back={() => {
-                  select("");
-                  requestAnimationFrame(() =>
-                    list.current
-                      ?.querySelectorAll("button")
-                      [
-                        data.items.findIndex((item) => item.id === active)
-                      ]?.focus(),
-                  );
-                }}
+                back={close}
                 changed={refresh}
               />
             ) : (

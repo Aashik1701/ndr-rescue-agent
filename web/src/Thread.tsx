@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef, useLayoutEffect } from "react";
 import {
   base,
+  day,
   languages,
   reasons,
   request,
@@ -16,6 +17,7 @@ import { Missing } from "./Entry";
 import { Logo } from "./Logo";
 import { Agreement, readable } from "./Agreement";
 import { Choices } from "./Choices";
+import { current, load, save, type Draft } from "./drafts";
 import { names, script, tags, words } from "./words";
 const speakers: Record<string, string> = {
   agent: "Delivery assistant",
@@ -53,7 +55,7 @@ function TimelineText({ event }: { event: Message }) {
   if (event.role !== "ndr") return <>{event.text}</>;
   try {
     const n = JSON.parse(event.text);
-    const failed = new Date(n.attempted_at).toLocaleString("en-IN");
+    const failed = `${day(n.attempted_at)}, ${time(n.attempted_at)} IST`;
     return (
       <pre>
         {[
@@ -74,10 +76,12 @@ function History({
   timeline,
   status,
   empty = "No messages yet",
+  locale,
   children,
 }: {
   events: Message[];
   empty?: string;
+  locale?: string;
   ops: boolean;
   timeline: boolean;
   status: string;
@@ -89,7 +93,7 @@ function History({
     const el = ref.current;
     if (el && follow.current) el.scrollTop = timeline ? 0 : el.scrollHeight;
   }, [events.at(-1)?.id]);
-  let day = "";
+  let shown = "";
   return (
     <div
       className={"history " + (timeline ? "audit" : "")}
@@ -107,16 +111,12 @@ function History({
       {events
         .filter((e) => timeline || speakers[e.role])
         .map((e) => {
-          const date = new Date(e.at).toLocaleDateString("en-IN", {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-          });
-          const show = date !== day;
-          day = date;
+          const date = day(e.at, locale);
+          const show = date !== shown;
+          shown = date;
           return (
             <div key={e.id}>
-              {show && <div className="day">{date}</div>}
+              {show && <div className="day">{date} · IST</div>}
               <article
                 data-message={e.id}
                 data-role={e.role}
@@ -132,11 +132,7 @@ function History({
                   </b>
                 )}
                 <TimelineText event={e} />
-                <time dateTime={e.at}>
-                  {timeline
-                    ? new Date(e.at).toLocaleTimeString("en-IN")
-                    : time(e.at)}
-                </time>
+                <time dateTime={e.at}>{time(e.at, timeline)}</time>
               </article>
             </div>
           );
@@ -145,8 +141,6 @@ function History({
     </div>
   );
 }
-// Drafts only live in this tab's memory, including the retry ID.
-const drafts = new Map<string, { text: string; submission: string }>();
 export function Thread({
   id,
   token,
@@ -169,14 +163,15 @@ export function Thread({
     true,
   );
   const [timeline, view] = useState(false);
-  const [draft, update] = useState(() => drafts.get(url));
+  const [draft, update] = useState(() => load(url, !token));
   const text = draft?.text ?? "";
-  function edit(value: string) {
-    const next = { text: value, submission: crypto.randomUUID() };
-    if (value) drafts.set(url, next);
-    else drafts.delete(url);
+  function keep(next: Draft) {
+    save(url, next, !token);
     update(next);
+    return next;
   }
+  const edit = (value: string) =>
+    keep({ text: value, submission: crypto.randomUUID() });
   const input = useRef<HTMLInputElement>(null);
   const header = useRef<HTMLElement>(null);
   const loaded = !!s;
@@ -195,6 +190,22 @@ export function Thread({
     acted.current = "";
     ((!release && input.current) || control.current)?.focus();
   }, [busy]);
+  // The message arrived but its answer was lost. The chat already shows it, so do
+  // not ask for it again. Nothing may be sent after an opt-out or a deletion.
+  const arrived =
+    draft?.after !== undefined &&
+    s?.events.some(
+      (e) =>
+        e.role === "customer" &&
+        e.id > draft.after! &&
+        e.text.trim() === draft.text.trim(),
+    );
+  const over = missing || s?.cleared || s?.status === "OPTED_OUT";
+  useEffect(() => {
+    if (token || busy || !text || !(arrived || over)) return;
+    edit("");
+    fail("");
+  }, [token, busy, text, arrived, over]);
   const w = words[(!token && s?.language) || "en"] ?? words.en;
   useEffect(() => {
     if (token || !s) return;
@@ -225,6 +236,10 @@ export function Thread({
     setBusy(true);
     fail("");
     tell("");
+    const sent =
+      !token && draft
+        ? keep({ ...draft, after: draft.after ?? s?.events.at(-1)?.id ?? 0 })
+        : draft;
     try {
       const result = await request<Detail>(
         url,
@@ -238,7 +253,7 @@ export function Thread({
           : { text, submission: draft?.submission },
       );
       refresh(result);
-      if (action === "reply" && drafts.get(url) === draft) edit("");
+      if (action === "reply" && current(url) === sent) edit("");
       if (action === "release")
         tell(
           "Handed back. The assistant will answer the customer's next message.",
@@ -257,6 +272,16 @@ export function Thread({
     }
   }
   if (missing && !token) return <Missing chat />;
+  // Same answer for a deleted case, a wrong link and another company's case.
+  if (missing && back)
+    return (
+      <div className="notice" role="alert">
+        This case is not available on this desk.
+        <button autoFocus onClick={back}>
+          Back to inbox
+        </button>
+      </div>
+    );
   if (!s)
     return (
       <div className="notice" role="status">
@@ -316,7 +341,7 @@ export function Thread({
           <>
             {agent && !stopped && s.opening_id && (
               <a
-                href={"/inbox/" + id}
+                href={"/inbox/" + s.id}
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -324,7 +349,11 @@ export function Thread({
               </a>
             )}
             {agent && (
-              <a href={"/chat/" + id} target="_blank" rel="noopener noreferrer">
+              <a
+                href={"/chat/" + s.id}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 Open chat ↗
               </a>
             )}
@@ -388,6 +417,7 @@ export function Thread({
         ops={!!token}
         timeline={timeline}
         status={s.status}
+        locale={token || s.language === "hinglish" ? "en-IN" : tags[s.language]}
         empty={s.cleared ? w.cleared : undefined}
       >
         {!token && open && !s.events.some((e) => e.role === "customer") && (

@@ -31,17 +31,17 @@ A ✓ means fixed since the audit.
 | 1 ✓ | **Customers cannot reliably reach a person.** Only set English phrases work. "Can I speak with someone from support?" and requests in Hindi, Hinglish and Tamil got the general menu. No button offers it. A second unclear message does reach the desk | Seen, 4 of 5 requests failed | `machine.py:300` | Help |
 | 2 ✓ | **A mistyped chat link shows raw code**, `{"detail":"Invalid request"}`. An unknown page shows `{"detail":"Not Found"}` | Seen | `main.py:135`, `main.py:162` | Entry |
 | 3 ✓ | **The inbox does not put urgent cases first.** It sorts by last update. A row does not say how long the customer has waited, although the database records it | Seen | `desk.py:148` | Queue |
-| 4 | **Refreshing the desk loses the open case and all filters.** Back leaves the desk, because the address never changes | Seen | `Desk.tsx:111` | Navigation |
-| 5 | **Times follow the device, not India.** A New York browser showed 24 Dec, 08:54 pm for a message sent 25 Dec, 7:24 am IST. Slots are always IST, and nothing says so | Seen | `api.ts:149` | Reschedule, Detail |
+| 4 ✓ | **Refreshing the desk loses the open case and all filters.** Back leaves the desk, because the address never changes | Seen | `Desk.tsx:111` | Navigation |
+| 5 (part) | **Times follow the device, not India.** A New York browser showed 24 Dec, 08:54 pm for a message sent 25 Dec, 7:24 am IST. Slots are always IST, and nothing says so | Seen | `api.ts:149` | Reschedule, Detail |
 | 6 | **When the desk session ends, a half-written reply is lost** and nothing explains the return to sign-in | Seen | `api.ts:77`, `Thread.tsx:160` | Takeover |
 | 7 | **The desk cannot see the shipment itself:** TMS status, booked slot, payment mode. It must be read from the event list | Code, and the API fields | `desk.py`, `detail` | Detail |
-| 8 | **Any crash or failed script leaves a blank page**, with no message or reload button | Seen | `main.tsx:175` | Conversation |
+| 8 ✓ | **Any crash or failed script leaves a blank page**, with no message or reload button | Seen | `main.tsx:175` | Conversation |
 | 9 | Address confirmation is one long sentence. A new slot gets a clear summary card | Seen | `desk.py:214` | Address |
 | 10 ✓ | The same sign-in message covers a wrong token and no connection | Seen | `main.tsx:149` | Entry |
 | 11 ✓ | An unknown chat link says "Conversation unavailable", offers a pointless Retry and keeps asking the server every 4 seconds | Seen | `api.ts:134` | Entry |
 | 12 ✓ | The entry form waits for the health check. With a 5-second delay it appeared after 5.4 seconds | Seen | `main.tsx:184` | Entry |
 | 13 | A lead takes a case from a colleague with one click and no warning. The colleague's reply box closes, and only the footer says who has it | Seen | `Thread.tsx:341` | Takeover |
-| 14 | A customer's unsent text is lost on refresh | Seen | `Thread.tsx:160` | Conversation |
+| 14 ✓ | A customer's unsent text is lost on refresh | Seen | `Thread.tsx:160` | Conversation |
 | 15 | Summary figures have no definitions or time window. The pilot API accepts dates and a brand, but the screen does not offer them | Code | `desk.py:91`, `Queue.tsx:186` | Metrics |
 | 16 ✓ | After asking for help, further messages get no sign that anyone has seen them. The line stays "Our delivery desk will reply here" | Seen | `Thread.tsx` | Help |
 | 17 | The assistant writes dates as `2026-12-26`. Changing this touches replies used in the evaluation | Seen | `machine.py`, `proposal` | Reschedule |
@@ -132,6 +132,34 @@ Measured on this Mac with 20,000 cases and 6,000 of them waiting: about one seco
 Limits: the "oldest handoff" figure in the Queue view and its alert still use the first handoff time, so they can show a longer wait than the inbox. When the order changes while someone moves between pages, a case can appear twice or be missed until the next refresh.
 
 Tested in `test_desk.py` and `urgent cases first` in `tests/journeys.cjs`, on this Mac only.
+
+## Navigation, done
+
+The desk's address now holds the view (Inbox or Queue), filters, page and open case. Refresh keeps them, and Back undoes them one at a time. No database change was needed.
+
+- **Case links:** the address uses the desk's own reference, not the id that opens the customer's chat. A colleague can open the link after signing in. Another company's case gives the same "not available" answer as a case that does not exist.
+- **Search text** stays in the browser tab, not in the address or history. It survives a refresh and is forgotten on sign-out. Back does not undo it.
+- **Case to case** is one step, so Back always closes the case and returns to its row in the list.
+- **Bad addresses:** unknown values are ignored, and a page past the end moves to the last page.
+
+Limits: paging still counts rows, so a case can move between pages when the order changes. If a session ends by itself, the desk opens at the start after sign-in.
+
+Tested in `refresh, back and links` in `tests/journeys.cjs` and `test_operations.py`, on this Mac only.
+
+## Conversation, done
+
+| Before | Now |
+| --- | --- |
+| A crash or failed script left a blank page | A short message and a reload button. If the script never starts, the message appears after 5 seconds |
+| Unsent text was lost on refresh | It stays in that browser tab. It is removed once sent, on STOP, and when the chat is deleted |
+| When a message arrived but its answer was lost, the page still said it could not check | The page finds the message in the chat and empties the box |
+| Times followed the device | Every time is India time, on the desk too. The day heading says IST |
+
+The unsent text keeps its submission ID, so sending it again after a refresh cannot repeat the message.
+
+Limits: unsent text can include an address, and it stays on the device until the tab closes. Desk drafts are still lost on refresh. The slot buttons do not say IST yet. The new line for a crashed page needs a native review in Hindi, Hinglish and Tamil. The page that never starts is in English only.
+
+Tested in `unsent text`, `page fails to load`, `times in India` and `customer connection loss` in `tests/journeys.cjs`, on this Mac only.
 
 ## Not checked
 

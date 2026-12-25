@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import { Crash } from "./Crash";
 import { Desk } from "./Desk";
 import { Entry, Missing } from "./Entry";
 import { PilotInbox } from "./PilotInbox";
@@ -20,4 +21,4 @@ function page() {
   return location.pathname === "/" ? <Entry /> : <Missing />;
 }
 
-createRoot(document.getElementById("root")!).render(page());
+createRoot(document.getElementById("root")!).render(<Crash>{page()}</Crash>);
