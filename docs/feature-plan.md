@@ -123,11 +123,11 @@ The inbox now puts the most urgent cases first, in this order. Within a group, t
 | 4 | Update delayed | A TMS update has been pending for over 5 minutes |
 | 5 | No reply | The customer never answered the reminder |
 
-Everything else follows, newest first. "Needs attention" and "Mine" filter the list and show how many cases they hold. Viewers have no "Mine", because they cannot take a case.
+Everything else follows, newest first. "Needs attention" shows groups 1 to 4 and "Mine" your own cases, each with a count. Group 5 is left out: on the live sandbox data 1,997 of 2,000 customers had never replied, which made the filter useless. Viewers have no "Mine", because they cannot take a case.
 
 The wait comes from the messages, not from the stored handoff time, which only keeps the first handoff. It stops when the desk replies and starts again with the customer's next message. No database change was needed.
 
-Measured on this Mac with 20,000 cases and 6,000 of them waiting: about one second per refresh. The live server is smaller and was not measured.
+Measured on this Mac with 20,000 cases and 6,000 of them waiting: about one second per refresh. On the live server, with 2,000 cases: about 0.1 seconds.
 
 Limits: the "oldest handoff" figure in the Queue view and its alert still use the first handoff time, so they can show a longer wait than the inbox. When the order changes while someone moves between pages, a case can appear twice or be missed until the next refresh.
 

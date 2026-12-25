@@ -277,7 +277,13 @@ export function Desk({ token }: { token: string }) {
                       onClick={() => select(s.id)}
                     >
                       <strong>{s.brand}</strong>
-                      <small className={s.attention ? "urgent" : ""}>
+                      <small
+                        className={
+                          s.attention && s.attention !== "no_reply"
+                            ? "urgent"
+                            : ""
+                        }
+                      >
                         {reason(s)}
                       </small>
                       <small>

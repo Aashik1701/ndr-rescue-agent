@@ -826,11 +826,12 @@ async def test_urgent_cases_come_first(desk, engine, monkeypatch):
     waits = {i["awb"]: i["waiting_seconds"] for i in listing["items"]}
     assert 5400 <= waits["LONG"] < 5460 and 300 <= waits["SHORT"] < 360
     assert waits["ANSWERED"] is waits["SILENT"] is waits["CALM"] is None
-    assert listing["views"] == {"attention": 6, "mine": 1}
+    # Silence is labelled and sorted, but does not count as somebody waiting.
+    assert listing["views"] == {"attention": 5, "mine": 1}
 
     # Views, other filters and paging work together.
     urgent = await inbox(view="attention")
-    assert urgent["count"] == 6 and urgent["items"] == [
+    assert urgent["count"] == 5 and urgent["items"] == [
         {**i, "waiting_seconds": j["waiting_seconds"]}
         for i, j in zip(listing["items"], urgent["items"], strict=False)
     ]
@@ -842,7 +843,7 @@ async def test_urgent_cases_come_first(desk, engine, monkeypatch):
     ]
     # A viewer sees the same order, but never the id that opens the customer's chat.
     viewer = await inbox("vera", view="attention")
-    assert [i["awb"] for i in viewer["items"]] == [awb for awb, _ in seen[:6]]
+    assert [i["awb"] for i in viewer["items"]] == [awb for awb, _ in seen[:5]]
     assert not {i["id"] for i in viewer["items"]} & set(ids.values())
     assert viewer["views"]["mine"] == 0
     refused = {"params": {"view": "attention"}}
@@ -854,7 +855,7 @@ async def test_urgent_cases_come_first(desk, engine, monkeypatch):
     # Another tenant's waiting customer is neither shown nor counted.
     other = (await start(web, "THEIRS", key="other"))["conversation_id"]
     await say(other, "I want to talk to a person")
-    assert (await inbox(view="attention"))["count"] == 6
+    assert (await inbox(view="attention"))["count"] == 5
 
     # A customer who writes after an answer waits again, from that message only.
     await back("ANSWERED", 600)

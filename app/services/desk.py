@@ -108,6 +108,9 @@ attention = case(
     else_=None,
 )
 URGENCY = ("stop_rejected", "waiting", "unanswered", "stuck", "no_reply")
+# A silent customer is worth a follow-up, but nobody is waiting. Silence is common, so
+# counting it would bury the people who are.
+urgent = attention.in_(URGENCY[:-1])
 inbox = chats.outerjoin(own, own.c.identity == chats.c.operation).outerjoin(
     wait, true()
 )
@@ -148,7 +151,7 @@ class Desk:
                 conditions.append(chats.c[name] == value)
         mine = chats.c.owner == operator.name
         if view:
-            conditions.append(mine if view == "mine" else attention.is_not(None))
+            conditions.append(mine if view == "mine" else urgent)
         if query:
             conditions.append(
                 or_(
@@ -214,7 +217,7 @@ class Desk:
                 (
                     await conn.execute(
                         select(
-                            func.count(attention).label("attention"),
+                            func.count().filter(urgent).label("attention"),
                             func.count().filter(mine).label("mine"),
                         )
                         .select_from(inbox)
