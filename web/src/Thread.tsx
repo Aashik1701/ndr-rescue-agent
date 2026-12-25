@@ -509,11 +509,15 @@ export function Thread({
       {token && (
         <>
           <div className="meta">
-            <em className={s.status}>
-              {human && s.owner ? "With " + s.owner : statuses[s.status]}
+            <em className={s.stage ?? s.status}>
+              {human && s.owner
+                ? "With " + s.owner
+                : statuses[s.stage ?? s.status]}
             </em>
             {reasons[s.reason]} · {languages[s.language]}
-            {s.outcome && " · " + s.outcome.replaceAll("_", " ")}
+            {s.outcome &&
+              s.outcome !== "no_reply" &&
+              " · " + s.outcome.replaceAll("_", " ")}
             {s.remote_opt_out && " · TMS opt-out " + s.remote_opt_out}
             {s.remote_opt_out === "rejected" &&
               " · Review in TMS. Keep messaging blocked."}
@@ -606,15 +610,20 @@ export function Thread({
                 ? s.status === "RESOLVED"
                   ? "Resolved · If the customer writes again, the case opens for takeover"
                   : statuses[s.status]
-                : s.status === "HANDOFF"
-                  ? agent
-                    ? "The customer is waiting for a person · Take over to reply"
-                    : "Waiting for a team member"
-                  : human
-                    ? `${s.owner ?? "The desk"} is handling this conversation`
-                    : agent
-                      ? "Assistant active · Take over to reply. The assistant then stops, and any change the customer has not agreed to is dropped."
-                      : "Assistant active · Read only"}
+                : s.stage === "NOT_CONTACTED" || s.stage === "NO_REPLY"
+                  ? (s.stage === "NO_REPLY"
+                      ? "The customer has not replied"
+                      : "The customer has not opened the greeting yet") +
+                    " · The assistant answers if they write"
+                  : s.status === "HANDOFF"
+                    ? agent
+                      ? "The customer is waiting for a person · Take over to reply"
+                      : "Waiting for a team member"
+                    : human
+                      ? `${s.owner ?? "The desk"} is handling this conversation`
+                      : agent
+                        ? "Assistant active · Take over to reply. The assistant then stops, and any change the customer has not agreed to is dropped."
+                        : "Assistant active · Read only"}
             {token && agent && text && (
               <div className="unsent">
                 <strong>Your unsent reply</strong>

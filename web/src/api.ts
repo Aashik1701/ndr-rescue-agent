@@ -41,6 +41,8 @@ export const statuses: Record<string, string> = {
   OPTED_OUT: "Opted out",
   OPT_OUT_REJECTED: "TMS opt-out rejected",
   HANDOFF: "Needs help",
+  NO_REPLY: "No reply",
+  NOT_CONTACTED: "Not contacted yet",
   HUMAN: "On desk",
 };
 /** Why a case is at the top of the list. */
@@ -60,6 +62,8 @@ export type Shipment = {
   reason: string;
   language: string;
   status: string;
+  // What the desk shows. A silent customer is not one who needs help.
+  stage?: string;
   opening_id?: number;
   receipt_id?: number;
   receipt_delivered?: boolean;

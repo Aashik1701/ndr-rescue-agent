@@ -47,13 +47,11 @@ async def test_hook_poll_and_permissions(desk, caplog):
     await intake.poll()
     assert set(intake.pending) == {"NDRA2", "NDRA3"}
     await intake.webhook("A1")
-    listing = (
-        await web.get(
-            ROOT
-            + "?brand=Example&reason=ADDRESS_ISSUE&language=en&status=AWAITING_ADDRESS&q=A1",
-            headers=AUTH,
-        )
-    ).json()
+    every = "?brand=Example&reason=ADDRESS_ISSUE&language=en&q=A1&status="
+    # Nobody has opened the greeting, so we are not waiting for this customer's address.
+    waiting = await web.get(ROOT + every + "AWAITING_ADDRESS", headers=AUTH)
+    assert waiting.json()["count"] == 0
+    listing = (await web.get(ROOT + every + "NOT_CONTACTED", headers=AUTH)).json()
     assert listing["count"] == 1
     assert listing["metrics"]["contacted"] == 0
     chat = listing["items"][0]["id"]
@@ -827,7 +825,8 @@ async def test_urgent_cases_come_first(desk, engine, monkeypatch):
     assert 5400 <= waits["LONG"] < 5460 and 300 <= waits["SHORT"] < 360
     assert waits["ANSWERED"] is waits["SILENT"] is waits["CALM"] is None
     # Silence is labelled and sorted, but does not count as somebody waiting.
-    assert listing["views"] == {"attention": 5, "mine": 1}
+    views = listing["views"]
+    assert (views["attention"], views["mine"]) == (5, 1)
 
     # Views, other filters and paging work together.
     urgent = await inbox(view="attention")
@@ -897,4 +896,4 @@ async def test_two_operators_and_the_waiting_list(desk):
     assert all(r.json()["count"] == 1 for r in (done[1], done[3], done[4]))
     after = (await look()).json()
     assert after["items"][0]["attention"] == "unanswered"
-    assert after["views"] == {"attention": 1, "mine": 1}
+    assert (after["views"]["attention"], after["views"]["mine"]) == (1, 1)

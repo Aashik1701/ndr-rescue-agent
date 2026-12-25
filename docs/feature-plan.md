@@ -121,7 +121,7 @@ The inbox now puts the most urgent cases first, in this order. Within a group, t
 | 2 | Waiting 12m, "Needs help" | A customer is with the desk and nobody has taken the case |
 | 3 | Waiting 12m, "With asha" | Somebody took the case, but the customer has no answer yet |
 | 4 | Update delayed | A TMS update has been pending for over 5 minutes |
-| 5 | No reply | The customer never answered the reminder. If they write later, the assistant answers and the case leaves this group |
+| 5 | Failed 2d ago, "No reply" or "Not contacted yet" | The reminder ran out. Nobody is waiting. If the customer writes later, the assistant answers and the case leaves this group |
 
 Everything else follows, newest first. "Needs attention" shows groups 1 to 4 and "Mine" your own cases, each with a count. Group 5 is left out: on the live sandbox data 1,997 of 2,000 customers had never replied, which made the filter useless. Viewers have no "Mine", because they cannot take a case.
 
@@ -235,19 +235,38 @@ Limits: people who share one desk token cannot be told apart, so they can see ea
 
 Tested in `test_takeover.py` and in the `takeover between operators` journey, on this Mac only.
 
+## Contact and silence, done
+
+A reviewer saw "Greeting reached: 3" beside "No reply: 1,997". Nobody can ignore a greeting they never got. The reminder timer also ran for customers who had never opened it, and all of them were counted as silent.
+
+| Now shown as | Means |
+| --- | --- |
+| Not contacted yet | The customer has not opened the greeting and has not written |
+| No reply | The customer opened it, then answered neither the greeting nor the reminder |
+| Needs help | A customer is waiting for a person. Silent customers no longer carry this badge |
+
+- **One rule for every screen.** The figures, the badges, the status filter and the Queue page ask the same question in `services/desk.py`, so they cannot disagree.
+- **Queue shows the work.** It lists the same cases as "Needs attention" in the inbox, with their waiting time. Below them are the two groups in which nobody is waiting, each with a button to see its cases.
+- **What these numbers mean** opens over the inbox and no longer changes the page. On a phone, the Metrics page explains them.
+
+"Not contacted yet" is large on the sandbox because the inbox is simulated: a greeting counts only when somebody opens the link. No greeting was made up to improve the number. Customers who sent STOP, or whose case the desk took, are not in this group.
+
+Tested in `test_metrics.py`, `test_desk.py` and the `contact and silence agree` journey, on this Mac only.
+
 ## Metrics, done
 
 A new **Metrics** page explains every figure. The strip above the inbox uses the same numbers, so the two cannot disagree.
 
 | Figure | Counts | Out of |
 | --- | --- | --- |
-| Greeting reached | The greeting opened in the simulated inbox | Shipments greeted |
+| Greeting reached | The greeting opened in the simulated inbox, or the customer wrote | All shipments |
+| Not contacted yet | Neither of these has happened | All shipments |
 | Accepted by the TMS | A new slot, address, prepaid or return the customer agreed to and the TMS accepted | All shipments |
 | Re-attempt scheduled | New slots the TMS accepted. Never called a delivery | All shipments |
 | Rescued | The TMS shows `DELIVERED` | New slots booked at least 7 days ago |
 | Time to accept | Median from the failed delivery to the TMS accepting a change | Shipments with both times |
 | Needed a person | Sent to the desk, or taken over by it, at least once | All shipments |
-| No reply | No answer to the greeting or the reminder, and nobody has taken the case | All shipments |
+| No reply | Reached, but no answer to the greeting or the reminder, and nobody has taken the case | Shipments reached |
 | Model cost | Usage the provider reports | – |
 
 - **Period and brand.** Today, 7 days, 28 days or chosen dates, by the day the shipment first arrived. Days start at midnight in India. The choice is in the address.

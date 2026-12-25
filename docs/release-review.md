@@ -2,9 +2,9 @@
 
 25 December 2026, IST. Made by the same AI that wrote the code, so treat it as a careful self-check, not an independent review.
 
-**Verdict: ready to release to the sandbox site, not ready for real customers.** Local checks pass on the new code. The live site still runs `497d433`, one release behind.
+**Verdict: released to the sandbox site, not ready for real customers.** The live site runs `f418274`, the code reviewed here.
 
-## On this Mac, new code
+## On this Mac, before the release
 
 The TMS was a local double, except in the sandbox rows. Every sandbox run used new disposable tenants.
 The sandbox runs came just before the two small screen fixes listed under *Found and fixed*. The other checks were repeated after them.
@@ -12,9 +12,9 @@ The sandbox runs came just before the two small screen fixes listed under *Found
 | Check | Result |
 | --- | --- |
 | Unit tests | 494 passed |
-| Database tests | 222 passed |
+| Database tests | 222 passed, and 224 after the later fixes |
 | Style, types and web build | Clean |
-| Browser journeys, Chrome, three screen sizes | 44 of 44, with 57 clean axe scans |
+| Browser journeys, Chrome, three screen sizes | 44 of 44, with 57 clean axe scans. After the later fixes: 45 of 45, with 59 |
 | Browser journeys on the hosted sandbox | 6 of 6: new slot, address, prepaid, return, a wrong slot, STOP |
 | [Demo walkthrough](demo.md) on the hosted sandbox | 7 of 7 steps |
 | Longer walk on the hosted sandbox | 12 of 12 steps, listed below |
@@ -40,16 +40,18 @@ The longer walk, one customer and one operator:
 11. Nothing is sent after STOP.
 12. The pages report no errors.
 
-## On the live site, `497d433`
+## On the live site, `f418274`
 
 | Check | Result |
 | --- | --- |
 | [Public checks](deployment.md#public-checks) on disposable tenants | 28 of 28. Viewer and agent sign-in skipped, because the tokens are private |
-| Demo button, address without a landmark, booking, STOP in one chat only | Passed |
-| HTTPS redirect, security headers, desk and webhook without a token, hidden pages | As expected |
-| GitHub tests for this commit | Passed |
+| Demo chat at phone size: address without a landmark, refresh, lost connection, sent once, STOP | Passed |
+| A phone on its side, 360 pixels high | The page scrolls. Tapping the reply box brings it into view |
+| HTTPS redirect, security headers, desk and webhook without a token, hidden pages | As expected, checked on the release before, `497d433` |
 
-**Not tested on the live site:** anything behind the desk sign-in, a late reply from a customer who had been silent, and everything in the new code.
+A reviewer then used the live desk with a token: sign-in, paging over 2,000 cases, search, all four filters, takeover, hand back and the phone layout worked.
+
+**Not tested on the live site:** a late reply from a customer who had been silent, and the later fixes below.
 
 ## Found and fixed in this review
 
@@ -57,11 +59,17 @@ The longer walk, one customer and one operator:
 - After a failed send, the customer saw "Press Send to try again" beside a button that only refreshed.
 - The README described the old metrics and said that drafts are lost on a refresh.
 
+## Fixed later, not live yet
+
+The reviewer found two contradictions on the desk. [How they were fixed](feature-plan.md#contact-and-silence-done)
+
+- 1,997 customers were counted as *No reply*, although only 3 had ever been reached. The others are now *Not contacted yet*.
+- Queue said that nothing needs attention, while the inbox was full of *Needs help* badges. Both now use one rule, and Queue lists the cases.
+
 ## Still open
 
 | Issue | Effect | Who |
 | --- | --- | --- |
-| The live desk was never opened by a tester | A judge could be the first | You |
 | No real phone, Safari, Firefox or screen reader | Layout or speech problems could be missed | You |
 | Native speakers have not read the Hindi, Hinglish and Tamil | Wording may sound wrong | You |
 | Backups exist only on the server | Losing the server loses everything | You |
@@ -74,7 +82,7 @@ The [evidence matrix](audit-m10.md) has the longer list. The [feature plan](feat
 
 ## Checklist to try by hand
 
-After the release, on <https://16-4-47-126.sslip.io>. Everything is sandbox data.
+On <https://16-4-47-126.sslip.io>. Everything is sandbox data.
 
 **On a phone, without signing in**
 
@@ -83,18 +91,18 @@ After the release, on <https://16-4-47-126.sslip.io>. Everything is sandbox data
 - [ ] In a new demo chat with *Wrong address*, send a house number, street and pincode without a landmark.
 - [ ] Refresh before you confirm. The question is still there.
 - [ ] Turn on flight mode, send a message, turn it off, and send again. It appears once.
-- [ ] Turn the phone on its side. The reply box stays in view.
+- [ ] Turn the phone on its side. Tap the reply box, and it comes into view.
 - [ ] Repeat one chat in Hindi, Hinglish or Tamil with somebody who speaks it.
 - [ ] Send **STOP**. The box to write in goes away, and another demo chat still works.
 
 **On a computer, with the judge token**
 
 - [ ] **Operations** opens the desk. A wrong token is refused.
-- [ ] Open a case marked *No reply*, then **Pilot inbox** and **Open customer chat**. Write "tomorrow evening". The assistant asks you to confirm.
-- [ ] Write "I want to talk to a person". The case appears under **Needs attention**.
+- [ ] Open a case marked *Not contacted yet*, then **Pilot inbox** and **Open customer chat**. Write "tomorrow evening". The assistant asks you to confirm.
+- [ ] Write "I want to talk to a person". The case appears under **Needs attention** and in **Queue**.
 - [ ] **Take over**, reply, and see it in the chat. Refresh. The case is still yours. **Hand back**.
-- [ ] **Queue** shows no request that failed or is uncertain.
-- [ ] **Metrics** shows silent customers under *No reply*, not *Needed a person*. *Rescued* says *Not yet known*.
+- [ ] **Queue** and the inbox show the same number for *Needs attention*, and no request failed or is uncertain.
+- [ ] *No reply* is never larger than *Greeting reached*. *Rescued* says *Not yet known*.
 - [ ] Use only the Tab and Enter keys to open a case and reply.
 - [ ] Sign out. The Back button does not show the desk again.
 - [ ] Last of all, send **STOP** in one desk chat.

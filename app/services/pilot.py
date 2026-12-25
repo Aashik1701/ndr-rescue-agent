@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 
 from app.agent.machine import State
 from app.services.conversations import Conversations, chats
+from app.services.desk import heard, silent, uncontacted
 
 # A scheduled attempt has this long to show DELIVERED before it counts against us.
 OBSERVE = timedelta(days=7)
@@ -32,9 +33,6 @@ async def measures(
         where.append(chats.c.brand == brand)
     booked = chats.c.outcome == "reattempt"
     accepted = chats.c.resolved.is_not(None)
-    silent = (chats.c.status == State.HANDOFF) & func.coalesce(
-        chats.c.outcome == "no_reply", False
-    )
     # One row per shipment. A repeat NDR on the same AWB is not a new shipment.
     s = (
         select(
@@ -52,6 +50,8 @@ async def measures(
             func.bool_or(accepted & (chats.c.outcome == "rto")).label("sent_back"),
             func.bool_or(chats.c.handoff.is_not(None) & ~silent).label("person"),
             func.bool_and(silent).label("silent"),
+            func.bool_or(heard).label("heard"),
+            func.bool_and(uncontacted).label("uncontacted"),
             func.min(chats.c.received).label("received"),
             func.count(chats.c.opening_id).label("openings"),
             func.bool_or(chats.c.outcome == "rto").label("returned"),
@@ -92,14 +92,15 @@ async def measures(
                     n.filter(eligible & known & wait.between(0, 1800)).label("quick"),
                     n.filter(eligible & known & c.reached.is_(None)).label("unreached"),
                     n.filter(eligible & (~known | (wait < 0))).label("undated"),
-                    n.filter(eligible & c.reached.is_not(None)).label("reached"),
+                    n.filter(c.heard).label("reached"),
                     n.filter(eligible & c.replied.is_not(None)).label("replied"),
                     n.filter(c.resolved.is_not(None)).label("resolved"),
                     n.filter(c.address).label("address"),
                     n.filter(c.prepaid).label("prepaid"),
                     n.filter(c.sent_back).label("sent_back"),
                     n.filter(c.person).label("person"),
-                    n.filter(c.silent).label("silent"),
+                    n.filter(c.silent & ~c.uncontacted).label("silent"),
+                    n.filter(c.uncontacted).label("uncontacted"),
                     n.filter(c.stopped).label("stopped"),
                     func.min(c.received).label("first"),
                     func.max(c.received).label("last"),
@@ -130,6 +131,7 @@ async def measures(
             "timed": r.timed,
             "person": r.person,
             "silent": r.silent,
+            "uncontacted": r.uncontacted,
             "stopped": r.stopped,
             "model": svc.model is not None,
         },

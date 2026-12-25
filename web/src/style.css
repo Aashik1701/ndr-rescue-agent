@@ -149,7 +149,7 @@ nav button:hover {
   gap: 16px;
 }
 .metrics {
-  grid-template-columns: repeat(8, 1fr);
+  grid-template-columns: repeat(9, 1fr);
   background: white;
   border: 1px solid var(--line);
   border-radius: 13px;
@@ -157,7 +157,7 @@ nav button:hover {
   gap: 0;
 }
 .metrics div {
-  padding: 0 1.5vw;
+  padding: 0 1.2vw;
   border-right: 1px solid var(--line);
 }
 .metrics div:last-of-type {
@@ -170,7 +170,8 @@ nav button:hover {
   margin-top: 3px;
 }
 .metrics .unknown {
-  font-size: 15px;
+  font-size: 14px;
+  white-space: nowrap;
   color: var(--muted);
 }
 .workspace {
@@ -654,7 +655,7 @@ nav small::before {
 }
 @media (max-width: 1150px) {
   .metrics {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     row-gap: 10px;
   }
 }
@@ -874,7 +875,7 @@ nav small::before {
 }
 .queue dl {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   padding: 14px 18px;
   gap: 14px;
 }
@@ -1504,5 +1505,56 @@ footer:has(.unsent) {
 @media (max-width: 760px) {
   .desk header div + a {
     margin-left: 0;
+  }
+}
+/* Each figure explained where it is shown. It lies over the inbox and moves nothing. */
+.over {
+  position: relative;
+  z-index: 5;
+  width: 94%;
+  margin: 0 auto;
+}
+.meanings {
+  position: absolute;
+  inset: 0 0 auto;
+  padding: 12px 18px;
+  max-height: 60dvh;
+  overflow: auto;
+  background: white;
+  border: 1px solid var(--field);
+  border-radius: 13px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
+  font-size: 13px;
+}
+.meanings dl {
+  margin: 0;
+  columns: 2;
+  column-gap: 32px;
+}
+.meanings dl > div {
+  break-inside: avoid;
+  padding: 5px 0;
+}
+.meanings dt {
+  font-weight: 600;
+}
+.meanings dd {
+  margin: 0;
+}
+.queue section h3 {
+  padding: 14px 18px 4px;
+  border-top: 1px solid var(--line);
+}
+.work li > div > button {
+  margin-left: auto;
+}
+@media (max-width: 760px) {
+  .over {
+    display: none;
+  }
+}
+@media (max-height: 600px) {
+  .over {
+    display: none;
   }
 }

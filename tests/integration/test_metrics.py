@@ -77,8 +77,12 @@ async def test_silence_is_not_a_handoff(ops):  # noqa: F811
         later = svc.clock() + svc.interval
         svc.clock = lambda later=later: later
         await app.state.intake.tick()
+    # Nobody opened the greeting, so this customer has not ignored it.
     s = await summary(web)
-    assert (s["silent"], s["person"]) == (1, 1)
+    assert (s["uncontacted"], s["silent"], s["person"]) == (1, 0, 1)
+    await set_case(quiet, chat_delivered_at=svc.clock())
+    s = await summary(web)
+    assert (s["uncontacted"], s["silent"], s["person"]) == (0, 1, 1)
     waiting = (await queue(web))["handoffs"]
     assert waiting["waiting"] == 1
     listing = (await web.get("/api/ops/conversations", headers=auth("vik"))).json()
@@ -98,6 +102,87 @@ async def test_silence_is_not_a_handoff(ops):  # noqa: F811
     async with svc.engine.connect() as conn:
         since = await conn.scalar(select(chats.c.handoff).where(chats.c.id == quiet))
     assert since == svc.clock()
+
+
+async def test_silence_and_contact_never_contradict(ops):  # noqa: F811
+    """No customer can ignore a greeting that never reached them, on any screen."""
+    web, fake, _ = ops
+    svc = app.state.conversations
+    ids = {
+        awb: await arrive(web, fake, awb)
+        for awb in ("UNSEEN", "OPENED", "WROTE", "TAKEN", "LEFT")
+    }
+    for _ in range(2):
+        later = svc.clock() + svc.interval
+        svc.clock = lambda later=later: later
+        await app.state.intake.tick()
+    await arrive(web, fake, "FRESH")
+    await set_case(ids["OPENED"], chat_delivered_at=svc.clock())
+    # A message proves contact even where no browser receipt exists.
+    await send(web, ids["WROTE"], "hello")
+    assert (await act(web, "asha", ids["TAKEN"], "take")).is_success
+    await send(web, ids["LEFT"], "STOP")
+
+    async def listing(**params):
+        res = await web.get(
+            "/api/ops/conversations", params=params, headers=auth("vik")
+        )
+        return res.json()
+
+    s = await summary(web)
+    assert (s["reached"], s["uncontacted"], s["silent"]) == (3, 2, 1)
+    assert s["silent"] <= s["reached"]
+    assert s["reached"] + s["uncontacted"] <= (await report(web))["shipments"]
+    everything = await listing()
+    assert everything["views"]["uncontacted"] == s["uncontacted"]
+    assert everything["views"]["silent"] == s["silent"]
+    stages = {i["awb"]: i["stage"] for i in everything["items"]}
+    assert stages == {
+        "UNSEEN": "NOT_CONTACTED",
+        "FRESH": "NOT_CONTACTED",
+        "OPENED": "NO_REPLY",
+        "WROTE": "AWAITING_INTENT",
+        "TAKEN": "HUMAN",
+        "LEFT": "OPTED_OUT",
+    }
+    # Each filter holds exactly the cases with that badge.
+    for stage in {*stages.values(), "HANDOFF"}:
+        found = await listing(status=stage)
+        assert {i["awb"] for i in found["items"]} == {
+            awb for awb, shown in stages.items() if shown == stage
+        }
+    # "Needs help" is only for customers who are waiting for a person.
+    await send(web, ids["OPENED"], "I want to talk to a person")
+    helped = await listing(status="HANDOFF")
+    urgent = await listing(view="attention")
+    assert [i["awb"] for i in helped["items"]] == ["OPENED"]
+    assert [i["awb"] for i in urgent["items"]] == ["OPENED"]
+    for item in everything["items"]:
+        path = "/api/ops/conversations/" + item["ref"]
+        detail = (await web.get(path, headers=auth("vik"))).json()
+        if item["awb"] != "OPENED":
+            assert detail["stage"] == item["stage"]
+    # The customer's own screen never learns any of this.
+    assert "stage" not in (await web.get("/api/chat/" + ids["UNSEEN"])).json()
+
+
+async def test_a_repeat_failure_counts_contact_once(ops):  # noqa: F811
+    web, fake, _ = ops
+    first = await arrive(web, fake, "AGAIN")
+    async with app.state.conversations.engine.begin() as conn:
+        row = dict(
+            (await conn.execute(select(chats).where(chats.c.id == first)))
+            .mappings()
+            .one()
+        )
+        for key in ("id", "ref", "opening_id", "ndr"):
+            row.pop(key)
+        await conn.execute(chats.insert().values(**row, id=uuid4(), ndr="SECOND"))
+    s = await summary(web)
+    assert (s["reached"], s["uncontacted"]) == (0, 1)
+    await set_case(first, chat_delivered_at=app.state.conversations.clock())
+    s = await summary(web)
+    assert (s["reached"], s["uncontacted"]) == (1, 0)
 
 
 async def test_a_silent_case_that_a_person_took_counts_as_one(ops):  # noqa: F811

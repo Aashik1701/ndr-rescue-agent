@@ -4,9 +4,9 @@ For whoever keeps the desk running. Commands are for a local stack and run from 
 
 ## Daily check
 
-1. Open **Queue** on the desk. A green line means nothing needs attention.
+1. Open **Queue** on the desk. A green line means nobody is waiting and every TMS request is confirmed.
 2. If there is an alert, use the table below.
-3. Take waiting cases from **Inbox** with the status *Needs help*.
+3. Take the cases under **Needs attention**, longest wait first. *Not contacted yet* and *No reply* need nobody now.
 
 | Alert | What it means | What to do |
 | --- | --- | --- |

@@ -95,6 +95,14 @@ wait = (
     .lateral("wait")
 )
 waiting_since = wait.c.since
+# The reminder timer also runs while nobody has opened the greeting. That is not a
+# customer who ignored us, so every screen and figure asks these two questions here.
+silent = (chats.c.status == State.HANDOFF) & func.coalesce(
+    chats.c.outcome == "no_reply", False
+)
+heard = chats.c.chat_delivered_at.is_not(None) | chats.c.replied_at.is_not(None) | wrote
+uncontacted = ~heard & (silent | chats.c.status.startswith("AWAITING"))
+shown = case((uncontacted, "NOT_CONTACTED"), (silent, "NO_REPLY"), else_=chats.c.status)
 own = operations.alias("own")
 attention = case(
     (
@@ -161,6 +169,8 @@ class Desk:
         for name, value in filters.items():
             if name == "status" and value == "OPT_OUT_REJECTED":
                 conditions.append(remote_stop == "rejected")
+            elif name == "status" and value:
+                conditions.append(shown == value)
             elif value:
                 conditions.append(chats.c[name] == value)
         mine = chats.c.owner == operator.name
@@ -235,6 +245,8 @@ class Desk:
                         select(
                             func.count().filter(urgent).label("attention"),
                             func.count().filter(mine).label("mine"),
+                            func.count().filter(shown == "NO_REPLY").label("silent"),
+                            func.count().filter(uncontacted).label("uncontacted"),
                         )
                         .select_from(inbox)
                         .where(scope)
@@ -248,6 +260,7 @@ class Desk:
                     await conn.execute(
                         select(
                             *columns,
+                            shown.label("stage"),
                             attention.label("attention"),
                             func.extract("epoch", now - waiting_since).label(
                                 "waiting_seconds"
@@ -289,7 +302,13 @@ class Desk:
         condition = self.scope(chat) if ops else chats.c.id == chat
         async with self.svc.engine.connect() as conn:
             row = (
-                (await conn.execute(select(*columns, chats.c.sealed).where(condition)))
+                (
+                    await conn.execute(
+                        select(*columns, shown.label("stage"), chats.c.sealed).where(
+                            condition
+                        )
+                    )
+                )
                 .mappings()
                 .first()
             )

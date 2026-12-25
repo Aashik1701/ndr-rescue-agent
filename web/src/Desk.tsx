@@ -20,7 +20,12 @@ import { savedSearch, saveSearch, start, useRoute } from "./route";
 type Inbox = {
   items: Shipment[];
   count: number;
-  views: { attention: number; mine: number };
+  views: {
+    attention: number;
+    mine: number;
+    silent: number;
+    uncontacted: number;
+  };
   brands: string[];
   sync: string;
   pending: number;
@@ -80,6 +85,11 @@ function logout() {
 }
 function reason(s: Shipment) {
   if (!s.attention) return when(s.updated);
+  // Nobody is waiting here, so show the age of the problem instead.
+  if (s.attention === "no_reply")
+    return s.attempted_at
+      ? `Failed ${age((Date.now() - Date.parse(s.attempted_at)) / 1000)} ago`
+      : when(s.updated);
   const label = urgent[s.attention];
   return s.waiting_seconds == null
     ? label
@@ -183,9 +193,10 @@ export function Desk({ token }: { token: string }) {
       {tab === "queue" ? (
         <Queue
           token={token}
-          waiting={() => {
+          views={data?.views}
+          show={(filter) => {
             write("");
-            go({ ...start, view: "attention" });
+            go({ ...start, ...filter });
           }}
           open={(ref) => go({ tab: "inbox", open: ref })}
         />
@@ -195,7 +206,7 @@ export function Desk({ token }: { token: string }) {
         </Metrics>
       ) : data ? (
         <>
-          <Strip token={token} more={() => go({ ...start, tab: "metrics" })} />
+          <Strip token={token} />
           <div className={"workspace " + (open ? "opened" : "")}>
             <aside>
               <div className="filters">
@@ -279,12 +290,12 @@ export function Desk({ token }: { token: string }) {
                         {s.awb} · {languages[s.language]}
                       </small>
                       <span>{reasons[s.reason]}</span>
-                      <em className={s.status}>
+                      <em className={s.stage ?? s.status}>
                         {s.remote_opt_out
                           ? "TMS opt-out " + s.remote_opt_out
                           : s.status === "HUMAN" && s.owner
                             ? "With " + s.owner
-                            : statuses[s.status]}
+                            : statuses[s.stage ?? s.status]}
                       </em>
                     </button>
                   ))}

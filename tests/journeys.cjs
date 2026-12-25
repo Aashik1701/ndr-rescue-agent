@@ -897,7 +897,7 @@ async function filters() {
   for (const [field, value, shown] of [
     ["language", "ta", "Tamil"],
     ["reason", "ADDRESS_ISSUE", "Address issue"],
-    ["status", "AWAITING_ADDRESS", "Awaiting address"],
+    ["status", "NOT_CONTACTED", "Not contacted yet"],
     ["brand", "Example", "Example"],
   ]) {
     await page.getByLabel(field, { exact: true }).selectOption(value);
@@ -946,7 +946,7 @@ async function place() {
   const row = page.locator(".row").filter({ hasText: awb });
 
   // Combined filters and a search all survive a refresh.
-  await status.selectOption("AWAITING_DATE_SLOT");
+  await status.selectOption("NOT_CONTACTED");
   await language.selectOption("en");
   await search.fill(awb);
   await row.waitFor();
@@ -959,7 +959,7 @@ async function place() {
   assert(ref && ref !== id, "the address holds the desk's own reference");
   await page.reload();
   await thread.waitFor();
-  assert.equal(await status.inputValue(), "AWAITING_DATE_SLOT");
+  assert.equal(await status.inputValue(), "NOT_CONTACTED");
   assert.equal(await language.inputValue(), "en");
   assert.equal(await search.inputValue(), awb);
   assert.equal(
@@ -977,7 +977,7 @@ async function place() {
   await thread.waitFor();
   await page.goBack();
   await page.goBack();
-  await shows({ status: "AWAITING_DATE_SLOT" });
+  await shows({ status: "NOT_CONTACTED" });
   assert.equal(await language.inputValue(), "");
   await page.goBack();
   await shows(null);
@@ -1151,7 +1151,8 @@ async function focusKept() {
   const ops = await desk("lead");
   await ops.getByRole("searchbox").fill("BULK00");
   await press(ops, "Clear filters", /^All$/);
-  await press(ops, "What these numbers mean", /^Metrics$/);
+  await press(ops, "What these numbers mean", /^What these numbers mean$/);
+  await press(ops, "Metrics", /^Metrics$/);
   assert.equal(await ops.title(), "Metrics · Rescue desk · Dellivery");
   await press(ops, "Inbox", /^Inbox$/);
   await ops.locator(".row").first().waitFor();
@@ -1200,7 +1201,8 @@ async function focusKept() {
   await ops.keyboard.type("Told the TMS team");
   await ops.keyboard.press("Enter");
   await ops.getByText("Every request to the TMS is confirmed.").waitFor();
-  assert.equal(await at(ops), "Queue");
+  // The row is gone. The focus stays on this page, on the nearest thing left.
+  assert(await ops.evaluate(() => !!document.activeElement.closest(".queue")));
   await ops.unrouteAll({ behavior: "ignoreErrors" });
   await close(ops);
 }
@@ -1481,6 +1483,76 @@ async function entry() {
   await close(page);
 }
 
+/** Someone who never got the greeting has not ignored it, on any screen. */
+async function contact() {
+  const test = (body) =>
+    fetch(server.origin + "/__test__", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const chat = await customer("silent");
+  for (const name of ["unseen", "silent"])
+    await test({ silence: server.cases[name].id });
+  const helped = await customer("waiting");
+  await say(helped, "I want to talk to a person");
+  const page = await desk("agent");
+  const row = (name) =>
+    page.locator(".row").filter({ hasText: server.cases[name].awb });
+  const status = page.getByLabel("status", { exact: true });
+  const badges = async (value, badge, name) => {
+    await status.selectOption(value);
+    await row(name).waitFor();
+    const all = await page.locator(".row em").allInnerTexts();
+    assert(
+      all.length && all.every((t) => t === badge),
+      value + " " + new Set(all),
+    );
+  };
+  await badges("NOT_CONTACTED", "Not contacted yet", "unseen");
+  await row("unseen")
+    .getByText(/^Failed .+ ago$/)
+    .waitFor();
+  await badges("NO_REPLY", "No reply", "silent");
+  await row("silent").click();
+  await page.getByText(/The customer has not replied/).waitFor();
+  assert.equal(await page.getByText(/waiting for a person/).count(), 0);
+  await page.goBack();
+  // The badge, the filter and the queue mean the same thing by "needs help".
+  await badges("HANDOFF", "Needs help", "waiting");
+  await exact(page, "Queue").click();
+  const item = page.locator(".work li").filter({
+    hasText: server.cases.waiting.awb,
+  });
+  await item.getByText(/^Waiting \d+[sm]$/).waitFor();
+  assert.equal(await page.getByText(/^Nobody is waiting, and/).count(), 0);
+  await scan(page, "desk-queue");
+  await exact(page, "Show cases: No reply").click();
+  await row("silent").waitFor();
+  assert.equal(await status.inputValue(), "NO_REPLY");
+  await exact(page, "Queue").click();
+  await item.getByRole("button", { name: "Open case" }).click();
+  await exact(page, "Take over").waitFor();
+  // The figures above the inbox: nobody silent was never reached.
+  await page.reload();
+  const figure = async (name) =>
+    (
+      await page
+        .locator(".metrics > div")
+        .filter({ has: page.getByText(name, { exact: true }) })
+        .innerText()
+    )
+      .match(/\d+/g)
+      .map(Number);
+  await page.locator(".metrics").waitFor();
+  const [reached, all] = await figure("Greeting reached");
+  const [unseen] = await figure("Not contacted yet");
+  const [silent, of] = await figure("No reply");
+  assert(silent >= 1 && unseen >= 1 && of === reached && silent <= reached);
+  assert(reached + unseen <= all, [reached, unseen, all].join());
+  for (const p of [chat, helped, page]) await close(p);
+}
+
 async function honestMetrics() {
   const page = await desk("viewer");
   const strip = page.locator(".metrics");
@@ -1488,7 +1560,17 @@ async function honestMetrics() {
   // No booking is seven days old, so there is no rate to show.
   const rescued = strip.locator("div").filter({ hasText: "Rescued" });
   assert.match(await rescued.innerText(), /Not yet known/);
+  // The meaning opens in place. The inbox stays where it was.
   await exact(page, "What these numbers mean").click();
+  const meanings = page.getByRole("region", {
+    name: "What these numbers mean",
+  });
+  await meanings.getByText(/have not ignored us/).waitFor();
+  assert((await page.locator(".row").count()) > 0);
+  await scan(page, "desk-meanings");
+  await exact(page, "What these numbers mean").click();
+  await meanings.waitFor({ state: "detached" });
+  await exact(page, "Metrics").click();
   await page.getByRole("heading", { name: "Summary" }).waitFor();
   const figure = (name) =>
     page
@@ -1496,7 +1578,7 @@ async function honestMetrics() {
       .filter({ has: page.getByText(name, { exact: true }) })
       .innerText();
   assert.match(await figure("Rescued"), /DELIVERED/);
-  assert.match(await figure("No reply"), /^No reply\n+\d+ of \d+ shipments/);
+  assert.match(await figure("No reply"), /^No reply\n+\d+ of \d+ reached/);
   assert.match(await figure("Model cost"), /No model is connected/);
   // The period is in the address, so a refresh and a shared link keep it.
   const period = page.getByLabel("Shipments received");
@@ -1635,6 +1717,7 @@ async function main() {
       ["demo chat from the first page", demo],
       ["entry and wrong links", entry],
       ["honest metrics", honestMetrics],
+      ["contact and silence agree", contact],
       ["layouts and accessibility", layouts],
     );
     const only = process.env.ONLY && new RegExp(process.env.ONLY);

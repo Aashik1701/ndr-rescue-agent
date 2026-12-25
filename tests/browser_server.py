@@ -12,11 +12,13 @@ import hashlib
 import json
 import os
 import secrets
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
 import httpx
 import uvicorn
 from cryptography.fernet import Fernet
+from sqlalchemy import select
 
 from tests.fake_tms import FakeTms, event
 from tests.postgres import temporary_postgres
@@ -146,6 +148,9 @@ async def main(url, mode, port):
             "expired",
             "focus",
             "zoom",
+            "unseen",
+            "silent",
+            "waiting",
         ):
             number += 1
             cases[name] = f"X{number:03}{name.upper()}"
@@ -173,6 +178,7 @@ async def main(url, mode, port):
         ),
     )
     from app.main import app
+    from app.services.conversations import chats
 
     @app.post("/__test__")
     async def control(body: dict):
@@ -180,6 +186,17 @@ async def main(url, mode, port):
             fake.faults.extend(body["faults"])
         if "offline" in body:
             fake.offline = body["offline"]
+        if "silence" in body:
+            # Let the reminder and then the handoff fall due, without the hour of waiting.
+            intake = app.state.intake
+            mine = chats.c.id == UUID(body["silence"])
+            for _ in range(40):
+                async with intake.service.engine.begin() as conn:
+                    if await conn.scalar(select(chats.c.outcome).where(mine)):
+                        break
+                    past = intake.service.clock() - timedelta(seconds=1)
+                    await conn.execute(chats.update().where(mine).values(due=past))
+                await intake.tick()
         return {
             "writes": [
                 [

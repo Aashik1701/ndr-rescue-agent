@@ -1,6 +1,17 @@
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { actions, age, ops, request, useFeed, type Operator } from "./api";
+import {
+  actions,
+  age,
+  base,
+  ops,
+  request,
+  urgent,
+  useFeed,
+  type Operator,
+  type Shipment,
+} from "./api";
+import type { Route } from "./route";
 
 type Item = {
   identity: string;
@@ -21,7 +32,6 @@ type Report = {
   total: number;
   oldest_seconds: number | null;
   items: Item[];
-  handoffs: { waiting: number; oldest_seconds: number | null };
   workers: Record<string, { seconds: number }>;
   restarts: number;
   intake: { sync: string; waiting: number };
@@ -180,22 +190,120 @@ function Row({
   );
 }
 
+type Views = { attention: number; silent: number; uncontacted: number };
+
+/** The same cases, in the same order, as "Needs attention" in the inbox. */
+function Cases({
+  token,
+  open,
+  show,
+}: {
+  token: string;
+  open: (id: string) => void;
+  show: (filter: Partial<Route>) => void;
+}) {
+  const { data, error } = useFeed<{
+    items: Shipment[];
+    count: number;
+    views: Views;
+  }>(base + "?view=attention", token);
+  if (!data)
+    return (
+      <section>
+        <h2>Needs attention</h2>
+        <p role="status">{error || "Loading cases…"}</p>
+      </section>
+    );
+  const first = data.items.slice(0, 10);
+  const { silent, uncontacted } = data.views;
+  return (
+    <section>
+      <h2>Needs attention</h2>
+      {first.length ? (
+        <ul className="work">
+          {first.map((s) => (
+            <li key={s.ref}>
+              <div>
+                <em className={s.stage}>
+                  {urgent[s.attention!]}
+                  {s.waiting_seconds != null && " " + age(s.waiting_seconds)}
+                </em>
+                <strong>{s.brand}</strong>
+                <span>
+                  {s.awb}
+                  {s.owner && " · With " + s.owner}
+                </span>
+                <button onClick={() => open(s.ref)}>Open case</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>Nobody is waiting for a person.</p>
+      )}
+      {data.count > first.length && (
+        <p>
+          Showing the {first.length} most urgent of {data.count}.{" "}
+          <button onClick={() => show({ view: "attention" })}>Show all</button>
+        </p>
+      )}
+      <h3>Nobody is waiting in these</h3>
+      <ul className="work">
+        {(
+          [
+            [
+              "NOT_CONTACTED",
+              uncontacted,
+              "Not contacted yet",
+              "The customer has not opened the greeting.",
+            ],
+            [
+              "NO_REPLY",
+              silent,
+              "No reply",
+              "The customer opened the greeting and did not answer the reminder.",
+            ],
+          ] as const
+        ).map(([status, count, name, meaning]) => (
+          <li key={status}>
+            <div>
+              <strong>
+                {name} · {count.toLocaleString("en-IN")}
+              </strong>
+              <span>{meaning}</span>
+              {count > 0 && (
+                <button
+                  aria-label={"Show cases: " + name}
+                  onClick={() => show({ status })}
+                >
+                  Show cases
+                </button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function Queue({
   token,
   open,
-  waiting,
+  views,
+  show,
 }: {
   token: string;
-  waiting: () => void;
+  views?: Views;
+  show: (filter: Partial<Route>) => void;
   open: (id: string) => void;
 }) {
   const { data, error, refresh } = useFeed<Report>(ops + "/queue", token);
   if (!data) return <p role="status">{error || "Loading queue…"}</p>;
   const lead = data.operator.role === "lead";
   const facts = {
+    "Needs attention": views?.attention ?? "…",
     "Oldest waiting request": age(data.oldest_seconds),
-    "Waiting for the desk": data.handoffs.waiting,
-    "Longest desk wait": age(data.handoffs.oldest_seconds),
     "New shipments to read": data.intake.waiting,
     "Worker restarts": data.restarts,
   };
@@ -210,24 +318,20 @@ export function Queue({
             ))}
           </ul>
         </div>
-      ) : (
+      ) : views?.attention === 0 && !data.items.length ? (
         <p className="calm" role="status">
-          Nothing needs attention.
+          Nobody is waiting, and every request to the TMS is confirmed.
         </p>
-      )}
+      ) : null}
       <dl>
         {Object.entries(facts).map(([k, v]) => (
           <div key={k}>
             <dt>{k}</dt>
-            <dd>
-              {v}
-              {k === "Waiting for the desk" && data.handoffs.waiting > 0 && (
-                <button onClick={waiting}>Show cases</button>
-              )}
-            </dd>
+            <dd>{v}</dd>
           </div>
         ))}
       </dl>
+      <Cases {...{ token, open, show }} />
       <section>
         <h2>TMS requests</h2>
         {data.items.length ? (

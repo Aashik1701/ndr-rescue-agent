@@ -34,6 +34,7 @@ type Pilot = {
     timed: number;
     person: number;
     silent: number;
+    uncontacted: number;
     stopped: number;
     model: boolean;
   };
@@ -57,8 +58,26 @@ function figures(d: Pilot): [string, string, string, string][] {
     [
       "Greeting reached",
       n(s.reached),
-      `of ${n(s.greeted)} greeted`,
-      "The greeting opened in the simulated inbox. No real message is sent.",
+      `of ${n(d.shipments)} shipments`,
+      "The customer opened the greeting in the simulated inbox, or wrote to us. No real message is sent.",
+    ],
+    [
+      "Not contacted yet",
+      n(s.uncontacted),
+      `of ${n(d.shipments)} shipments`,
+      "Nobody has opened the greeting, so these customers have not ignored us. This is a simulated inbox: a real channel would have to deliver it.",
+    ],
+    [
+      "No reply",
+      n(s.silent),
+      `of ${n(s.reached)} reached`,
+      "The greeting reached them, and they answered neither it nor the one reminder. If they write later, they leave this count.",
+    ],
+    [
+      "Needed a person",
+      n(s.person),
+      `of ${n(d.shipments)} shipments`,
+      "Sent to the desk, or taken over by it, at least once. Silent customers are counted apart.",
     ],
     [
       "Accepted by the TMS",
@@ -89,18 +108,6 @@ function figures(d: Pilot): [string, string, string, string][] {
       `From the failed delivery to the TMS accepting a change. Leaves out ${n(d.shipments - s.resolved)} shipments with no result yet, which are often the hard ones.`,
     ],
     [
-      "Needed a person",
-      n(s.person),
-      `of ${n(d.shipments)} shipments`,
-      "Sent to the desk, or taken over by it, at least once. Silent customers are counted apart.",
-    ],
-    [
-      "No reply",
-      n(s.silent),
-      `of ${n(d.shipments)} shipments`,
-      "No answer to the greeting or the one reminder. If they write later, they leave this count.",
-    ],
-    [
       "Model cost",
       rupees(d.cost.model_inr),
       s.model ? "as reported" : "no model in use",
@@ -112,9 +119,10 @@ function figures(d: Pilot): [string, string, string, string][] {
 }
 
 /** The figures above the inbox: every shipment since the desk opened. */
-export function Strip({ token, more }: { token: string; more: () => void }) {
+export function Strip({ token }: { token: string }) {
   const { data, error } = useFeed<Pilot>(ops + "/pilot", token, 30000);
   const [expanded, expand] = useState(false);
+  const [explained, explain] = useState(false);
   if (!data)
     return (
       <p className="period" role="status">
@@ -137,8 +145,29 @@ export function Strip({ token, more }: { token: string; more: () => void }) {
       </div>
       <p className="period">
         {data.first ? `All shipments since ${day(data.first)}. ` : ""}
-        <button onClick={more}>What these numbers mean</button>
+        <button aria-expanded={explained} onClick={() => explain(!explained)}>
+          What these numbers mean
+        </button>
       </p>
+      {explained && (
+        <div className="over">
+          <div
+            className="meanings"
+            role="region"
+            aria-label="What these numbers mean"
+            tabIndex={0}
+          >
+            <dl>
+              {figures(data).map(([name, , , meaning]) => (
+                <div key={name}>
+                  <dt>{name}</dt>
+                  <dd>{meaning}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      )}
     </>
   );
 }
@@ -281,7 +310,7 @@ export function Metrics({
                     [
                       "Replied",
                       n(data.summary.replied),
-                      `of ${n(data.summary.greeted)} greeted`,
+                      `of ${n(data.summary.reached)} reached`,
                       "The customer wrote in the web chat.",
                     ],
                     [
