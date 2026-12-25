@@ -417,7 +417,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 ऑनलाइन भुगतान करना चाहेंगे या डिलीवरी का नया दिन और समय चुनेंगे?
 
 Customer — I never have cash handy. Can I switch this order to prepaid?
-Agent — Please confirm — Switch to prepaid via a TMS payment link?
+Agent — Please confirm — Switch to prepaid with a payment link?
 
 Customer — Yes, change it to prepaid.
 Agent — Confirmed. Thank you!
@@ -517,7 +517,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 ऑनलाइन भुगतान करना चाहेंगे या डिलीवरी का नया दिन और समय चुनेंगे?
 
 Customer — COD hata ke prepaid karna hai mujhe, online pay kar dunga
-Agent — Confirm karein — TMS link se online payment?
+Agent — Confirm karein — Payment link se online payment?
 
 Customer — Haan ji prepaid kar do confirm hai
 Agent — Confirm ho gaya. Shukriya!

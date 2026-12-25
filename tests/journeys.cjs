@@ -12,6 +12,13 @@ const sizes = {
   phone: { width: 390, height: 844 },
   small: { width: 320, height: 640 },
 };
+// Tomorrow, or Monday when tomorrow is a Sunday, which the assistant refuses.
+const saturday =
+  new Date().toLocaleDateString("en", {
+    timeZone: "Asia/Kolkata",
+    weekday: "long",
+  }) === "Saturday";
+const soon = saturday ? "day after tomorrow evening" : "tomorrow evening";
 const words = {
   en: ["Message", "Send", "Yes", "evening", "Suggested replies", "en-IN"],
   hinglish: [
@@ -702,7 +709,7 @@ async function takeoverRace() {
     .locator(".state-line")
     .filter({ hasText: "support team" })
     .waitFor();
-  await say(page, "tomorrow evening");
+  await say(page, soon);
   assert.equal(
     await page.locator("article:not(.mine)").count(),
     1,
@@ -819,7 +826,7 @@ async function help() {
   });
   await exact(one, "Hand back").click();
   await line("The assistant answers again");
-  await say(page, "tomorrow evening");
+  await say(page, soon);
   await exact(page, "Yes").waitFor();
   for (const p of [one, page]) await close(p);
 }
@@ -1135,7 +1142,7 @@ async function focusKept() {
   };
   const chat = await customer("focus", "phone");
   await press(chat, "I want to pay online", /^Message$/);
-  await chat.getByRole("textbox").fill("tomorrow evening");
+  await chat.getByRole("textbox").fill(soon);
   await chat.keyboard.press("Enter");
   await exact(chat, "Change day or time").waitFor();
   await press(chat, "Change day or time", /\d/);

@@ -270,6 +270,28 @@ export function Thread({
       section.current?.querySelector<HTMLElement>(".history")
     )?.focus();
   }, [busy]);
+  // Safari on iPhone does not move the reply box when a phone is turned with the
+  // keyboard open, so the keyboard covers it until the next letter.
+  useEffect(() => {
+    const view = window.visualViewport;
+    if (!view) return;
+    let timer = 0;
+    const show = () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const box = input.current;
+        if (!box || document.activeElement !== box) return;
+        const { top, bottom } = box.getBoundingClientRect();
+        if (top < view.offsetTop || bottom > view.offsetTop + view.height)
+          box.scrollIntoView({ block: "center" });
+      }, 250);
+    };
+    view.addEventListener("resize", show);
+    return () => {
+      clearTimeout(timer);
+      view.removeEventListener("resize", show);
+    };
+  }, []);
   // The message arrived but its answer was lost. The chat already shows it, so do
   // not ask for it again. Nothing may be sent after an opt-out or a deletion.
   const arrived =

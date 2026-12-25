@@ -40,7 +40,7 @@ The desk sees every conversation, can explain every booking and can take over at
 | Metrics with a definition for each figure | Working. [What they mean](docs/feature-plan.md#metrics-done) |
 | Brand settings | Working, no brand exceptions supplied |
 | Messages to real customers | **Simulated.** A web inbox stands in for WhatsApp |
-| Rescued shipments and cost for each | Shown as *Not yet known* until the TMS reports a delivery |
+| Rescued shipments and cost for each | Shown as *Not yet known* until the TMS reports a delivery. There is an [estimate with its assumptions](docs/pilot-measures.md#estimate-for-finance) |
 | Optional model for unusual wording | Built, off, tested with a mock provider only |
 | Public deployment | Live on sandbox data. GitHub [runs the tests](docs/deployment.md#automatic-tests). Releases are made by hand |
 

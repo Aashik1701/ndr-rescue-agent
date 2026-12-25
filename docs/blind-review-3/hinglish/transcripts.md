@@ -327,7 +327,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — prepaid kar do, upi se pay kar dunga
 
-Agent — Confirm karein — TMS link se online payment?
+Agent — Confirm karein — Payment link se online payment?
 
 Customer — [No reply for another 31 minutes]
 
@@ -347,7 +347,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — Mujhe online payment karna hai, prepaid kar dijiye
 
-Agent — Confirm karein — TMS link se online payment?
+Agent — Confirm karein — Payment link se online payment?
 
 Customer — Rehne dijiye. Mera number apni list se hata do, aage koi contact nahi chahiye.
 
@@ -415,7 +415,7 @@ Agent — Confirm karein — Dobara delivery · Thursday 24 December · dopahar?
 
 Customer — Actually cash nahi hai mere paas, woh chhodiye, isko prepaid mein switch kar dijiye.
 
-Agent — Confirm karein — TMS link se online payment?
+Agent — Confirm karein — Payment link se online payment?
 
 Customer — Theek hai, prepaid kar do
 

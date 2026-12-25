@@ -94,5 +94,5 @@ If the chosen day is a Sunday, the assistant says so and asks for another.
 | Re-attempt success | Unknown | above 70% | **Unknown.** No delivery seen |
 | Time to resolve, median | Unknown | under 2 hours | Scripted customers only, not evidence |
 | First contact within 30 minutes | Unknown. The desk reaches about 35% at any time | every customer | **Unknown.** In simulation every case was sent in time up to 10 arrivals a minute |
-| Cost for each rescued shipment | Unknown | ₹10 | **Unknown.** Model cost ₹0. Hosting, messages and staff not measured |
+| Cost for each rescued shipment | Unknown | ₹10 | **Unknown.** An [estimate](pilot-measures.md#estimate-for-finance) without staff is about ₹5 if 1 in 5 is rescued |
 | Messages after STOP, double bookings | Unknown | 0 | 0 in tests and sandbox runs |

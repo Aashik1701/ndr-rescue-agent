@@ -291,7 +291,8 @@ class Session(BaseModel):
         model: Model | None = None,
     ) -> str | None:
         t = raw.lower().replace("’", "'").strip()
-        t = re.sub(r"\b(don|can|won|didn|doesn)t\b", r"\1't", t)
+        t = re.sub(r"\b(don|can|won|didn|doesn|isn|wasn|haven)t\b", r"\1't", t)
+        t = t.replace("வேணாம்", "வேண்டாம்")
         stop = rules.requests_opt_out(t)
         if stop:
             self.apply_language_fallback()
@@ -331,6 +332,8 @@ class Session(BaseModel):
                 return self.text("redirect")
         if rules.requests_person(t):
             self.asked_person = True
+            return self.handoff()
+        if rules.PAID.search(t):
             return self.handoff()
         if rules.FINANCE.search(t):
             self.awaiting_interest = False

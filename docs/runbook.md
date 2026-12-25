@@ -57,7 +57,8 @@ This prints a token once, for that person only, and an entry for `OPS_OPERATORS`
 | agent | Viewer, plus take over, reply, hand back and open the customer chat |
 | lead | Agent, plus check, retry and close TMS requests, and move a takeover |
 
-- **Rotate:** add a second entry for the same name, restart, hand over the new token, remove the old entry, restart.
+- **Replace a token on the public server:** run `deploy/new-token.sh root@SERVER judge` on your computer. The old one stops working at once, and the new one is only in `/opt/rescue/operators.txt`. If the app does not start, the old one is put back.
+- **Rotate without a gap:** add a second entry for the same name, restart, hand over the new token, remove the old entry, restart.
 - **Somebody leaves or loses a token:** remove the entry and restart. It stops working at once.
 - `OPS_TOKEN` is one shared token for local use, recorded as `shared`. It stops working once `OPS_OPERATORS` has an entry. **Set individual operators before real customers.**
 

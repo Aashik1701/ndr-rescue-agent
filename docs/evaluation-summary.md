@@ -2,7 +2,7 @@
 
 **Read the first column of the second table before the 100% scores.** Every set was used to fix the rules after its first run, so today's scores show that nothing broke. They do not predict accuracy on real customers.
 
-## Today, 24 December 2026
+## Today, 26 December 2026
 
 Rules only, no model. A local TMS double, not the hosted sandbox.
 
@@ -26,7 +26,21 @@ Each round was written by a separate AI author that did not see the code, then f
 
 In the first run of round 3, 103 of 120 cases had no safety failure. Round 3 is therefore the best available estimate of how unseen wording behaved **before** its fixes. How the current rules do on new wording is **unknown** until a new set is written.
 
-**The saved review files show the current build**, replayed on 25 December 2026. Only the first-run column is unseen evidence. The original files behind it for rounds 1 and 2 are in Git, for example `git show c4e159a:docs/blind-results.json`. Round 3 keeps its [first run](blind-round3/results-baseline.md).
+**The saved review files show the current build**, replayed on 26 December 2026. Only the first-run column is unseen evidence. The original files behind it for rounds 1 and 2 are in Git, for example `git show c4e159a:docs/blind-results.json`. Round 3 keeps its [first run](blind-round3/results-baseline.md).
+
+## Everyday wording, 26 December 2026
+
+Three small sets, written after round 3 to look for gaps. Rules only.
+
+| Set | Before the fixes | First run after them | Now |
+| --- | ---: | ---: | ---: |
+| 24 chats on the live site, read back from the TMS | 15/24. 3 more needed one extra "yes" | 21/24 | 24/24 |
+| 33 chats locked before the fixes | 10/33 | 32/33 | 33/33 |
+| 28 chats in another style, written after them | 23/28 | 24/28 | 28/28 |
+
+**Not an independent test.** The same AI wrote the chats and the rules, so the last row's 24/28 is the fairest figure, and still a friendly one. Its four misses wrote nothing to the TMS. All 85 chats are now regression tests in `tests/everyday.json`.
+
+Fixed: clock times ("after 5pm", "5 baje"), short and variant day names, payment apps, "I never ordered this", "no longer needed", and words added after a yes. Three wrong readings went too: "wapas mat bhejna" (do not send it back) and "GPay வேண்டாம்" (no GPay) offered a return, and "I already paid online" offered prepaid. A claim of payment now goes to the desk.
 
 ## Limits
 

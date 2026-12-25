@@ -50,6 +50,8 @@ _CORE = frozenset(
         "சரி",
         "சரிங்க",
         "சரியாக",
+        "சரிதான்",
+        "சரிதாங்க",
         "ஓகே",
         "கரெக்ட்",
         "உறுதி",
@@ -216,11 +218,14 @@ bhej bhejo bhejna le aao aana aa jao lao leke slot delivery samay
 prepaid online payment pay upi link switch change convert make to
 प्रीपेड ऑनलाइन भुगतान पेमेंट बदल
 ப்ரீபெய்டு ப்ரீபெய்டுக்கு ஆன்லைன் ஆன்லைன்ல மாத்துங்க மாத்திடுங்க மாற்றுங்கள் மாற்றவும் மாற்றி
+send bhej bhejo bhejiye gpay phonepe paytm लिंक भेज भेजो भेजिए லிங்க் அனுப்புங்க அனுப்புங்கள்
 """,
     "rto": """
 return returned send back parcel order item seller sender wapas vapas bhej bhejo lauta
 वापस लौटा भेज भेजो भेजिए भेजना पार्सल सामान ऑर्डर वापसी रिटर्न
 ரிட்டர்ன் திருப்பி அனுப்பிடுங்க அனுப்புங்க அனுப்புங்கள் பார்சலை பொருளை
+take away wapis vapis le lo jao jaiye jaao ले लो जाओ जाइए जाएं
+எடுத்துட்டு எடுத்துக்கோங்க எடுத்துக்கொள்ளுங்கள் எடுத்துக்குங்க போங்க
 """,
 }
 _SUBJECT = {action: frozenset(words.split()) for action, words in _SUBJECT.items()}
@@ -231,6 +236,8 @@ _RETURN = frozenset(
         "back",
         "wapas",
         "vapas",
+        "wapis",
+        "vapis",
         "lauta",
         "वापस",
         "लौटा",

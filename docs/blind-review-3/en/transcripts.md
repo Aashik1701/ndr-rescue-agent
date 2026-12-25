@@ -107,7 +107,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — I would like to switch to prepaid.
 
-Agent — Please confirm — Switch to prepaid via a TMS payment link?
+Agent — Please confirm — Switch to prepaid with a payment link?
 
 Customer — No, wait. Let me check with my husband first.
 
@@ -267,7 +267,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — i'll pay online, switch it to prepaid
 
-Agent — Please confirm — Switch to prepaid via a TMS payment link?
+Agent — Please confirm — Switch to prepaid with a payment link?
 
 Customer — too many msgs from you guys.. take me off your list and never message me again
 
@@ -363,7 +363,7 @@ Agent — Please confirm — Return the order to the sender?
 
 Customer — sorry changed my mind, dont return. i will keep it and pay online, make it prepaid
 
-Agent — Please confirm — Switch to prepaid via a TMS payment link?
+Agent — Please confirm — Switch to prepaid with a payment link?
 
 Customer — sure, ok
 

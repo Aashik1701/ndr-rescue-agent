@@ -2,7 +2,7 @@
 
 25 December 2026, IST. Made by the same AI that wrote the code, so treat it as a careful self-check, not an independent review.
 
-**Verdict: released to the sandbox site, not ready for real customers.** The live site runs `f418274`, the code reviewed here.
+**Verdict: released to the sandbox site, not ready for real customers.** The live site runs `c49820e`: the code reviewed here, `f418274`, and the fixes a reviewer asked for afterwards.
 
 ## On this Mac, before the release
 
@@ -51,7 +51,7 @@ The longer walk, one customer and one operator:
 
 A reviewer then used the live desk with a token: sign-in, paging over 2,000 cases, search, all four filters, takeover, hand back and the phone layout worked.
 
-**Not tested on the live site:** a late reply from a customer who had been silent, and the later fixes below.
+**Not tested on the live site:** a late reply from a customer who had been silent.
 
 ## Found and fixed in this review
 
@@ -59,18 +59,32 @@ A reviewer then used the live desk with a token: sign-in, paging over 2,000 case
 - After a failed send, the customer saw "Press Send to try again" beside a button that only refreshed.
 - The README described the old metrics and said that drafts are lost on a refresh.
 
-## Fixed later, not live yet
+## Fixed later, live as `c49820e`
 
 The reviewer found two contradictions on the desk. [How they were fixed](feature-plan.md#contact-and-silence-done)
 
 - 1,997 customers were counted as *No reply*, although only 3 had ever been reached. The others are now *Not contacted yet*.
 - Queue said that nothing needs attention, while the inbox was full of *Needs help* badges. Both now use one rule, and Queue lists the cases.
 
+After this release, the public checks passed again, 28 of 28, and so did the demo chat at phone size. GitHub's tests passed. The owner signed in and confirmed that the numbers now agree.
+
+## 26 December, not live yet
+
+A check of every requirement found three gaps. They are fixed in the code, and the live site still has them until the next release.
+
+- **Ordinary replies were misread.** [Scores before and after](evaluation-summary.md#everyday-wording-26-december-2026)
+- **The discovery note printed on 3 pages.** It now fits the 2 that were asked for.
+- **Cost per rescue had no figure at all.** There is now a labelled [estimate](pilot-measures.md#estimate-for-finance).
+
+Checked on this Mac: 650 unit tests, 224 database tests, 45 of 45 browser journeys with 59 clean axe scans, and every evaluation with the same scores as before. Two journeys had failed because the day was a Saturday, and the assistant refuses a delivery "tomorrow" on a Sunday. The test now picks an open day.
+
+Safari was tried for the first time, in the iPhone 18 Pro simulator with iOS 27.3. The live chat and the keyboard work. After turning the phone with the keyboard open, the keyboard hid the reply box until the next letter. Fixed for upright phones. Sideways, Safari's own bars fill nearly all the room above the keyboard.
+
 ## Still open
 
 | Issue | Effect | Who |
 | --- | --- | --- |
-| No real phone, Safari, Firefox or screen reader | Layout or speech problems could be missed | You |
+| No real phone, Firefox or screen reader. Safari only in a simulator | Layout or speech problems could be missed | You |
 | Native speakers have not read the Hindi, Hinglish and Tamil | Wording may sound wrong | You |
 | Backups exist only on the server | Losing the server loses everything | You |
 | STOP covers a phone number, and sandbox shipments made in one company share one | On the desk, try STOP last | By design |

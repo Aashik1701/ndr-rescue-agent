@@ -245,14 +245,54 @@ NEGATED_ACTION = re.compile(
     r"|\b(?:don't|do not|cannot|can't|never) (?:want to )?"
     r"(?:cancel|return|send (?:it|the order|the parcel) back|pay online|switch (?:it )?to prepaid|stop)\b"
     r"|\b(?:cancel|return|prepaid) mat\b|\bnot prepaid\b"
+    r"|\b[wv]ap[ai]s (?:mat|nahi[n]?) (?:bhej|kar|le)\w*|\b[wv]ap[ai]s (?:bhejna|karna|lena) (?:mat|nahi[n]?)\b"
+)
+# "I never ordered this", "take it back" and "I don't need it".
+_NOT = r"(?:nahi|nahin|nhi)"
+_UNWANTED = (
+    r"\b(?:nobody|no one|none of us)(?: \w+){0,4} (?:ordered|bought|purchased)\b"
+    r"|\b(?:didn't|did not|haven't|have not|never) (?:order|buy|bought|purchase)d?\b"
+    r"|\b(?:this|it|that|order|parcel|package) (?:isn't|is not|was not|wasn't|not) (?:mine|ours|my (?:order|parcel|package))\b"
+    r"|\b(?:isn't|is not|not) my (?:order|parcel|package)\b"
+    r"|\btake (?:it|this|the (?:order|parcel|package)) back\b"
+    r"|\b(?:don't|do not|no longer) need (?:it|this|the (?:order|parcel|package|item))\b"
+    r"|\b[wv]ap[ai]s\b"
+    rf"|\bmang(?:wa|va|a)ya (?:hi )?{_NOT}\b|\b{_NOT} (?:mang(?:wa|va|a)ya|kharida|order kiya)\b"
+    rf"|\border (?:hi )?{_NOT} (?:kiya|diya|kara)\b"
+    rf"|\b(?:order|parcel|ye|yeh) (?:mera|hamara) {_NOT}\b|\b(?:mera|hamara) (?:order|parcel) {_NOT}\b"
+    rf"|(?<!aaj )(?<!kal )(?<!abhi )(?<!cash )\b{_NOT} (?:lena|leni|lunga|lungi)\b"
+    r"|(?:मंगवाया|मंगाया|मँगवाया|मँगाया|खरीदा|ख़रीदा) (?:ही |भी )?नहीं"
+    r"|नहीं (?:मंगवाया|मंगाया|मँगवाया|मँगाया|खरीदा|ख़रीदा)"
+    r"|(?:ऑर्डर|पार्सल) (?:मेरा|हमारा) नहीं|(?:मेरा|हमारा) (?:ऑर्डर|पार्सल) नहीं"
+    r"|(?<!आज )(?<!कल )(?<!अभी )नहीं (?:लेना|लूँगा|लूंगा|लूँगी|लूंगी)"
+    r"|ஆர்டர் (?:பண்ண|செய்ய|போட)(?:வே|வில்லை|ல|லை|லயே)(?=[ ,.!]|$)"
+    r"|(?:வாங்கவே|வாங்கலை|வாங்கவில்லை)(?=[ ,.!]|$)"
+    r"|(?:என்னுடைய|என்னோட|எங்க|எங்கள்) (?:ஆர்டர்|பார்சல்) (?:இல்ல|கிடையாது)"
+    r"|திருப்பி எடு|திரும்ப எடு"
+    # "No need to call" is not a refusal, so the parcel or "now" must be named.
+    r"|\bbought (?:it|one|this) (?:elsewhere|somewhere else|from another)\b"
+    r"|\b(?:ab|iski|parcel ki|order ki) (?:iski |koi )?(?:zaroorat|zarurat|jarurat|jaroorat) (?:nahi|nahin|nhi)\b"
+    r"|(?:अब|इसकी|पार्सल की|ऑर्डर की) (?:इसकी |कोई )?(?:ज\u093c?|\u095b)रूरत नहीं"
+    r"|(?:இனி|இனிமே|இனிமேல்|பார்சல்|ஆர்டர்) (?:தேவையில்ல|தேவை இல்ல)"
 )
 REFUSAL = re.compile(
+    _UNWANTED + "|"
     r"लौटा|वापस (?:ही )?कर|ரிட்டர்ன|திருப்பியும் அனுப்ப|\breturn (?:(?:bhi|hi|to) )?kar|\bsend the item back\b|"
     r"\b(?:send (?:it|the order|the parcel) back|return kar do|"
     r"(?:won't|will not) (?:accept|be accepting) (?:this |the |my )?(?:order|parcel|delivery))\b|"
     r"वापसी|रद्द|वापस (?:भी )?(?:भेज|भिजवा)|वापस ले|नहीं चाहिए|ऑर्डर नहीं किया|ரத்து|திருப்பி அனுப்ப|வேண்டாம்|ஆர்டர் செய்யவில்லை|\b(?:cancel|refuse|return (?:it|this|the order|the parcel|to sender)|never ordered|not ordered|did(?:n't| not) order|don'?t want|do not want|no longer want|nahi chahiye|nahin chahiye|wapas|vapas|order (?:hi )?nahi kiya)\b"
 )
+# "phone pe" also means "on the phone", so the spaced form needs a payment word.
+_PAY_APP = (
+    r"(?:\b(?:g ?pay|google pay|phonepe|phone ?pe(?= (?:se|payment|upi)\b)|paytm|bhim|net ?banking"
+    r"|(?:credit|debit) card|upi|qr)\b"
+    r"|जी ?पे(?!\S)|गूगल पे(?!\S)|(?:\u092b\u093c?|\u095e)ोन(?:पे| पे(?= (?:से|पेमेंट)))|पेटीएम|पेटिएम|यूपीआई"
+    r"|ஜி ?பே|ஜீபே|கூகுள் ?பே|[ஃ]?போன் ?பே|ஃபோன் ?பே|பேடிஎம்|பேடிஎம|யுபிஐ|யூபிஐ)"
+)
 PAY = re.compile(
+    _PAY_APP
+    + r"|\b(?:by|via|with|through) card\b|\bcard (?:se|payment)\b|कार्ड से|கார்டு?(?:ல| மூலம்)"
+    r"|\bpayment link\b|"
     r"ऑनलाइन|प्रीपेड|यूपीआई|भुगतान लिंक|ஆன்லை|ப்ரீபெய்டு|முன்பணம்|கட்டண இணைப்பு|\b(?:prepaid|online|upi|payment link|pay now|pay digitally)\b"
 )
 # Verbs asking for the parcel. Used to notice a return plus a dated delivery.
@@ -265,7 +305,16 @@ HOLD = re.compile(
     r"\b(?:wait|hold on|not yet|not now|let me (?:check|ask|think)|ruk(?:o|iye|na)|abhi (?:nahi|mat)|soch|rehne d[oi]|chhodo)\b"
     r"|रुक|अभी (?:नहीं|मत)|सोच|रहने द|பொறுங்|இரு(?:ங்க|ங்கள்)(?=[ ,.!]|$)|இப்போ(?:து|)? வேண்டாம்|இப்ப வேண்டாம்|யோசி|கேட்டுவிட்டு|கேட்டுட்டு"
 )
+# The parcel is marked cash on delivery, so only the desk can check this claim.
+PAID = re.compile(
+    r"\balready (?:paid|made (?:the |a )?payment|did (?:the )?payment)\b"
+    r"|\b(?:i|we)(?:'ve| have)? (?:already )?paid\b|\bpaid (?:already|online|in advance)\b"
+    r"|\b(?:payment|paise|paisa) (?:\w+ ){0,2}(?:kar (?:diya|di|chuk\w+)|ho (?:gaya|gayi|chuk\w+)|de (?:diya|diye|chuk\w+))\b"
+    r"|(?:भुगतान|पेमेंट|पैसे) (?:\S+ ){0,2}(?:कर दिया|कर चुक|हो गया|हो चुक|दे दिए|दे दिये|दे चुक)"
+    r"|(?:பணம்|பேமெண்ட்|பேமெண்ட) (?:\S+ ){0,2}(?:கட்டிட்ட|கட்டிவிட்ட|செலுத்திட்ட|செலுத்திவிட்ட|கொடுத்துட்ட|பண்ணிட்ட)"
+)
 FINANCE = re.compile(
+    r"\d+ ?(?:%|percent|rs|rupees?) (?:off|kam|discount)\b|"
     r"छूट|रिफंड|मुफ्त|पैसे वापस|தள்ளுபடி|இலவச"
     r"|பணத்தை(?:த்)? (?:(?:முழுசா|முழுவதும்|முழுமையாக|முழுதாக) )?திருப்பி"
     r"|\b(?:knock|take) (?:a little|some(?:thing)?|(?:[a-z]+ ){1,3}(?:rupees?|percent)"
@@ -346,7 +395,27 @@ _ROMAN_WEEKDAYS = {
     "shaniwar": "saturday",
     "ravivar": "sunday",
     "itvaar": "sunday",
+    "itwar": "sunday",
+    "itwaar": "sunday",
+    "itvar": "sunday",
+    "shanichar": "saturday",
+    "veerwar": "thursday",
+    "veervar": "thursday",
 }
+# One day has many Roman spellings: somwar, somvar, somwaar, somvaar.
+for _stem, _meaning in {
+    "som": "monday",
+    "mangal": "tuesday",
+    "budh": "wednesday",
+    "guru": "thursday",
+    "brihaspati": "thursday",
+    "shukra": "friday",
+    "shukr": "friday",
+    "shani": "saturday",
+    "ravi": "sunday",
+}.items():
+    for _ending in ("war", "var", "waar", "vaar"):
+        _ROMAN_WEEKDAYS.setdefault(_stem + _ending, _meaning)
 _ROMAN_DAY = re.compile(r"\b(?:" + "|".join(_ROMAN_WEEKDAYS) + r")\b")
 
 
@@ -446,7 +515,54 @@ _NATIVE_TIME |= {
     "बुध": "wednesday",
     "शुक्र": "friday",
     "शनि": "saturday",
+    "बृहस्पतिवार": "thursday",
+    "वीरवार": "thursday",
+    "इतवार": "sunday",
+    "सवेरे": "morning",
+    "savere": "morning",
+    "first half": "morning",
+    "sawere": "morning",
+    "mon": "monday",
+    "tue": "tuesday",
+    "tues": "tuesday",
+    "wed": "wednesday",
+    "thu": "thursday",
+    "thur": "thursday",
+    "thurs": "thursday",
+    "fri": "friday",
+    "tmr": "tomorrow",
+    "tomorow": "tomorrow",
+    "tommorow": "tomorrow",
+    "tommorrow": "tomorrow",
 }
+for _stem, _meaning in {
+    "திங்கள்": "monday",
+    "செவ்வாய்": "tuesday",
+    "புதன்": "wednesday",
+    "வியாழன்": "thursday",
+    "வெள்ளி": "friday",
+    "சனி": "saturday",
+    "ஞாயிறு": "sunday",
+}.items():
+    for _ending in ("", "கிழமை", "க்கிழமை"):
+        _NATIVE_TIME.setdefault(_stem + _ending, _meaning)
+# "Mangal" and "som" are also names, so the short form needs a time word after it.
+_SHORT_DAYS = {
+    "som": "monday",
+    "mangal": "tuesday",
+    "budh": "wednesday",
+    "shukra": "friday",
+    "shani": "saturday",
+    "सोम": "monday",
+    "मंगल": "tuesday",
+}
+_SHORT_DAY = re.compile(
+    r"(?<!\S)(" + "|".join(_SHORT_DAYS) + r")"
+    r"(?= (?:ko|ke din|को|के दिन|subah|dopahar|shaam|सुबह|दोपहर|शाम)(?!\S))"
+)
+_SPACED_DAY = re.compile(
+    r"(திங்கள்|திங்கட்|செவ்வாய்க்?|புதன்|வியாழ(?:க்|ன்)|வெள்ளிக்?|சனிக்?|ஞாயிற்றுக்) (?=கிழமை)"
+)
 _TIME_PATTERN = re.compile(
     r"(?<!\S)(?:" + "|".join(sorted(_NATIVE_TIME, key=len, reverse=True)) + r")(?!\S)"
 )
@@ -520,6 +636,8 @@ def _near_date(day: int, today: date) -> str:
 # An action the customer explicitly turns down, so any new request can still be read.
 _REJECTED_ACTION = re.compile(
     NEGATED_ACTION.pattern
+    + rf"|(?:{_PAY_APP}|\bonline)(?: (?:se|का|से))? (?:nahi[n]?|mat|नहीं|मत|இல்ல|வேண்டாம்|முடியாது)"
+    + rf"|\b(?:don't|do not|no|not|without)(?: (?:have|use|want|on))?(?: an?| any)? {_PAY_APP}"
     + r"|\breturn nahi[n]?(?: karna| karo)?|\bprepaid (?:nahi[n]?|rehne d\w+)"
     r"|(?:प्रीपेड|ऑनलाइन|वापसी|रिटर्न) (?:रहने द\S+|नहीं(?: कर\S+)?)|(?:वापस|रिटर्न) (?:नहीं|मत) (?:कर|भेज)\S*"
     r"|(?:திருப்பி அனுப்ப|ரிட்டர்ன்|ப்ரீபெய்டு|ஆன்லைன்)(?: பண்ண)? வேண்டாம்"
@@ -541,6 +659,8 @@ def drop_rejected(text: str, *, confirming: bool = False) -> str:
 
 def _normalize_time(text: str) -> str:
     clean = " ".join(re.sub(r"[,!?.।]", " ", text).split())
+    clean = _SPACED_DAY.sub(r"\1", clean)
+    clean = _SHORT_DAY.sub(lambda m: _SHORT_DAYS[m[0]], clean)
     return _TIME_PATTERN.sub(lambda m: _NATIVE_TIME[m[0]], clean)
 
 
@@ -571,7 +691,52 @@ def schedule(text: str, today: date) -> tuple[date | None, str | None]:
         return day, slot
 
 
+# "After 5pm", "5 baje ke baad" and "10 மணிக்கு" name a slot without its word.
+_CLOCK = re.compile(
+    r"(?P<lead>(?<!\S)(?:after|before|by|till|until|upto|within) )?"
+    r"(?<![\d:.])(?P<hour>\d{1,2})(?:[:.][0-5]\d)? ?"
+    r"(?:(?P<half>[ap])\.? ?m\b\.?|(?:o'?clock|baje|बजे|மணி(?:க்கு|க்குள்|க்கு மேல்|க்கு அப்புறம்)?)(?=$|[\s,.!?।]))"
+    r"(?P<tail> (?:ke baad|के बाद|மேல்|மேலே|பிறகு|அப்புறம்|se pehle|से पहले|tak|तक|முன்))?"
+)
+_NOT_A_REQUEST = re.compile(
+    r"\b(?:yesterday|waited|waiting|called|came|rang|was|were|had|didn't|did not|missed|not|can't|cannot"
+    r"|busy|nahi|nahin|aaya|aaye|gaya|tha|thi)\b|नहीं|था(?!\S)|थी(?!\S)|थे(?!\S)|आया|गया"
+    r"|நேற்று|வந்தா|இருந்த|முடியாது|இல்ல"
+)
+
+
+def _clock_slots(text: str) -> set[str]:
+    """The slots named by clock times. Ends match the slot times in app.agent.slots."""
+    text = text.translate(str.maketrans("०१२३४५६७८९", "0123456789"))
+    slots = set()
+    for clause in re.split(r"[!?।,;]|\.(?:\s|$)| but ", text):
+        if _NOT_A_REQUEST.search(clause) or OFF_TOPIC.search(clause):
+            continue
+        for match in _CLOCK.finditer(clause):
+            hour = int(match["hour"])
+            around = " ".join(filter(None, (match["lead"], match["tail"])))
+            if re.search(
+                r"before|by|till|until|upto|within|pehle|पहले|tak|तक|முன்", around
+            ):
+                continue
+            if not 1 <= hour <= 12:
+                continue
+            if match["half"]:
+                hour = hour % 12 + (12 if match["half"] == "p" else 0)
+            elif hour == 7:
+                continue  # Morning or evening. Ask.
+            elif hour < 7:
+                hour += 12
+            hour += bool(around)
+            if 6 <= hour < 21:
+                slots.add(
+                    "morning" if hour < 12 else "afternoon" if hour < 17 else "evening"
+                )
+    return slots
+
+
 def _schedule(text: str, today: date) -> tuple[date | None, str | None]:
+    raw = text
     text = _normalize_time(_ABSENCE_CONTEXT.sub("", _TIME_IDIOM.sub(" ", text)))
 
     def written_date(match: re.Match[str]) -> str:
@@ -600,6 +765,8 @@ def _schedule(text: str, today: date) -> tuple[date | None, str | None]:
     text = _REJECTED_TIME.sub(" ", text)
     days = {_resolve(match[0], today) for match in DAY.finditer(text)}
     slots = {SLOTS[w] for w in text.split() if w in SLOTS}
+    if not slots and len(clock := _clock_slots(raw)) == 1:
+        slots = clock
     if len(days) > 1 or len(slots) > 1:
         raise ValueError("Ambiguous schedule")
     return next(iter(days), None), next(iter(slots), None)
@@ -694,9 +861,15 @@ def address_parts(raw: str) -> dict[str, str]:
         line,
         flags=re.IGNORECASE,
     ).strip(" ,.")
+    line = re.sub(
+        r"^(?:(?:actually|sorry|no|it|this|that)[, ]+)*(?:should be|must be|is actually|it's|its)\s+(?=\S*\d|flat|house|plot|door)",
+        "",
+        line,
+        flags=re.IGNORECASE,
+    )
     # Drop conversational instructions only before an explicit numbered unit.
     unit = re.search(
-        r"(?:^|[ ,])((?:house|flat|plot|unit|मकान|வீட்டு எண்|வீடு)"
+        r"(?:^|[ ,])((?:house|flat|plot|unit|door|shop|maka+n|kothi|फ्लैट|मकान|வீட்டு எண்|வீடு)"
         r"(?: (?:number|no\.?|नंबर))?\s*#?\s*\d)",
         line,
         re.IGNORECASE,
