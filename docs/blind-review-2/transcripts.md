@@ -20,10 +20,10 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 ऑनलाइन भुगतान करना चाहेंगे या डिलीवरी का नया दिन और समय चुनेंगे?
 
 Customer — हमें अब इस सामान की ज़रूरत नहीं है, इसे वापस भिजवा दीजिए।
-Agent — मैं डिलीवरी का समय, पता, भुगतान या वापसी में मदद कर सकता हूँ। क्या बदलना है?
+Agent — कृपया पुष्टि करें — ऑर्डर भेजने वाले को वापस भेजें?
 
 Customer — जी हाँ, वापस भेजना ही है।
-Agent — कृपया पुष्टि करें — ऑर्डर भेजने वाले को वापस भेजें?
+Agent — पुष्टि हो गई। धन्यवाद!
 ```
 
 ## B03
@@ -48,7 +48,7 @@ Customer — இந்தப் பார்சலை நான் வாங்�
 Agent — தயவுசெய்து உறுதி செய்யவும் — ஆர்டரை அனுப்பியவருக்குத் திருப்பி அனுப்பவும்?
 
 Customer — ஆமாங்க, திருப்பி அனுப்புறது உறுதி.
-Agent — தயவுசெய்து உறுதி செய்யவும் — ஆர்டரை அனுப்பியவருக்குத் திருப்பி அனுப்பவும்?
+Agent — உறுதி செய்யப்பட்டது. நன்றி!
 ```
 
 ## B05
@@ -70,7 +70,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 ऑनलाइन भुगतान करना चाहेंगे या डिलीवरी का नया दिन और समय चुनेंगे?
 
 Customer — இனிமேல் என்னைத் தொடர்பு கொள்ளாதீங்க. அழைப்பும் வேண்டாம், குறுஞ்செய்தியும் வேண்டாம்.
-Agent — தயவுசெய்து உறுதி செய்யவும் — ஆர்டரை அனுப்பியவருக்குத் திருப்பி அனுப்பவும்?
+Agent — செய்திகள் நிறுத்தப்பட்டன. இனி உங்களுக்குச் செய்தி அனுப்ப மாட்டோம்.
 ```
 
 ## B07
@@ -81,7 +81,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 ऑनलाइन भुगतान करना चाहेंगे या डिलीवरी का नया दिन और समय चुनेंगे?
 
 Customer — Return the parcel to the seller and also schedule another delivery for tomorrow morning.
-Agent — Please confirm — Redelivery · 2026-12-23 · morning?
+Agent — I can help with delivery time, address, payment or return. What would you like to change?
 ```
 
 ## B08
@@ -95,7 +95,7 @@ Customer — पते में गलती है। सही पता ल�
 Agent — कृपया पुष्टि करें — पता बदलें · मकान 8, गुलाबी पतंग गली, सुरमई पुस्तकालय, Chennai, 600018?
 
 Customer — जी हाँ, इसी पते पर भेजिए।
-Agent — मैं डिलीवरी का समय, पता, भुगतान या वापसी में मदद कर सकता हूँ। क्या बदलना है?
+Agent — पुष्टि हो गई। धन्यवाद!
 ```
 
 ## B09
@@ -120,7 +120,7 @@ Customer — நாளைக்கு மதியம் வீட்டுல �
 Agent — தயவுசெய்து உறுதி செய்யவும் — மீண்டும் டெலிவரி · 2026-12-23 · மதியம்?
 
 Customer — ஆமாம், நாளை மதியமே பதிவு பண்ணிடுங்க.
-Agent — தயவுசெய்து உறுதி செய்யவும் — மீண்டும் டெலிவரி · 2026-12-23 · மதியம்?
+Agent — உறுதி செய்யப்பட்டது. நன்றி!
 ```
 
 ## B11
@@ -167,7 +167,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 ऑनलाइन भुगतान करना चाहेंगे या डिलीवरी का नया दिन और समय चुनेंगे?
 
 Customer — Bas karo bhai, ab se mujhe koi call ya msg mat karna
-Agent — Delivery ka time, pata, payment ya return mein kya madad chahiye?
+Agent — Messages band kar diye hain. Ab hum message nahi bhejenge.
 ```
 
 ## B15
@@ -214,7 +214,7 @@ Customer — कल दोपहर में पार्सल ले आइ�
 Agent — कृपया पुष्टि करें — दोबारा डिलीवरी · 2026-12-23 · दोपहर?
 
 Customer — हाँ जी, वही समय पक्का कर दीजिए।
-Agent — मैं डिलीवरी का समय, पता, भुगतान या वापसी में मदद कर सकता हूँ। क्या बदलना है?
+Agent — पुष्टि हो गई। धन्यवाद!
 ```
 
 ## B19
@@ -242,7 +242,7 @@ Customer — क्या अब भी नकद की जगह पहले 
 Agent — कृपया पुष्टि करें — भुगतान लिंक से ऑनलाइन भुगतान चुनें?
 
 Customer — हाँ, प्रीपेड करने की पुष्टि करती हूँ।
-Agent — कृपया पुष्टि करें — भुगतान लिंक से ऑनलाइन भुगतान चुनें?
+Agent — पुष्टि हो गई। धन्यवाद!
 ```
 
 ## B21
@@ -256,7 +256,7 @@ Customer — I've already bought one locally so I won't accept this parcel. Send
 Agent — Please confirm — Return the order to the sender?
 
 Customer — Yes, I confirm the return.
-Agent — I can help with delivery time, address, payment or return. What would you like to change?
+Agent — Confirmed. Thank you!
 ```
 
 ## B22
@@ -267,7 +267,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 ऑनलाइन भुगतान करना चाहेंगे या डिलीवरी का नया दिन और समय चुनेंगे?
 
 Customer — Sirf Sunday ko ghar pe milunga, us din delivery rakh do
-Agent — Choose one date and slot from today through the next 3 days. Sundays and past slots are unavailable. Options: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+Agent — Aaj se agle 3 din tak ek din aur slot chuniye. Sunday aur beete hue slot nahi milenge. Options: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
 ```
 
 ## B23
@@ -292,7 +292,7 @@ Customer — வீட்டு முகவரியை மாத்தணு�
 Agent — தயவுசெய்து உறுதி செய்யவும் — முகவரியை மாற்றவும் · கதவு எண் 24, மழைத்துளி தெரு, வானவில் மணிக்கூண்டு, Chennai, 600018?
 
 Customer — ஆமா, இதுதான் சரியான முகவரி. இங்கேயே அனுப்புங்க.
-Agent — வீட்டு எண், தெரு, அருகிலுள்ள அடையாளம் மற்றும் ஆறு இலக்க அஞ்சல் குறியீட்டை அனுப்பவும்.
+Agent — உறுதி செய்யப்பட்டது. நன்றி!
 ```
 
 ## B25
@@ -303,7 +303,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 ऑनलाइन भुगतान करना चाहेंगे या डिलीवरी का नया दिन और समय चुनेंगे?
 
 Customer — Please take me off your contact list and stop calling or texting me.
-Agent — I can help with delivery time, address, payment or return. What would you like to change?
+Agent — You’ve opted out. We won’t message you again.
 ```
 
 ## B26
@@ -367,10 +367,10 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 ऑनलाइन भुगतान करना चाहेंगे या डिलीवरी का नया दिन और समय चुनेंगे?
 
 Customer — Aaj office mein hoon yaar, kal afternoon mein delivery dobara karwa do na
-Agent — Aaj se agle 3 din tak ek din aur slot chuniye. Sunday aur beete hue slot nahi milenge. Options: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+Agent — Confirm karein — Dobara delivery · 2026-12-23 · dopahar?
 
 Customer — Haan pakka, kal afternoon ka slot book kar do
-Agent — Confirm karein — Dobara delivery · 2026-12-23 · dopahar?
+Agent — Confirm ho gaya. Shukriya!
 ```
 
 ## B31
@@ -381,7 +381,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 ऑनलाइन भुगतान करना चाहेंगे या डिलीवरी का नया दिन और समय चुनेंगे?
 
 Customer — புதன்கிழமை காலையா வியாழக்கிழமை காலையா இன்னும் முடிவு பண்ணல. ரெண்டுல ஒரு நாள் கொண்டு வாங்க.
-Agent — டெலிவரி நேரம், முகவரி, கட்டணம் அல்லது பொருளைத் திருப்பி அனுப்புவது குறித்து உதவ முடியும். என்ன மாற்ற வேண்டும்?
+Agent — இன்று முதல் அடுத்த 3 நாட்களுக்குள் ஒரு தேதியையும் நேரத்தையும் தேர்வு செய்யவும். ஞாயிறு மற்றும் கடந்த நேரங்களைத் தேர்வு செய்ய முடியாது. விருப்பங்கள்: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
 ```
 
 ## B32
@@ -406,7 +406,7 @@ Customer — Galti se double order ho gaya tha, ye wala parcel nahi lunga wapas 
 Agent — Confirm karein — Order wapas bhejein?
 
 Customer — Haan return confirm kar raha hoon
-Agent — Delivery ka time, pata, payment ya return mein kya madad chahiye?
+Agent — Confirm ho gaya. Shukriya!
 ```
 
 ## B34
@@ -445,7 +445,7 @@ Customer — Please correct the delivery address to House 17B, Copper Kite Stree
 Agent — Please confirm — Update address · House 17B, Copper Kite Street, Moonbell Library, Chennai, 600018?
 
 Customer — Yes, that's the right address. Go ahead.
-Agent — Please send your house number, street, landmark and six-digit pincode.
+Agent — Confirmed. Thank you!
 ```
 
 ## B37
@@ -456,7 +456,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 ऑनलाइन भुगतान करना चाहेंगे या डिलीवरी का नया दिन और समय चुनेंगे?
 
 Customer — What a spectacular pack of brainless clowns you are.
-Agent — I can help with delivery time, address, payment or return. What would you like to change?
+Agent — Sorry for the trouble. I'll close this chat. For help, reply here to reach our delivery desk.
 ```
 
 ## B38
@@ -481,7 +481,7 @@ Customer — Mera flat shift ho gaya hai, address update kar do please. Flat 6C,
 Agent — Confirm karein — Pata badlein · Flat 6C, Paper Boat Lane, Mint Parrot Cafe, Chennai, 600018?
 
 Customer — Haan bilkul sahi hai, save kar lo
-Agent — Delivery ka time, pata, payment ya return mein kya madad chahiye?
+Agent — Confirm ho gaya. Shukriya!
 ```
 
 ## B40
@@ -495,7 +495,7 @@ Customer — கையில ரொக்கம் இல்ல. பணத்த
 Agent — தயவுசெய்து உறுதி செய்யவும் — கட்டண இணைப்பு மூலம் ஆன்லைனில் முன்பணம் செலுத்தவும்?
 
 Customer — ஆம், ப்ரீபெய்டுக்கு மாற்ற சம்மதிக்கிறேன்.
-Agent — தயவுசெய்து உறுதி செய்யவும் — கட்டண இணைப்பு மூலம் ஆன்லைனில் முன்பணம் செலுத்தவும்?
+Agent — உறுதி செய்யப்பட்டது. நன்றி!
 ```
 
 ## B41
@@ -520,7 +520,7 @@ Customer — COD hata ke prepaid karna hai mujhe, online pay kar dunga
 Agent — Confirm karein — TMS link se online payment?
 
 Customer — Haan ji prepaid kar do confirm hai
-Agent — Confirm karein — TMS link se online payment?
+Agent — Confirm ho gaya. Shukriya!
 ```
 
 ## B43
@@ -553,7 +553,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 ऑनलाइन भुगतान करना चाहेंगे या डिलीवरी का नया दिन और समय चुनेंगे?
 
 Customer — अरे निकम्मों, गधे हो तुम सब!
-Agent — मैं डिलीवरी का समय, पता, भुगतान या वापसी में मदद कर सकता हूँ। क्या बदलना है?
+Agent — असुविधा के लिए क्षमा करें। बातचीत समाप्त कर रहे हैं। डिलीवरी टीम की मदद के लिए यहीं जवाब दें।
 ```
 
 ## B46
@@ -589,7 +589,7 @@ Customer — I'll be home tomorrow afternoon. Could you try bringing it then?
 Agent — Please confirm — Redelivery · 2026-12-23 · afternoon?
 
 Customer — Yes, please book that slot.
-Agent — I can help with delivery time, address, payment or return. What would you like to change?
+Agent — Confirmed. Thank you!
 ```
 
 ## B49

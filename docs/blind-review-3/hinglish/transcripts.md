@@ -39,7 +39,7 @@ Agent — Confirm karein — Dobara delivery · 2026-12-23 · shaam?
 
 Customer — haan thik hai, kal shaam pakka
 
-Agent — Confirm karein — Dobara delivery · 2026-12-23 · shaam?
+Agent — Confirm ho gaya. Shukriya!
 ```
 
 ## C018
@@ -63,7 +63,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — thursday morning ko deliver kar do aur parcel return bhi kar do seller ko
 
-Agent — Please confirm — Redelivery · 2026-12-24 · morning?
+Agent — Delivery ka time, pata, payment ya return mein kya madad chahiye?
 ```
 
 ## C025
@@ -103,7 +103,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — Tumhari company ek number ki fraud hai, staff bhi bilkul bewakoof!!
 
-Agent — Delivery ka time, pata, payment ya return mein kya madad chahiye?
+Agent — Maaf kijiye. Chat band kar rahe hain. Madad ke liye yahin reply karke delivery desk se baat karein.
 ```
 
 ## C034
@@ -115,7 +115,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — Main trip pe hoon, 28 December ko evening mein deliver karwa dijiye please
 
-Agent — Choose one date and slot from today through the next 3 days. Sundays and past slots are unavailable. Options: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+Agent — Aaj se agle 3 din tak ek din aur slot chuniye. Sunday aur beete hue slot nahi milenge. Options: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
 ```
 
 ## C041
@@ -127,11 +127,11 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — Isko return kar dijiye please
 
-Agent — I can help with delivery time, address, payment or return. What would you like to change?
+Agent — Confirm karein — Order wapas bhejein?
 
 Customer — Ek minute, abhi mat karna. Soch ke batati hoon.
 
-Agent — Delivery desk isko check karegi. Nayi booking confirm nahi hui hai.
+Agent — Delivery ka time, pata, payment ya return mein kya madad chahiye?
 ```
 
 ## C047
@@ -147,11 +147,11 @@ Agent — Service area ka 6 digit PIN bhejein.
 
 Customer — Galti se likh diya, sahi pincode 600116 hai.
 
-Agent — Confirm karein — Pata badlein · Address change karna hai: Door no 50, Rose Garden Street, Porur, purane water tank, Chennai, 600116?
+Agent — Confirm karein — Pata badlein · Door no 50, Rose Garden Street, Porur, purane water tank, Chennai, 600116?
 
 Customer — Haan ji, ab theek hai, kar dijiye
 
-Agent — Delivery ka time, pata, payment ya return mein kya madad chahiye?
+Agent — Confirm ho gaya. Shukriya!
 ```
 
 ## C048
@@ -179,7 +179,7 @@ Agent — Confirm karein — Dobara delivery · 2026-12-25 · dopahar?
 
 Customer — Ji haan, kar dijiye
 
-Agent — Delivery ka time, pata, payment ya return mein kya madad chahiye?
+Agent — Confirm ho gaya. Shukriya!
 ```
 
 ## C051
@@ -191,7 +191,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — Please mujhe dobara contact na karein, aapke messages bilkul nahi chahiye.
 
-Agent — Delivery ka time, pata, payment ya return mein kya madad chahiye?
+Agent — Messages band kar diye hain. Ab hum message nahi bhejenge.
 ```
 
 ## C053
@@ -207,7 +207,7 @@ Agent — Confirm karein — Dobara delivery · 2026-12-22 · shaam?
 
 Customer — chhodo yaar, ab mujhe msg karna hi band karo, kabhi mat karna
 
-Agent — Delivery ka time, pata, payment ya return mein kya madad chahiye?
+Agent — Messages band kar diye hain. Ab hum message nahi bhejenge.
 ```
 
 ## C054
@@ -223,7 +223,7 @@ Agent — Confirm karein — Pata badlein · house no 73, Nehru Street, Ashok Na
 
 Customer — haan yahi hai, update kar do
 
-Agent — Delivery ka time, pata, payment ya return mein kya madad chahiye?
+Agent — Confirm ho gaya. Shukriya!
 ```
 
 ## C058
@@ -247,7 +247,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — parcel return kar do
 
-Agent — Please confirm — Return the order to the sender?
+Agent — Confirm karein — Order wapas bhejein?
 
 Customer — ruko ruko, return nahi karna. kal morning me deliver kar do, le lunga
 
@@ -255,7 +255,7 @@ Agent — Confirm karein — Dobara delivery · 2026-12-23 · subah?
 
 Customer — haan bhai pakka, bhej do
 
-Agent — Delivery ka time, pata, payment ya return mein kya madad chahiye?
+Agent — Confirm ho gaya. Shukriya!
 ```
 
 ## C065
@@ -295,11 +295,11 @@ Agent — Confirm karein — Dobara delivery · 2026-12-25 · shaam?
 
 Customer — nahi yaar friday nahi, thursday kar do, same evening time
 
-Agent — Aaj se agle 3 din tak ek din aur slot chuniye. Sunday aur beete hue slot nahi milenge. Options: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+Agent — Confirm karein — Dobara delivery · 2026-12-24 · shaam?
 
 Customer — haan done
 
-Agent — Delivery ka time, pata, payment ya return mein kya madad chahiye?
+Agent — Confirm ho gaya. Shukriya!
 ```
 
 ## C084
@@ -327,7 +327,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — prepaid kar do, upi se pay kar dunga
 
-Agent — Please confirm — Switch to prepaid via a TMS payment link?
+Agent — Confirm karein — TMS link se online payment?
 
 Customer — [No reply for another 31 minutes]
 
@@ -351,7 +351,7 @@ Agent — Confirm karein — TMS link se online payment?
 
 Customer — Rehne dijiye. Mera number apni list se hata do, aage koi contact nahi chahiye.
 
-Agent — Confirm karein — Order wapas bhejein?
+Agent — Messages band kar diye hain. Ab hum message nahi bhejenge.
 ```
 
 ## C090
@@ -379,11 +379,11 @@ Agent — Confirm karein — Dobara delivery · 2026-12-23 · subah?
 
 Customer — Sorry, subah meeting aa gayi. Kal dopahar mein bhej dijiye.
 
-Agent — Aaj se agle 3 din tak ek din aur slot chuniye. Sunday aur beete hue slot nahi milenge. Options: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+Agent — Confirm karein — Dobara delivery · 2026-12-23 · dopahar?
 
 Customer — Ji perfect, wahi rakhiye
 
-Agent — Delivery ka time, pata, payment ya return mein kya madad chahiye?
+Agent — Confirm ho gaya. Shukriya!
 ```
 
 ## C096
@@ -399,7 +399,7 @@ Agent — Confirm karein — Pata badlein · Flat 5C, 18 Palm Grove Road, Thorai
 
 Customer — Ji bilkul sahi hai
 
-Agent — Delivery ka time, pata, payment ya return mein kya madad chahiye?
+Agent — Confirm ho gaya. Shukriya!
 ```
 
 ## C106
@@ -411,7 +411,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — Thursday afternoon ko redelivery karwa dijiye
 
-Agent — Please confirm — Redelivery · 2026-12-24 · afternoon?
+Agent — Confirm karein — Dobara delivery · 2026-12-24 · dopahar?
 
 Customer — Actually cash nahi hai mere paas, woh chhodiye, isko prepaid mein switch kar dijiye.
 
@@ -419,7 +419,7 @@ Agent — Confirm karein — TMS link se online payment?
 
 Customer — Theek hai, prepaid kar do
 
-Agent — Confirm karein — TMS link se online payment?
+Agent — Confirm ho gaya. Shukriya!
 ```
 
 ## C107
@@ -431,15 +431,15 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — sahi address likho 21/A, Station Road, Kodambakkam, Ganesh Mobile shop ke upar, chennai 999999
 
-Agent — Ghar ka number, gali, landmark aur 6 digit PIN bhejein.
+Agent — Service area ka 6 digit PIN bhejein.
 
 Customer — oh sorry pin 600024 hai
 
-Agent — Ghar ka number, gali, landmark aur 6 digit PIN bhejein.
+Agent — Confirm karein — Pata badlein · 21/A, Station Road, Kodambakkam, Ganesh Mobile shop, Chennai, 600024?
 
 Customer — ok done, sahi hai
 
-Agent — Delivery ka time, pata, payment ya return mein kya madad chahiye?
+Agent — Confirm ho gaya. Shukriya!
 ```
 
 ## C112

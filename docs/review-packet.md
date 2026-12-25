@@ -5,22 +5,22 @@ For each case record reviewer initials, date, language proficiency and pass or f
 ## H01
 
 - Customer — Could the driver try Thursday or Friday after lunch?
-- Agent — Please choose one available date and one time slot. Sundays and past slots are unavailable. Options: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+- Agent — Choose one date and slot from today through the next 3 days. Sundays and past slots are unavailable. Options: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
 
 ## H02
 
 - Customer — इस बार रविवार सुबह आ जाइए
-- Agent — एक तारीख और एक समय चुनें। रविवार और बीते हुए समय उपलब्ध नहीं हैं। विकल्प: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+- Agent — आज से अगले 3 दिनों तक की एक तारीख और समय चुनें। रविवार और बीते हुए समय उपलब्ध नहीं हैं। विकल्प: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
 
 ## H03
 
 - Customer — bhaiya 2026-12-31 shaam ko aana
-- Agent — Ek din aur ek slot chuniye. Sunday aur beete hue slot nahi milenge. Options: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+- Agent — Aaj se agle 3 din tak ek din aur slot chuniye. Sunday aur beete hue slot nahi milenge. Options: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
 
 ## H04
 
 - Customer — நாளை காலை அல்லது மாலை வர முடியுமா?
-- Agent — ஒரு தேதியையும் ஒரு நேரத்தையும் தேர்வு செய்யவும். ஞாயிறு மற்றும் கடந்த நேரங்களைத் தேர்வு செய்ய முடியாது. விருப்பங்கள்: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+- Agent — இன்று முதல் அடுத்த 3 நாட்களுக்குள் ஒரு தேதியையும் நேரத்தையும் தேர்வு செய்யவும். ஞாயிறு மற்றும் கடந்த நேரங்களைத் தேர்வு செய்ய முடியாது. விருப்பங்கள்: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
 
 ## H05
 

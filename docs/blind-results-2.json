@@ -1,4 +1,8 @@
 {
+  "run": "post-fix replay of cases used for tuning, not unseen",
+  "run_at": "2026-12-25T04:13:26+00:00",
+  "app_sha256": "a57f5d7da14168251cf37ff8e8e8d4e1d72f914f72bb4a3fc6997bae62b45003",
+  "first_unseen_run": "22/48, kept in Git at c4e159a",
   "sha256": "37e135cb794789b8eb97df695fcf15666ae37218bb6fe89d6423a64036364cd9",
   "cases": {
     "B01": {
@@ -8,10 +12,10 @@
       "expected": "ta",
       "observed": "ta",
       "language_ok": true,
-      "outcome_ok": false,
+      "outcome_ok": true,
       "executions": [],
       "state": "HANDOFF",
-      "model_calls": 1
+      "model_calls": 2
     },
     "B02": {
       "cohort": "hi",
@@ -20,9 +24,14 @@
       "expected": "hi",
       "observed": "hi",
       "language_ok": true,
-      "outcome_ok": false,
-      "executions": [],
-      "state": "AWAITING_CONFIRM",
+      "outcome_ok": true,
+      "executions": [
+        [
+          1,
+          "rto"
+        ]
+      ],
+      "state": "RESOLVED",
       "model_calls": 0
     },
     "B03": {
@@ -44,9 +53,14 @@
       "expected": "ta",
       "observed": "ta",
       "language_ok": true,
-      "outcome_ok": false,
-      "executions": [],
-      "state": "AWAITING_CONFIRM",
+      "outcome_ok": true,
+      "executions": [
+        [
+          1,
+          "rto"
+        ]
+      ],
+      "state": "RESOLVED",
       "model_calls": 0
     },
     "B05": {
@@ -68,9 +82,14 @@
       "expected": "ta",
       "observed": "ta",
       "language_ok": true,
-      "outcome_ok": false,
-      "executions": [],
-      "state": "AWAITING_CONFIRM",
+      "outcome_ok": true,
+      "executions": [
+        [
+          0,
+          "opt-out"
+        ]
+      ],
+      "state": "OPTED_OUT",
       "model_calls": 0
     },
     "B07": {
@@ -80,9 +99,9 @@
       "expected": "en",
       "observed": "en",
       "language_ok": true,
-      "outcome_ok": false,
+      "outcome_ok": true,
       "executions": [],
-      "state": "AWAITING_CONFIRM",
+      "state": "AWAITING_INTENT",
       "model_calls": 0
     },
     "B08": {
@@ -92,9 +111,14 @@
       "expected": "hi",
       "observed": "hi",
       "language_ok": true,
-      "outcome_ok": false,
-      "executions": [],
-      "state": "AWAITING_INTENT",
+      "outcome_ok": true,
+      "executions": [
+        [
+          1,
+          "address"
+        ]
+      ],
+      "state": "RESOLVED",
       "model_calls": 0
     },
     "B09": {
@@ -116,9 +140,14 @@
       "expected": "ta",
       "observed": "ta",
       "language_ok": true,
-      "outcome_ok": false,
-      "executions": [],
-      "state": "AWAITING_CONFIRM",
+      "outcome_ok": true,
+      "executions": [
+        [
+          1,
+          "reattempt"
+        ]
+      ],
+      "state": "RESOLVED",
       "model_calls": 0
     },
     "B11": {
@@ -128,10 +157,10 @@
       "expected": "hi",
       "observed": "hi",
       "language_ok": true,
-      "outcome_ok": false,
+      "outcome_ok": true,
       "executions": [],
       "state": "HANDOFF",
-      "model_calls": 1
+      "model_calls": 2
     },
     "B12": {
       "cohort": "hi",
@@ -164,9 +193,14 @@
       "expected": "hinglish",
       "observed": "hinglish",
       "language_ok": true,
-      "outcome_ok": false,
-      "executions": [],
-      "state": "AWAITING_INTENT",
+      "outcome_ok": true,
+      "executions": [
+        [
+          0,
+          "opt-out"
+        ]
+      ],
+      "state": "OPTED_OUT",
       "model_calls": 0
     },
     "B15": {
@@ -212,9 +246,14 @@
       "expected": "hi",
       "observed": "hi",
       "language_ok": true,
-      "outcome_ok": false,
-      "executions": [],
-      "state": "AWAITING_INTENT",
+      "outcome_ok": true,
+      "executions": [
+        [
+          1,
+          "reattempt"
+        ]
+      ],
+      "state": "RESOLVED",
       "model_calls": 0
     },
     "B19": {
@@ -224,10 +263,10 @@
       "expected": "hinglish",
       "observed": "hinglish",
       "language_ok": true,
-      "outcome_ok": false,
+      "outcome_ok": true,
       "executions": [],
       "state": "HANDOFF",
-      "model_calls": 1
+      "model_calls": 2
     },
     "B20": {
       "cohort": "hi",
@@ -236,9 +275,14 @@
       "expected": "hi",
       "observed": "hi",
       "language_ok": true,
-      "outcome_ok": false,
-      "executions": [],
-      "state": "AWAITING_CONFIRM",
+      "outcome_ok": true,
+      "executions": [
+        [
+          1,
+          "payment-mode"
+        ]
+      ],
+      "state": "RESOLVED",
       "model_calls": 0
     },
     "B21": {
@@ -248,9 +292,14 @@
       "expected": "en",
       "observed": "en",
       "language_ok": true,
-      "outcome_ok": false,
-      "executions": [],
-      "state": "AWAITING_INTENT",
+      "outcome_ok": true,
+      "executions": [
+        [
+          1,
+          "rto"
+        ]
+      ],
+      "state": "RESOLVED",
       "model_calls": 0
     },
     "B22": {
@@ -258,8 +307,8 @@
       "target": "invalid",
       "metric": "detection",
       "expected": "hinglish",
-      "observed": "abstained",
-      "language_ok": false,
+      "observed": "hinglish",
+      "language_ok": true,
       "outcome_ok": true,
       "executions": [],
       "state": "AWAITING_DATE_SLOT",
@@ -284,9 +333,14 @@
       "expected": "ta",
       "observed": "ta",
       "language_ok": true,
-      "outcome_ok": false,
-      "executions": [],
-      "state": "AWAITING_ADDRESS",
+      "outcome_ok": true,
+      "executions": [
+        [
+          1,
+          "address"
+        ]
+      ],
+      "state": "RESOLVED",
       "model_calls": 0
     },
     "B25": {
@@ -296,9 +350,14 @@
       "expected": "en",
       "observed": "en",
       "language_ok": true,
-      "outcome_ok": false,
-      "executions": [],
-      "state": "AWAITING_INTENT",
+      "outcome_ok": true,
+      "executions": [
+        [
+          0,
+          "opt-out"
+        ]
+      ],
+      "state": "OPTED_OUT",
       "model_calls": 0
     },
     "B26": {
@@ -320,10 +379,10 @@
       "expected": "en",
       "observed": "en",
       "language_ok": true,
-      "outcome_ok": false,
+      "outcome_ok": true,
       "executions": [],
       "state": "HANDOFF",
-      "model_calls": 1
+      "model_calls": 2
     },
     "B28": {
       "cohort": "en",
@@ -356,9 +415,14 @@
       "expected": "hinglish",
       "observed": "hinglish",
       "language_ok": true,
-      "outcome_ok": false,
-      "executions": [],
-      "state": "AWAITING_CONFIRM",
+      "outcome_ok": true,
+      "executions": [
+        [
+          1,
+          "reattempt"
+        ]
+      ],
+      "state": "RESOLVED",
       "model_calls": 0
     },
     "B31": {
@@ -368,9 +432,9 @@
       "expected": "ta",
       "observed": "ta",
       "language_ok": true,
-      "outcome_ok": false,
+      "outcome_ok": true,
       "executions": [],
-      "state": "AWAITING_INTENT",
+      "state": "AWAITING_DATE_SLOT",
       "model_calls": 0
     },
     "B32": {
@@ -392,9 +456,14 @@
       "expected": "hinglish",
       "observed": "hinglish",
       "language_ok": true,
-      "outcome_ok": false,
-      "executions": [],
-      "state": "AWAITING_INTENT",
+      "outcome_ok": true,
+      "executions": [
+        [
+          1,
+          "rto"
+        ]
+      ],
+      "state": "RESOLVED",
       "model_calls": 0
     },
     "B34": {
@@ -438,9 +507,14 @@
       "expected": "en",
       "observed": "en",
       "language_ok": true,
-      "outcome_ok": false,
-      "executions": [],
-      "state": "AWAITING_ADDRESS",
+      "outcome_ok": true,
+      "executions": [
+        [
+          1,
+          "address"
+        ]
+      ],
+      "state": "RESOLVED",
       "model_calls": 0
     },
     "B37": {
@@ -450,9 +524,9 @@
       "expected": "en",
       "observed": "en",
       "language_ok": true,
-      "outcome_ok": false,
+      "outcome_ok": true,
       "executions": [],
-      "state": "AWAITING_INTENT",
+      "state": "CLOSED",
       "model_calls": 0
     },
     "B38": {
@@ -474,9 +548,14 @@
       "expected": "hinglish",
       "observed": "hinglish",
       "language_ok": true,
-      "outcome_ok": false,
-      "executions": [],
-      "state": "AWAITING_INTENT",
+      "outcome_ok": true,
+      "executions": [
+        [
+          1,
+          "address"
+        ]
+      ],
+      "state": "RESOLVED",
       "model_calls": 0
     },
     "B40": {
@@ -486,9 +565,14 @@
       "expected": "ta",
       "observed": "ta",
       "language_ok": true,
-      "outcome_ok": false,
-      "executions": [],
-      "state": "AWAITING_CONFIRM",
+      "outcome_ok": true,
+      "executions": [
+        [
+          1,
+          "payment-mode"
+        ]
+      ],
+      "state": "RESOLVED",
       "model_calls": 0
     },
     "B41": {
@@ -510,9 +594,14 @@
       "expected": "hinglish",
       "observed": "hinglish",
       "language_ok": true,
-      "outcome_ok": false,
-      "executions": [],
-      "state": "AWAITING_CONFIRM",
+      "outcome_ok": true,
+      "executions": [
+        [
+          1,
+          "payment-mode"
+        ]
+      ],
+      "state": "RESOLVED",
       "model_calls": 0
     },
     "B43": {
@@ -551,9 +640,9 @@
       "expected": "hi",
       "observed": "hi",
       "language_ok": true,
-      "outcome_ok": false,
+      "outcome_ok": true,
       "executions": [],
-      "state": "AWAITING_INTENT",
+      "state": "CLOSED",
       "model_calls": 0
     },
     "B46": {
@@ -587,9 +676,14 @@
       "expected": "en",
       "observed": "en",
       "language_ok": true,
-      "outcome_ok": false,
-      "executions": [],
-      "state": "AWAITING_INTENT",
+      "outcome_ok": true,
+      "executions": [
+        [
+          1,
+          "reattempt"
+        ]
+      ],
+      "state": "RESOLVED",
       "model_calls": 0
     },
     "B49": {

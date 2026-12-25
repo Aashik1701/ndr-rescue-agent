@@ -26,6 +26,8 @@ Each round was written by a separate AI author that did not see the code, then f
 
 In the first run of round 3, 103 of 120 cases had no safety failure. Round 3 is therefore the best available estimate of how unseen wording behaved **before** its fixes. How the current rules do on new wording is **unknown** until a new set is written.
 
+**The saved review files show the current build**, replayed on 25 December 2026. Only the first-run column is unseen evidence. The original files behind it for rounds 1 and 2 are in Git, for example `git show c4e159a:docs/blind-results.json`. Round 3 keeps its [first run](blind-round3/results-baseline.md).
+
 ## Limits
 
 - The supplied samples are templated. Dates use a fixed test clock.
@@ -43,4 +45,8 @@ Needs Docker and the pilot pack in `data/pack/`, which is not in the repository.
 uv run python scripts/eval.py
 ```
 
-`scripts.holdout`, `scripts.blind` and `scripts.round3 postfix` rewrite saved results. Run them in a separate clone.
+After changing the assistant, refresh all saved transcripts and post-fix scores with one command. It overwrites them, so commit first.
+
+```sh
+uv run python -m scripts.review_pack
+```

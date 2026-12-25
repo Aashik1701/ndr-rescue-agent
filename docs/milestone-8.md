@@ -55,6 +55,8 @@ The six historical failures already passed on this checkout before adding regres
 
 The six historical cases demonstrate configured fallback compliance only. These runs provide no independent human ratings or unseen holdout results.
 
+> **Updated 25 December 2026.** The reviewer folders and case-level results linked in the rest of this page now show the current build: 48/48, 48/48 and 120/120, all on cases used for tuning. The text and tables describe the first runs, and quoted hashes and "archived" files refer to those. The originals are in Git at `c4e159a`. The replay snippets below still run.
+
 ## Independent synthetic holdout and blind review preparation
 
 **Analyst material.** Give reviewers only [blind-review/](blind-review/README.md). Keep this report, [case-level scores](blind-results.json), source cases, automated predictions and other review packets separate. No reviewers have rated these conversations. Collect independent copies, preserve disagreements and document reviewer initials, date, language proficiency, per-dimension counts, unable ratings and safety escalations before unblinding.

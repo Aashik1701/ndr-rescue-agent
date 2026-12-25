@@ -10,7 +10,7 @@ At least two people per language, fluent in everyday chat in that language, who 
 
 Send `docs/blind-review-3/README.md` and the one language folder. Send a copy, not repository access. Never send `docs/blind-round3/`, `docs/milestone-8.md`, `tests/m8_round3.json`, `scripts/round3.py`, earlier packets, or any hint about which chats matter.
 
-The packet shows the **baseline** assistant, before fixes made with this set. Human scores therefore describe the unseen run and are comparable with `results-baseline.json`. They do not rate the tuned version.
+The packet shows the **current** assistant, as of 25 December 2026, after fixes made with this set. Human scores therefore rate the tuned version and are comparable with `results-postfix.json`, not with the unseen `results-baseline.json`. Chats from the first run are in Git at `c4e159a`. If the packet is refreshed while reviews are open, start those reviews again.
 
 ## When ratings come back
 

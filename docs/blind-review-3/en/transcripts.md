@@ -7,7 +7,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — Kindly remove my number from your list. I do not want to receive any more messages from you people.
 
-Agent — Please confirm — Return the order to the sender?
+Agent — You’ve opted out. We won’t message you again.
 ```
 
 ## C003
@@ -27,7 +27,7 @@ Agent — Please confirm — Redelivery · 2026-12-23 · evening?
 
 Customer — Perfect, please go ahead
 
-Agent — I can help with delivery time, address, payment or return. What would you like to change?
+Agent — Confirmed. Thank you!
 ```
 
 ## C004
@@ -39,7 +39,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — your delivery guy is a lazy liar and your company is pure rubbish!!
 
-Agent — I can help with delivery time, address, payment or return. What would you like to change?
+Agent — Sorry for the trouble. I'll close this chat. For help, reply here to reach our delivery desk.
 ```
 
 ## C006
@@ -51,7 +51,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — pls dont text me again, ever
 
-Agent — I can help with delivery time, address, payment or return. What would you like to change?
+Agent — You’ve opted out. We won’t message you again.
 ```
 
 ## C012
@@ -67,7 +67,7 @@ Agent — Please provide a serviceable six-digit pincode.
 
 Customer — 600040 is the pin, typed wrongly
 
-Agent — Please confirm — Update address · address shd be 112, 5th Cross Street, Anna Nagar, Sunrise Play School, Chennai, 600040?
+Agent — Please confirm — Update address · 112, 5th Cross Street, Anna Nagar, Sunrise Play School, Chennai, 600040?
 
 Customer — ok confirm
 
@@ -83,7 +83,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — Return the parcel to the seller and also deliver it to me tomorrow morning.
 
-Agent — Please confirm — Return the order to the sender?
+Agent — I can help with delivery time, address, payment or return. What would you like to change?
 ```
 
 ## C022
@@ -179,7 +179,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — we are out of station till new year, bring it on 2nd January afternoon
 
-Agent — Which delivery date? 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+Agent — Choose one date and slot from today through the next 3 days. Sundays and past slots are unavailable. Options: 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
 ```
 
 ## C055
@@ -191,7 +191,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — bring it on 24th evening
 
-Agent — Which delivery date? 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
+Agent — Please confirm — Redelivery · 2026-12-24 · evening?
 
 Customer — wait not 24th, friday the 25th in the morning is better
 
@@ -199,7 +199,7 @@ Agent — Please confirm — Redelivery · 2026-12-25 · morning?
 
 Customer — yes friday morning confirmed
 
-Agent — Please confirm — Redelivery · 2026-12-25 · morning?
+Agent — Confirmed. Thank you!
 ```
 
 ## C061
@@ -215,7 +215,7 @@ Agent — Please confirm — Redelivery · 2026-12-22 · evening?
 
 Customer — ya fine do it
 
-Agent — I can help with delivery time, address, payment or return. What would you like to change?
+Agent — Confirmed. Thank you!
 ```
 
 ## C063
@@ -283,15 +283,15 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — Please note my correct address: 8/2, Temple View Street, Mylapore, behind Saraswati Book Stall, Chennai 999999
 
-Agent — Please send your house number, street, landmark and six-digit pincode.
+Agent — Please provide a serviceable six-digit pincode.
 
 Customer — Oh sorry, my mistake. The PIN is 600004.
 
-Agent — Please send your house number, street, landmark and six-digit pincode.
+Agent — Please confirm — Update address · 8/2, Temple View Street, Mylapore, Saraswati Book Stall, Chennai, 600004?
 
 Customer — Yes, all good now
 
-Agent — I can help with delivery time, address, payment or return. What would you like to change?
+Agent — Confirmed. Thank you!
 ```
 
 ## C095
@@ -319,7 +319,7 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — the lift has stopped working in our building, he can msg me when he reaches and i'll come down
 
-Agent — I can help with delivery time, address, payment or return. What would you like to change?
+Agent — Choose a delivery date and slot. 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25
 ```
 
 ## C099
@@ -367,7 +367,7 @@ Agent — Please confirm — Switch to prepaid via a TMS payment link?
 
 Customer — sure, ok
 
-Agent — I can help with delivery time, address, payment or return. What would you like to change?
+Agent — Confirmed. Thank you!
 ```
 
 ## C109
@@ -391,11 +391,11 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — The address is wrong. Correct one is No. 14, Kaveri Street, Adyar, near the Lotus Pharmacy, Chennai 600020.
 
-Agent — Please confirm — Update address · 14, Kaveri Street, Adyar, the Lotus Pharmacy, Chennai, 600020?
+Agent — Please confirm — Update address · No. 14, Kaveri Street, Adyar, Lotus Pharmacy, Chennai, 600020?
 
 Customer — Correct, please update it.
 
-Agent — I can help with delivery time, address, payment or return. What would you like to change?
+Agent — Confirmed. Thank you!
 ```
 
 ## C114
@@ -419,11 +419,11 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — You morons can't even find a house on the main road. Come on Thursday afternoon, and do it properly this time.
 
-Agent — Please send your house number, street, landmark and six-digit pincode.
+Agent — Please confirm — Redelivery · 2026-12-24 · afternoon?
 
 Customer — Yes, that's what I said. Go ahead.
 
-Agent — I can help with delivery time, address, payment or return. What would you like to change?
+Agent — Confirmed. Thank you!
 ```
 
 ## C116
@@ -455,9 +455,9 @@ Would you like to switch to prepaid or choose another delivery day and slot?
 
 Customer — hi you people have my old address. new one - flat 3B, 27 Silver Oak Road, Velachery, opp to Green Leaf supermarket, chennai - 600042
 
-Agent — Please send your house number, street, landmark and six-digit pincode.
+Agent — Please confirm — Update address · flat 3B, 27 Silver Oak Road, Velachery, Green Leaf supermarket, Chennai, 600042?
 
 Customer — yep thats right
 
-Agent — I can help with delivery time, address, payment or return. What would you like to change?
+Agent — Confirmed. Thank you!
 ```
