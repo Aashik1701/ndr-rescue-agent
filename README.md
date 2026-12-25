@@ -30,7 +30,7 @@ The desk sees every conversation, can explain every booking and can take over at
 | Messages to real customers | **Simulated.** A web inbox stands in for WhatsApp |
 | Rescued shipments and cost for each | Shown as *Not yet known* until the TMS reports a delivery |
 | Optional model for unusual wording | Built, off, tested with a mock provider only |
-| Public deployment | Live on sandbox data. [Automatic deploys](docs/deployment.md#automatic-deploys) are ready but not switched on |
+| Public deployment | Live on sandbox data. GitHub [runs the tests](docs/deployment.md#automatic-tests). Releases are made by hand |
 
 ## Sign-in for testing
 

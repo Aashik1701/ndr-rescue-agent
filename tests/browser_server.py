@@ -128,6 +128,7 @@ async def main(url, mode, port):
             "greeting",
             "narrow",
             "race",
+            "help",
         ):
             number += 1
             cases[name] = f"X{number:03}{name.upper()}"

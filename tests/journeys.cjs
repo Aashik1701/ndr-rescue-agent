@@ -511,6 +511,39 @@ async function takeoverRace() {
   for (const p of [one, two, page, viewer]) await close(p);
 }
 
+async function help() {
+  const page = await customer("help");
+  const line = (text) =>
+    page.locator(".state-line").filter({ hasText: text }).waitFor();
+  // The suggestion only fills the box. The customer still has to send it.
+  await exact(page, "I want to talk to a person").click();
+  const box = page.getByRole("textbox");
+  assert.equal(await box.inputValue(), "I want to talk to a person");
+  assert.equal(await page.locator("article.mine").count(), 0);
+  await say(page, null);
+  await line("You are waiting for a person");
+  await scan(page, "chat-waiting");
+  await say(page, "The gate is locked");
+  await line("Nobody has replied to it yet");
+  await page.reload();
+  await line("Nobody has replied to it yet");
+  const one = await desk("agent");
+  await find(one, "help");
+  await exact(one, "Take over").click();
+  await exact(one, "Hand back").waitFor();
+  await one.getByLabel("Message", { exact: true }).fill("Which gate?");
+  await one.keyboard.press("Enter");
+  await page.getByText("Which gate?").waitFor();
+  await line("support team");
+  await say(page, "The north gate");
+  await line("Nobody has replied to it yet");
+  await exact(one, "Hand back").click();
+  await line("The assistant answers again");
+  await say(page, "tomorrow evening");
+  await exact(page, "Yes").waitFor();
+  for (const p of [one, page]) await close(p);
+}
+
 async function filters() {
   const page = await desk();
   const total = async () =>
@@ -788,6 +821,7 @@ async function main() {
       ["customer connection loss", connection],
       ["wrong reschedule", () => wrongReschedule("wrong")],
       ["takeover between operators", takeoverRace],
+      ["asking for a person", help],
       ["filters, empty, paging, offline", filters],
       ["keyboard only", keyboard],
       ["entry and wrong links", entry],

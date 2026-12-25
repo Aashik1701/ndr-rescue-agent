@@ -188,6 +188,57 @@ def requests_opt_out(text: str) -> bool:
     return False
 
 
+# Asking for a person. A bare "agent" or "person" is not enough: a delivery person
+# can be rude, late or asked to call first.
+_STAFF = (
+    r"(?:(?:real|live|actual|human|support|customer) )?(?:humans?|human being|person|people"
+    r"|agent|operator|someone|somebody|representative|executive|manager|supervisor|staff"
+    r"|support|customer (?:care|service|support)|(?:(?:delivery|support) )?(?:desk|team))"
+)
+_NOT_WANTED = r"(?:don'?t|do not|didn'?t|did not|no need to|never|not)"
+_PERSON = (
+    re.compile(
+        rf"\b(?:talk|speak|chat|connect(?: me)?|transfer(?: me)?|put me through) (?:to|with) "
+        rf"(?:an? |the |your |some )?{_STAFF}\b(?! (?:at home|at my|in my|from my|else)\b)"
+    ),
+    re.compile(
+        r"\b(?:need|want|get me|give me) an? (?:(?:real|live|human) (?:person|human|agent)"
+        r"|human|agent|operator|representative)\b(?! to (?:deliver|come|bring|pick|collect))"
+    ),
+    re.compile(
+        r"\b(?:kisi|insaa?n|aadmi|human|person|agent|operator|customer care|support(?: team)?"
+        r"|executive|manager|staff|desk)(?: ke saath| se)(?: hi)? baat "
+        r"(?:karni|karna|kar sak|ho sak|kara(?:o|iye|wao)|karwa(?:o|iye)?|kara (?:do|dijiye))"
+        r"(?!\w*(?: hai)? nahi)"
+    ),
+    re.compile(r"\b(?:insaa?n|agent|operator|human) chahiye\b"),
+    re.compile(
+        r"(?:किसी|इंसान|इन्सान|व्यक्ति|आदमी|एजेंट|ऑपरेटर|अधिकारी|मैनेजर|कस्टमर केयर|सपोर्ट|सपोर्ट टीम)"
+        r" (?:से|के साथ)(?: ही)? बात (?:करनी|करना|कर सक|हो सक|करा|करवा)(?!\S* (?:है )?नहीं)"
+    ),
+    re.compile(
+        r"(?:நபர|மனித|ஒருவர|யார|ஊழியர|அதிகாரி|குழு|ஏஜென்ட்|ஏஜெண்ட்|வாடிக்கையாளர் சேவை)\S*"
+        r"(?: கிட்ட)? பேச(?:ணும்|னும்| வேண்டும்| முடியுமா| விரும்ப)"
+    ),
+)
+_PERSON_ONLY = re.compile(
+    r"(?:(?:human|agent|operator|customer (?:care|service|support))(?: please)?)[.! ]*"
+)
+
+
+def requests_person(text: str) -> bool:
+    text = " ".join(text.split())
+    if _PERSON_ONLY.fullmatch(text):
+        return True
+    for pattern in _PERSON:
+        for match in pattern.finditer(text):
+            clause = re.split(r"[.!?।,;]| but ", text[: match.start()])[-1]
+            # "I don't want to talk to an agent", but "why can't I talk to one?"
+            if not re.search(rf"\b{_NOT_WANTED}\b", clause):
+                return True
+    return False
+
+
 NEGATED_ACTION = re.compile(
     r"वापस (?:(?:भेज|भिजवा)(?:ना)? )?(?:मत|नहीं)|रद्द मत|रद्द नहीं|ऑनलाइन नहीं|रोकना मत|प्रीपेड (?:मत|नहीं)"
     r"|திருப்பி அனுப்பாத|ரத்து செய்யாத|ஆன்லைனில் வேண்டாம்|ப்ரீபெய்டுக்கு (?:மாத்த|மாற்ற) வேண்டாம்"

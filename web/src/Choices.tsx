@@ -96,6 +96,9 @@ export function Choices({
             )}
           </>
         )}
+        <button type="button" onClick={() => fill(w.help)}>
+          {w.help}
+        </button>
       </div>
     </div>
   );

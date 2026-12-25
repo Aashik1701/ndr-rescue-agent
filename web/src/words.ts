@@ -14,6 +14,7 @@ type Words = {
   address: string;
   pay: string;
   refuse: string;
+  help: string;
   format: string;
   yes: string;
   no: string;
@@ -22,6 +23,9 @@ type Words = {
   noted: string;
   done: string;
   person: string;
+  saved: string;
+  joined: string;
+  resumed: string;
   desk: string;
   closed: string;
   stopped: string;
@@ -47,6 +51,7 @@ export const words: Record<string, Words> = {
     address: "My address is wrong",
     pay: "I want to pay online",
     refuse: "I don't want this order",
+    help: "I want to talk to a person",
     format: "Example: Flat 302, Lake Road, near SBI ATM, 560038",
     yes: "Yes",
     no: "No",
@@ -54,7 +59,11 @@ export const words: Record<string, Words> = {
     change: "Change day or time",
     noted: "Request noted. The delivery team has not confirmed it yet.",
     done: "The delivery team has accepted your request. If something is wrong, write here.",
-    person: "Our delivery desk will reply here.",
+    person:
+      "You are waiting for a person from our delivery desk. We cannot say when they will reply. You can add details here.",
+    saved: "Your message is saved for the desk. Nobody has replied to it yet.",
+    joined: "A person from our support team has joined and can read this chat.",
+    resumed: "Our support team has left the chat. The assistant answers again.",
     desk: "You are chatting with our support team.",
     closed: "This chat is closed. Write here if you need help.",
     stopped: "You have opted out. We will not message you again.",
@@ -80,6 +89,7 @@ export const words: Record<string, Words> = {
     address: "Mera address galat hai",
     pay: "Online payment karna hai",
     refuse: "Order nahi chahiye",
+    help: "Mujhe kisi insaan se baat karni hai",
     format: "Jaise: Flat 302, Lake Road, SBI ATM ke paas, 560038",
     yes: "Haan",
     no: "Nahi",
@@ -87,7 +97,13 @@ export const words: Record<string, Words> = {
     change: "Din ya time badlein",
     noted: "Request note ho gayi. Delivery team ne abhi confirm nahi kiya.",
     done: "Delivery team ne request maan li hai. Kuch galat ho to yahin likhein.",
-    person: "Delivery desk yahin reply karegi.",
+    person:
+      "Aap hamari delivery desk ke jawab ka wait kar rahe hain. Jawab kab aayega, abhi nahi keh sakte. Aap yahan aur jaankari likh sakte hain.",
+    saved:
+      "Aapka message desk ke liye save hai. Abhi tak kisi ne jawab nahi diya hai.",
+    joined:
+      "Support team ka ek member chat mein aa gaya hai aur ise padh sakta hai.",
+    resumed: "Support team chat se chali gayi hai. Ab assistant jawab dega.",
     desk: "Aap support team se baat kar rahe hain.",
     closed: "Chat band hai. Madad chahiye to yahin likhein.",
     stopped: "Messages band hain. Ab hum message nahi bhejenge.",
@@ -112,6 +128,7 @@ export const words: Record<string, Words> = {
     address: "मेरा पता गलत है",
     pay: "ऑनलाइन भुगतान करना है",
     refuse: "ऑर्डर नहीं चाहिए",
+    help: "मुझे किसी व्यक्ति से बात करनी है",
     format: "जैसे: Flat 302, Lake Road, SBI ATM के पास, 560038",
     yes: "हाँ",
     no: "नहीं",
@@ -119,7 +136,11 @@ export const words: Record<string, Words> = {
     change: "दिन या समय बदलें",
     noted: "अनुरोध दर्ज है। डिलीवरी टीम ने अभी पुष्टि नहीं की है।",
     done: "डिलीवरी टीम ने अनुरोध स्वीकार कर लिया है। कुछ गलत हो तो यहीं लिखें।",
-    person: "हमारी डिलीवरी टीम यहीं जवाब देगी।",
+    person:
+      "आप हमारी डिलीवरी टीम के जवाब का इंतज़ार कर रहे हैं। जवाब कब आएगा, यह अभी नहीं कह सकते। आप यहाँ और जानकारी लिख सकते हैं।",
+    saved: "आपका संदेश टीम के लिए सहेज लिया गया है। अभी किसी ने जवाब नहीं दिया है।",
+    joined: "हमारी सहायता टीम से एक व्यक्ति जुड़ गए हैं और यह बातचीत पढ़ सकते हैं।",
+    resumed: "सहायता टीम बातचीत से चली गई है। अब असिस्टेंट जवाब देगा।",
     desk: "आप हमारी सहायता टीम से बात कर रहे हैं।",
     closed: "यह बातचीत बंद है। मदद चाहिए तो यहीं लिखें।",
     stopped: "संदेश बंद हैं। अब हम आपको संदेश नहीं भेजेंगे।",
@@ -145,6 +166,7 @@ export const words: Record<string, Words> = {
     address: "என் முகவரி தவறு",
     pay: "ஆன்லைனில் பணம் செலுத்த வேண்டும்",
     refuse: "இந்த ஆர்டர் வேண்டாம்",
+    help: "ஒரு நபரிடம் பேச வேண்டும்",
     format: "எ.கா: Flat 302, Lake Road, SBI ATM அருகில், 560038",
     yes: "ஆம்",
     no: "இல்லை",
@@ -152,7 +174,12 @@ export const words: Record<string, Words> = {
     change: "நாள் அல்லது நேரத்தை மாற்றவும்",
     noted: "கோரிக்கை பதிவாகியுள்ளது. டெலிவரி குழு இன்னும் உறுதி செய்யவில்லை.",
     done: "டெலிவரி குழு கோரிக்கையை ஏற்றுக்கொண்டது. ஏதேனும் தவறு இருந்தால் இங்கே எழுதவும்.",
-    person: "எங்கள் டெலிவரி குழு இங்கே பதிலளிக்கும்.",
+    person:
+      "எங்கள் டெலிவரி குழுவின் பதிலுக்காகக் காத்திருக்கிறீர்கள். எப்போது பதில் வரும் என்று சொல்ல முடியாது. மேலும் விவரங்களை இங்கே எழுதலாம்.",
+    saved: "உங்கள் செய்தி குழுவுக்காகச் சேமிக்கப்பட்டது. இன்னும் யாரும் பதிலளிக்கவில்லை.",
+    joined:
+      "எங்கள் உதவிக் குழுவிலிருந்து ஒருவர் இணைந்துள்ளார். அவர் இந்த உரையாடலைப் படிக்கலாம்.",
+    resumed: "உதவிக் குழு உரையாடலிலிருந்து வெளியேறியது. இனி உதவியாளர் பதிலளிப்பார்.",
     desk: "எங்கள் உதவிக் குழுவுடன் பேசுகிறீர்கள்.",
     closed: "இந்த உரையாடல் முடிந்தது. உதவி தேவைப்பட்டால் இங்கே எழுதவும்.",
     stopped: "செய்திகள் நிறுத்தப்பட்டன. இனி செய்தி அனுப்ப மாட்டோம்.",

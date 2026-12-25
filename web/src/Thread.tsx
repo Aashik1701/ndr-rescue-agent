@@ -282,14 +282,21 @@ export function Thread({
   const closed =
     stopped || ["EXECUTING", "RESOLVED", "CLOSED"].includes(s.status);
   const open = s.status.startsWith("AWAITING");
-  const state = {
-    EXECUTING: w.noted,
-    RESOLVED: w.done,
-    HANDOFF: w.person,
-    HUMAN: w.desk,
-    CLOSED: w.closed,
-    OPTED_OUT: w.stopped,
-  }[s.status];
+  // Who spoke last tells a customer whether a person has answered yet.
+  const spoken = s.events.filter((e) => speakers[e.role]);
+  const last = spoken.at(-1)?.role;
+  const answered = spoken.some((e) => e.role === "desk");
+  const asked = spoken.filter((e) => e.role === "agent").at(-1)?.id ?? 0;
+  const added = last === "customer" && spoken.at(-1)!.id > asked;
+  const state =
+    {
+      EXECUTING: w.noted,
+      RESOLVED: w.done,
+      HANDOFF: added ? w.saved : w.person,
+      HUMAN: added ? w.saved : answered ? w.desk : w.joined,
+      CLOSED: w.closed,
+      OPTED_OUT: w.stopped,
+    }[s.status] ?? (open && last && last !== "agent" ? w.resumed : undefined);
   const hint = !token && s.status === "AWAITING_ADDRESS";
   return (
     <section className={token ? "thread" : "thread chat"}>

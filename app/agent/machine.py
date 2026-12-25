@@ -54,6 +54,8 @@ class Session(BaseModel):
     bad_pins: int = 0
     outcome: str | None = None
     identity: str | None = None
+    # Only for this message, so the timeline can say why the desk was called.
+    asked_person: bool = Field(default=False, exclude=True)
 
     def text(self, key: str) -> str:
         if not self.policy.unrestricted and key in ("redirect", "finance", "reminder"):
@@ -280,7 +282,10 @@ class Session(BaseModel):
         if self.human or self.state == State.HANDOFF:
             return None
         if self.state in (State.RESOLVED, State.CLOSED):
-            return None if rules.confirms(t, self.action) else self.handoff()
+            if rules.confirms(t, self.action):
+                return None
+            self.asked_person = rules.requests_person(t)
+            return self.handoff()
         if self.state == State.EXECUTING:
             return self.text("pending")
         now = now.astimezone(IST)
@@ -296,10 +301,8 @@ class Session(BaseModel):
                 self.select(None)
                 self.state = State.AWAITING_INTENT
                 return self.text("redirect")
-        if re.search(
-            r"\b(?:talk to|speak to|connect me to) (?:a |an )?(?:human|agent|person|operator)\b",
-            t,
-        ):
+        if rules.requests_person(t):
+            self.asked_person = True
             return self.handoff()
         if rules.FINANCE.search(t):
             self.awaiting_interest = False

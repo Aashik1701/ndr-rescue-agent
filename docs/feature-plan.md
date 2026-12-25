@@ -28,7 +28,7 @@ A ✓ means fixed since the audit.
 
 | # | Gap | How known | Where | Area |
 | --- | --- | --- | --- | --- |
-| 1 | **Customers cannot reliably reach a person.** Only set English phrases work. "Can I speak with someone from support?" and requests in Hindi, Hinglish and Tamil got the general menu. No button offers it. A second unclear message does reach the desk | Seen, 4 of 5 requests failed | `machine.py:300` | Help |
+| 1 ✓ | **Customers cannot reliably reach a person.** Only set English phrases work. "Can I speak with someone from support?" and requests in Hindi, Hinglish and Tamil got the general menu. No button offers it. A second unclear message does reach the desk | Seen, 4 of 5 requests failed | `machine.py:300` | Help |
 | 2 ✓ | **A mistyped chat link shows raw code**, `{"detail":"Invalid request"}`. An unknown page shows `{"detail":"Not Found"}` | Seen | `main.py:135`, `main.py:162` | Entry |
 | 3 | **The inbox does not put urgent cases first.** It sorts by last update. A row does not say how long the customer has waited, although the database records it | Seen | `desk.py:148` | Queue |
 | 4 | **Refreshing the desk loses the open case and all filters.** Back leaves the desk, because the address never changes | Seen | `Desk.tsx:111` | Navigation |
@@ -43,7 +43,7 @@ A ✓ means fixed since the audit.
 | 13 | A lead takes a case from a colleague with one click and no warning. The colleague's reply box closes, and only the footer says who has it | Seen | `Thread.tsx:341` | Takeover |
 | 14 | A customer's unsent text is lost on refresh | Seen | `Thread.tsx:160` | Conversation |
 | 15 | Summary figures have no definitions or time window. The pilot API accepts dates and a brand, but the screen does not offer them | Code | `desk.py:91`, `Queue.tsx:186` | Metrics |
-| 16 | After asking for help, further messages get no sign that anyone has seen them. The line stays "Our delivery desk will reply here" | Seen | `Thread.tsx` | Help |
+| 16 ✓ | After asking for help, further messages get no sign that anyone has seen them. The line stays "Our delivery desk will reply here" | Seen | `Thread.tsx` | Help |
 | 17 | The assistant writes dates as `2026-12-26`. Changing this touches replies used in the evaluation | Seen | `machine.py`, `proposal` | Reschedule |
 
 ## Empty, loading and error states
@@ -95,6 +95,21 @@ Size is relative: S is a small change, M touches the API or several screens, L i
 Chat links do not expire in this product, so there is no expiry message. The four translations of the last line need a native review. The page for a wrong link is in English only, because the customer's language is not known there.
 
 Tested with `entry and wrong links` in `tests/journeys.cjs`, `tests/test_app.py` and `test_operations.py`, on this Mac only.
+
+## Help, done
+
+| Before | Now |
+| --- | --- |
+| Only set English phrases reached a person | Common requests in English, Hinglish, Hindi and Tamil do. "The agent was rude" and "I don't want to talk to an agent" do not |
+| No button offered it | "I want to talk to a person" is always among the suggestions. It fills the box, and the customer sends it |
+| The line under the chat never changed while waiting | It says: waiting for a person, message saved but not answered, a person has joined, or the assistant is back. No reply time is promised |
+| The desk could not see why a case arrived | The timeline says "Customer asked for a person" |
+
+STOP still comes first, and a "yes" sent while waiting books nothing. No phrase in the saved test sets changes behaviour.
+
+Limits: a request for a person sent while a booking is still being saved gets the "being saved" reply, so the customer must ask again. Rules cannot catch every wording, but the button always works. The new Hindi, Hinglish and Tamil lines need a native review.
+
+Tested with `tests/test_person.py`, `test_desk.py` and `asking for a person` in `tests/journeys.cjs`, on this Mac only.
 
 ## Not checked
 

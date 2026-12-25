@@ -86,31 +86,23 @@ Every later update is one command. It backs up, starts the new image, runs migra
 deploy/ship.sh root@SERVER
 ```
 
-## Automatic deploys
+If you do not log in as root, add how to connect. The script releases the files in your folder, including changes you have not committed.
 
-`.github/workflows/deploy.yml` runs lint, the page build and all tests on every push to `main` and on pull requests. A push to `main` that passes is then built and released. Changes to documents only are skipped. It works only after these two steps.
+```sh
+REMOTE="ssh -i KEY.pem ubuntu@SERVER sudo" deploy/ship.sh ubuntu@SERVER
+```
 
-1. On your computer, allow GitHub to release. This creates a separate key at `~/.ssh/rescue_deploy`. If you do not log in as root, set `REMOTE` as shown at the top of the script.
+## Automatic tests
 
-   ```sh
-   deploy/autodeploy.sh root@SERVER
-   ```
+`.github/workflows/deploy.yml` runs lint, the page build and all tests on GitHub's own machines, for pull requests and every push to `main` that changes more than documents. It releases nothing and holds no key to the server.
 
-2. In the GitHub repository, open Settings, Secrets and variables, Actions. Add the contents of that key file as `DEPLOY_SSH_KEY`.
+**GitHub does not release to the server, on purpose.** Its machines have no fixed address, so they would need port 22 open to everyone. A runner on the server would need no open port, but the repository is public, and a stranger's pull request could then run code next to the server's secrets.
 
-| Question | Answer |
-| --- | --- |
-| What can the key do? | Send one app image and release it. It has no shell, file copy or forwarding, and cannot read the server's secrets directly. **It can run new app code, and that code can use the app's secrets**, so treat the key and write access to `main` as production access |
-| What if the new version is broken? | Failed tests stop it before the server. If it does not become healthy, the old version is started again and the GitHub run fails |
-| What if it changed the database first? | It is not reverted by itself. The run fails and names the backup to restore |
-| What is not released? | Changes to `docker-compose.yml` or `deploy/`. The run shows a warning. Use `deploy/ship.sh` |
-| Does it interrupt users? | The app restarts for a few seconds and Caddy holds new requests |
-| What must stay open? | Port 22, because GitHub's addresses change. Sign-in is by key only |
-| How is it turned off? | `deploy/autodeploy.sh root@SERVER --off`, or disable the workflow in GitHub |
+If you ever allowed GitHub to release, take that access away. Then delete the `DEPLOY_SSH_KEY` secret in the repository settings.
 
-If the server is replaced, update `deploy/known_hosts` and the two addresses in the workflow.
-
-**Rehearsed on 25 December 2026** on a disposable Ubuntu 24.04 server with real SSH: a good release took 12 seconds. Shell, file copy, forwarding, reading `.env`, a wrong image, a cut-off upload and a release during a restore hold were all refused. A broken app was replaced by the old one. The workflow's checks passed there, 580 tests. The key was allowed on the live server on 25 December and refused a shell, `.env` and an empty upload there. **No release has run from GitHub yet.**
+```sh
+deploy/autodeploy.sh root@SERVER --off
+```
 
 ## Operate
 

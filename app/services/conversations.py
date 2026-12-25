@@ -396,6 +396,10 @@ class Conversations:
                     await self.incoming(
                         conn, chat, text, session, submission, web_reply
                     )
+                    if session.asked_person:
+                        await self.record(
+                            conn, chat, "handoff", "Customer asked for a person"
+                        )
                 if queued:
                     await self.record(
                         conn,

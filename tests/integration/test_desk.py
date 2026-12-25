@@ -678,3 +678,41 @@ async def test_delivery_batch_continues_past_failed_shipment(desk, engine, monke
     await intake.delivery_check()
     assert len(set(seen)) == 2
     assert (await web.get(ROOT, headers=AUTH)).json()["metrics"]["delivered"] == 1
+
+
+async def test_request_for_a_person_waits_for_the_desk(desk):
+    web, fake, reload = desk
+    chat = (await start(web))["conversation_id"]
+    path, desk_path = "/api/chat/" + chat, ROOT + "/" + chat
+
+    async def act(action, text=None):
+        body = {"action": action} | ({"text": text} if text else {})
+        return await web.post(desk_path, headers=AUTH, json=body)
+
+    await web.post(path, json={"text": "tomorrow evening"})
+    asked = (await web.post(path, json={"text": "Can I talk to a person?"})).json()
+    assert asked["status"] == "HANDOFF"
+    reasons = [
+        e["text"]
+        for e in (await web.get(desk_path, headers=AUTH)).json()["events"]
+        if e["role"] == "handoff"
+    ]
+    assert reasons == ["Customer asked for a person"]
+    # The desk's own notes stay on the desk's screen.
+    assert all(e["role"] != "handoff" for e in asked["events"])
+    # The customer adds details. A late yes books nothing, and nobody is reminded.
+    for text in ("The gate is locked", "yes"):
+        more = (await web.post(path, json={"text": text})).json()
+        assert (more["status"], more["events"][-1]["text"]) == ("HANDOFF", text)
+    svc = app.state.conversations
+    now = svc.clock() + 3 * svc.interval
+    svc.clock = lambda: now
+    await app.state.intake.tick()
+    reload()
+    assert (await web.get(path)).json()["events"] == more["events"]
+    assert (await act("take")).json()["status"] == "HUMAN"
+    assert (await act("reply", "Which gate?")).is_success
+    assert (await act("release")).json()["status"] == "AWAITING_INTENT"
+    assert not fake.bookings
+    again = (await web.post(path, json={"text": "tomorrow evening"})).json()
+    assert again["status"] == "AWAITING_CONFIRM"
