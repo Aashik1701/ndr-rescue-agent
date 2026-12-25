@@ -62,7 +62,7 @@ jobs:
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         run: |
-          [ -n "$DEPLOY_SSH_KEY" ] || { echo "::error::The secret DEPLOY_SSH_KEY is not set"; exit 1; }
+          [ -n "$DEPLOY_SSH_KEY" ] || { echo "::error::DEPLOY_SSH_KEY is missing. Add it under Settings > Secrets and variables > Actions; see docs/deployment.md#automatic-deploys."; exit 1; }
           umask 077
           printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/key"
           docker save "rescue-app:$TAG" | gzip -1 |
