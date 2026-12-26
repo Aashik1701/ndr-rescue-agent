@@ -1,3 +1,4 @@
+import { Source } from "./Source";
 import { useState, type ReactNode } from "react";
 import { age, day, ops, time, useFeed } from "./api";
 import type { Route } from "./route";
@@ -148,6 +149,7 @@ export function Strip({ token }: { token: string }) {
         <button aria-expanded={explained} onClick={() => explain(!explained)}>
           What these numbers mean
         </button>
+        <Source />
       </p>
       {explained && (
         <div className="over">

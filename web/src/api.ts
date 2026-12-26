@@ -114,6 +114,8 @@ export type Detail = Shipment & {
   outcome?: string;
   // Only on the customer's screen.
   cleared?: boolean;
+  // Made for a visitor in a test company of its own, so the desk never lists it.
+  demo?: boolean;
   languages?: string[];
   can?: string[];
   proposal?: { action: string; date: string | null; slot: string | null };

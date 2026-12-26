@@ -1574,3 +1574,29 @@ footer:has(.unsent) {
     display: none;
   }
 }
+
+.source {
+  display: inline-block;
+  font-size: 13px;
+  padding: 6px 0;
+}
+.intro .source {
+  color: #92ebc5;
+  align-self: flex-start;
+}
+.login > footer {
+  grid-column: 1/-1;
+}
+.period .source {
+  margin-left: 14px;
+  padding: 0;
+}
+.sandbox small {
+  color: inherit;
+  margin-top: 2px;
+}
+.sandbox .source {
+  font-size: inherit;
+  padding: 0;
+  text-decoration: underline;
+}

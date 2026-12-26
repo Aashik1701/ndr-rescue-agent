@@ -310,7 +310,7 @@ export function Desk({ token }: { token: string }) {
                       filters.view === "attention"
                         ? "Nobody is waiting. New cases appear here by themselves."
                         : filtered
-                          ? "No matching shipments. Try clearing the filters."
+                          ? "No matching shipments. Try clearing the filters. Demo chats are kept apart and never appear here."
                           : "No shipments yet. Incoming cases will appear here."}
                     </p>
                   )

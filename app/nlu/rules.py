@@ -916,7 +916,13 @@ def named_city(raw: str) -> str | None:
         _tidy(raw),
         flags=re.IGNORECASE,
     )[0]
-    found = _CITY.search(raw.rstrip(" ,.-–"))
+    raw = raw.rstrip(" ,.-–")
+    found = _CITY.search(raw)
+    if not found and "," in raw:
+        # "Sector 12, New Delhi, near the metro station": the landmark comes last.
+        rest, _, last = raw.rpartition(",")
+        if "landmark" in _place("Flat 1," + last):
+            found = _CITY.search(rest.rstrip())
     return found and _CITY_NAMES.get(found[1], found[1].title())
 
 
@@ -1092,7 +1098,7 @@ def _place(raw: str) -> dict[str, str]:
         re.IGNORECASE,
     )
     if near:
-        line = near[1].strip(" ,")
+        line = _CITY.sub("", near[1].strip(" ,"))
         parts["landmark"] = near[2].strip(" ,.")
     elif first := re.fullmatch(_BEHIND + r"\s*,\s*(\D+)", line, re.IGNORECASE):
         # "Near the Shiva temple, Gandhi Chowk", without a house number.

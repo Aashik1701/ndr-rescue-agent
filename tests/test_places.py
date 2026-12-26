@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from app.agent.machine import State
-from app.nlu.rules import _CITY_PINS, address_parts, city_for
+from app.nlu.rules import _CITY_PINS, address_parts, city_for, named_city
 from app.tms.contracts import Serviceability
 from tests.test_multilingual import NOW, fresh
 
@@ -132,3 +132,24 @@ async def test_one_unclear_word_after_the_question_does_not_need_a_person():
     await c.receive("The address is correct, your driver is lazy", NOW, check)
     await c.receive("ok", NOW, check)
     assert c.state == State.AWAITING_ADDRESS
+
+
+@pytest.mark.parametrize(
+    ("text", "line", "city"),
+    [
+        (
+            "फ्लैट 302, सेक्टर 12, द्वारका, नई दिल्ली, मेट्रो स्टेशन के पास, 110075",
+            "फ्लैट 302, सेक्टर 12, द्वारका",
+            "New Delhi",
+        ),
+        (
+            "Flat 5, MG Road, Pune, opposite the temple, 412105",
+            "Flat 5, MG Road",
+            "Pune",
+        ),
+        ("फ्लैट 302, लेक रोड, एसबीआई एटीएम के पास, 560038", "फ्लैट 302, लेक रोड", None),
+    ],
+)
+def test_a_city_before_the_landmark_is_not_part_of_the_street(text, line, city):
+    assert address_parts(text)["line1"] == line
+    assert named_city(text) == city

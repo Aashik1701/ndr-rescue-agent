@@ -311,6 +311,7 @@ class Desk:
                             shown.label("stage"),
                             chats.c.sealed,
                             chats.c.ndr,
+                            chats.c.tenant,
                         ).where(condition)
                     )
                 )
@@ -333,7 +334,9 @@ class Desk:
             ).all()
             changes = await self.changes(conn, row["id"]) if ops else []
         if ops:
-            case = {k: v for k, v in row.items() if k not in ("sealed", "ndr")}
+            case = {
+                k: v for k, v in row.items() if k not in ("sealed", "ndr", "tenant")
+            }
             if not revealed:
                 case = visible(case)
         else:
@@ -344,6 +347,8 @@ class Desk:
         if not ops:
             case |= self.choices(row)
             case["cleared"] = row["purged"] is not None
+            # A demo chat has its own test company, so nobody will find it on the desk.
+            case["demo"] = row["tenant"] != self.tenant
         else:
             case["changes"] = changes
         case["events"] = [

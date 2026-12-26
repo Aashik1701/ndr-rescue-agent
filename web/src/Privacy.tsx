@@ -83,10 +83,7 @@ export function Privacy({
         </button>
       )}
       {d.open && d.newer && (
-        <button
-          aria-disabled={d.busy}
-          onClick={() => d.busy || void d.show()}
-        >
+        <button aria-disabled={d.busy} onClick={() => d.busy || void d.show()}>
           Show new messages
         </button>
       )}

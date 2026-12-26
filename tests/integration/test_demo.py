@@ -67,6 +67,10 @@ async def test_a_visitor_gets_a_chat_without_a_link_or_token(sandbox):
     assert "street and six-digit pincode" in first and "if there is one" in first
     assert [name for name, _ in calls] == ["tenants", "ndr"]
     assert calls[0][1] is None and calls[1][1].startswith("Bearer key-")
+    # The page says that the desk does not have this parcel, and it does not.
+    assert page["demo"] is True and "tenant" not in page
+    desk = (await web.get("/api/ops/conversations", headers=auth("vik"))).json()
+    assert desk["count"] == 0
 
 
 async def test_stop_ends_only_the_visitors_own_chat(sandbox):

@@ -1465,6 +1465,14 @@ async function demo() {
   const page = await open();
   await page.goto(server.origin);
   const start = exact(page, "Start a demo chat →");
+  // The first of two on the first page. The other is in the footer.
+  const code = page.getByRole("link", { name: "Source code on GitHub" }).first();
+  const repo = "https://github.com/Aashik1701/ndr-rescue-agent";
+  // Nobody should look for a demo chat on the desk, or miss where the code is.
+  await page.getByText("does not appear under Operations").waitFor();
+  assert.equal(await code.getAttribute("href"), repo);
+  const seen = await code.boundingBox();
+  assert(seen.y + seen.height < 844, "the code link needs no scrolling");
   // A failure says so and leaves the button ready.
   await page.route("**/api/demo", (r) =>
     r.request().method() === "POST"
@@ -1486,6 +1494,16 @@ async function demo() {
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/chat\/[0-9a-f-]{36}$/);
   await page.locator("article").first().getByText("வீட்டு எண்").waitFor();
+  await page.getByText("not on the operations desk").waitFor();
+  assert.equal(await code.getAttribute("href"), repo);
+  await scan(page, "chat-demo");
+  // Sideways, the note still leaves room to read and reply.
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.getByRole("textbox").click();
+  const box = await page.getByRole("textbox").boundingBox();
+  assert(box.y > 0 && box.y + box.height <= 390, "the reply box is in view");
+  await scan(page, "chat-demo-sideways");
+  await page.setViewportSize(sizes.phone);
   // Back from the chat, the button works again.
   await page.goBack();
   await start.waitFor();
@@ -1494,8 +1512,21 @@ async function demo() {
   await exact(page, "Operations").click();
   await page.getByText("No token?").waitFor();
   assert.equal(await start.count(), 0);
+  await page.getByText("not on this desk").waitFor();
+  assert.equal(await code.getAttribute("href"), repo);
   await scan(page, "entry-ops");
   await close(page);
+  // On the desk: the code is linked, a search explains, and its own chats say nothing.
+  const agent = await desk("agent");
+  await agent.getByRole("link", { name: "Source code on GitHub" }).waitFor();
+  await agent.getByRole("searchbox").fill("DEMO0");
+  await agent.getByText("Demo chats are kept apart").waitFor();
+  await scan(agent, "desk-no-demo");
+  await close(agent);
+  const own = await customer("narrow", "small");
+  await own.getByText("Sandbox chat").waitFor();
+  assert.equal(await own.getByText("operations desk").count(), 0);
+  await close(own);
 }
 
 async function entry() {

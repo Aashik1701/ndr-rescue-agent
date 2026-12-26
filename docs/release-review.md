@@ -93,6 +93,14 @@ After the release, 24 of 24 new chats in four languages ended in the right TMS s
 
 After that release, 24 of 24 new chats ended in the right TMS state on the live site, now with the right city. So did a phone number beside a day, inside an address and alone. The judge token got the lead role. The owner then signed in to the live desk with it: the order number was hidden, **Show details** brought up the links, and the timeline recorded it.
 
+**Not live yet:**
+
+- **Demo chats say that they are not on the desk.** So do the home page and an empty desk search. A visitor could start a demo, not find it on the desk, and think the desk was broken.
+- **The site links to this repository** from the home page, the demo chats, the desk inbox and the *not found* page.
+- **A city written before the landmark is no longer repeated** in the street line of the address card.
+
+On this Mac, 728 unit tests, 233 database tests and 46 of 46 browser journeys with 65 clean accessibility scans passed, and every evaluation scores as before. The four journeys that cover these pages ran again after the last layout change.
+
 ## Still open
 
 | Issue | Effect | Who |

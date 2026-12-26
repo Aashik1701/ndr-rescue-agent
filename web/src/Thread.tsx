@@ -19,6 +19,7 @@ import { Logo } from "./Logo";
 import { Agreement, readable } from "./Agreement";
 import { Choices } from "./Choices";
 import { Facts } from "./Facts";
+import { Source } from "./Source";
 import { Privacy, useDetails } from "./Privacy";
 import { reason } from "./Queue";
 import { current, load, save, type Draft } from "./drafts";
@@ -577,8 +578,14 @@ export function Thread({
       )}
       {!token && (
         <div className="sandbox">
-          <span lang="en-IN">Sandbox chat</span>
+          <span lang="en-IN">{s.demo ? "Demo chat" : "Sandbox chat"}</span>
           {!stopped && " · " + w.stop}
+          {s.demo && (
+            <small lang="en-IN">
+              This parcel is made up and kept apart, so it is not on the
+              operations desk. <Source />
+            </small>
+          )}
         </div>
       )}
       <History

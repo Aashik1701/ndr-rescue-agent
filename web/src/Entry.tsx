@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { base, ended, Failure, request, time, type Operator } from "./api";
 import { signedIn } from "./drafts";
 import { Logo } from "./Logo";
+import { Source } from "./Source";
 import { names, tags } from "./words";
 
 const id = "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}";
@@ -106,8 +107,8 @@ function Demo() {
     <section className="try" aria-labelledby="try">
       <h2 id="try">Try a demo chat</h2>
       <p>
-        No link or sign-in needed. You are the customer, and the parcel is made
-        up.
+        No link or sign-in needed. You are the customer. You get a made-up
+        parcel of your own, kept apart, so it does not appear under Operations.
       </p>
       <div>
         <label>
@@ -268,7 +269,8 @@ function Login() {
       {ops && (
         <p className="demo">
           No token? The desk can answer customers, so it stays private. You can
-          try the other side under <b>Customer chat</b>.
+          try the other side under <b>Customer chat</b>. Those demo chats are
+          kept apart and are not on this desk.
         </p>
       )}
     </>
@@ -291,6 +293,7 @@ export function Entry() {
         <p className="limits">
           Test data only. No real messages are sent and no parcels move.
         </p>
+        <Source />
         <svg viewBox="0 0 350 142" className="route" aria-hidden="true">
           <g fill="none" stroke="#67ad9d" strokeWidth="1.2">
             <path
@@ -323,6 +326,9 @@ export function Entry() {
         <Login />
         <Health />
       </div>
+      <footer>
+        <Source />
+      </footer>
     </div>
   );
 }
@@ -349,6 +355,7 @@ export function Missing({ chat = false }: { chat?: boolean }) {
       <a className="primary" href="/">
         {chat ? "Enter another link" : "Go to the first page"}
       </a>
+      <Source />
     </div>
   );
 }

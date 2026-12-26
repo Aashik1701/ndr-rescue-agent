@@ -14,7 +14,7 @@ The desk can answer customers, so it needs the judge token. Personal details and
 
 2. If you want ready links too, run `uv run python -m scripts.demo_links https://16-4-47-126.sslip.io`. It prints six chats in four languages.
 
-Each demo chat has its own test company, so **STOP** in one does not end another. These chats are not on the judge's desk.
+Each demo chat has its own test company, so **STOP** in one does not end another. These chats are not on the judge's desk, and each one says so at the top.
 
 **On the desk, try STOP last.** It covers a phone number. The shipments imported there have their own numbers, but any that somebody creates in the desk's own test company share one, so STOP would end all of those.
 
