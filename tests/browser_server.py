@@ -143,6 +143,7 @@ async def main(url, mode, port):
             "help",
             "urgent",
             "place",
+            "privacy",
             "draft",
             "address",
             "expired",
@@ -230,11 +231,12 @@ async def main(url, mode, port):
             sent.raise_for_status()
         links = {}
         lead = {"Authorization": "Bearer " + tokens["lead"]}
-        for name, awb in cases.items():
-            found = await web.get(
-                "/api/ops/conversations", params={"q": awb}, headers=lead
-            )
-            links[name] = {"awb": awb, "id": found.json()["items"][0]["id"]}
+        # Read from the database. Showing the link on the desk would be recorded.
+        async with app.state.conversations.engine.connect() as conn:
+            for name, awb in cases.items():
+                found = select(chats.c.id, chats.c.ref).where(chats.c.awb == awb)
+                chat, ref = (await conn.execute(found)).one()
+                links[name] = {"awb": awb, "id": str(chat), "ref": str(ref)}
         if mode == "mock":
             while True:
                 page = await web.get("/api/ops/conversations", headers=lead)

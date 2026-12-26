@@ -27,6 +27,7 @@ import httpx
 from cryptography.fernet import Fernet
 
 from app.agent.machine import IST
+from app.services.privacy import reference
 from app.tms.client import BASE
 from tests.integration.test_process import SERVER, free_port
 from tests.postgres import temporary_postgres
@@ -160,7 +161,10 @@ class Run:
     async def ops(self, path, body=None, token=None, ok=True):
         headers = {"Authorization": "Bearer " + (token or self.lead)}
         r = await self.web.request(
-            "POST" if body else "GET", "/api/ops/" + path, headers=headers, json=body
+            "GET" if body is None else "POST",
+            "/api/ops/" + path,
+            headers=headers,
+            json=body,
         )
         return r.raise_for_status().json() if ok else r.status_code
 
@@ -200,7 +204,10 @@ class Run:
         await self.hook(awb)
         found = await self.ops("conversations?q=" + awb)
         assert found["count"] == 1, "duplicate events must open one conversation"
-        chat = found["items"][0]["id"]
+        # The desk hides the customer's link until a lead asks for it.
+        case = "conversations/" + found["items"][0]["ref"]
+        assert await self.ops(case + "/reveal", {}, self.agent, ok=False) == 403
+        chat = (await self.ops(case + "/reveal", {}))["id"]
         for _ in range(60):
             case = await self.case(chat)
             if case["dispatched_at"]:
@@ -351,7 +358,7 @@ async def scenario(run, proxy, awbs, create):
     assert len((await run.say(chat, "yes"))["events"]) == said
     # The cancelled booking may have been sent, so it stays visible until checked.
     left = (await run.ops("queue"))["items"]
-    assert [(i["awb"], i["action"]) for i in left] == [(stop, "reattempt")]
+    assert [(i["awb"], i["action"]) for i in left] == [(reference(stop), "reattempt")]
     row = "queue/" + left[0]["identity"]
     note = {"action": "resolve", "note": "Checked, nothing booked"}
     assert await run.ops(row, note, ok=False) == 409

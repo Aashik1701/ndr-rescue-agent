@@ -59,6 +59,11 @@ const failed = [];
 let browser;
 
 const exact = (page, name) => page.getByRole("button", { name, exact: true });
+// The desk shows only the end of an AWB, so find a case by the desk's own reference.
+const line = (page, name) =>
+  page.locator(`.row[data-ref="${server.cases[name].ref}"]`);
+const hidden = ({ awb }) =>
+  "••••" + awb.slice(awb.length - Math.min(4, Math.floor(awb.length / 3)));
 async function control(body = {}) {
   const r = await fetch(server.origin + "/__test__", {
     method: "POST",
@@ -127,7 +132,7 @@ async function desk(role = "lead", size = "desktop") {
 async function find(page, name) {
   const awb = server.cases[name].awb;
   await page.getByRole("searchbox").fill(awb);
-  const row = page.locator(".row").filter({ hasText: awb });
+  const row = line(page, name);
   await row.waitFor();
   await page.waitForFunction(
     () => document.querySelectorAll(".row").length === 1,
@@ -589,7 +594,7 @@ async function outage() {
     await exact(ops, "Queue").click();
     const item = ops
       .locator(".work > li")
-      .filter({ hasText: server.cases.outage.awb });
+      .filter({ hasText: hidden(server.cases.outage) });
     await item.getByText("Uncertain", { exact: true }).waitFor();
     await exact(item, "Check TMS").click();
     await item.getByRole("alert").waitFor();
@@ -841,7 +846,7 @@ async function urgentFirst() {
       .getByRole("group", { name: "Cases to show" })
       .getByRole("button", { name });
   const rows = agent.locator(".row");
-  const mine = rows.filter({ hasText: server.cases.urgent.awb });
+  const mine = line(agent, "urgent");
   // It is above the quiet cases without any filter.
   await mine.getByText(/^Waiting \d+[sm]$/).waitFor();
   const labels = await rows
@@ -950,7 +955,7 @@ async function place() {
   const language = page.getByLabel("language", { exact: true });
   const search = page.getByRole("searchbox");
   const thread = page.locator(".thread article").first();
-  const row = page.locator(".row").filter({ hasText: awb });
+  const row = line(page, "place");
 
   // Combined filters and a search all survive a refresh.
   await status.selectOption("NOT_CONTACTED");
@@ -969,10 +974,9 @@ async function place() {
   assert.equal(await status.inputValue(), "NOT_CONTACTED");
   assert.equal(await language.inputValue(), "en");
   assert.equal(await search.inputValue(), awb);
-  assert.equal(
-    await page.getByRole("link", { name: /Open chat/ }).getAttribute("href"),
-    "/chat/" + id,
-  );
+  // An agent never gets the customer's link, where nothing is hidden.
+  assert.equal(await page.getByRole("link", { name: /chat|inbox/i }).count(), 0);
+  assert(!(await page.content()).includes(id));
   // Neither the search nor the customer's link is ever in the address.
   assert(!page.url().includes(awb) && !page.url().includes(id));
 
@@ -1052,6 +1056,86 @@ async function place() {
   for (const p of [page, viewer]) await close(p);
 }
 
+async function personal() {
+  const street = "Flat 302, Lake Road, near SBI ATM, 560038";
+  const { id, ref, awb } = server.cases.privacy;
+  const chat = await customer("privacy");
+  await say(chat, "My address is " + street);
+  await chat.getByText(/Lake Road.*Bengaluru, 560038\?/).waitFor();
+  const page = await desk("lead");
+  // Nothing hidden may reach the browser before it is asked for.
+  const sent = [];
+  page.on("response", (r) => {
+    if (r.url().includes("/api/ops/") && !r.url().endsWith("/reveal"))
+      r.text().then(
+        (t) => sent.push(t),
+        () => {},
+      );
+  });
+  await page.reload();
+  await find(page, "privacy");
+  await page.locator("article").getByText("[Address hidden]").nth(1).waitFor();
+  const secrets = ["Lake Road", "560038", "SBI ATM", awb, id];
+  const visible = async (p) => {
+    const html = await p.locator(".thread").innerHTML();
+    return secrets.filter((x) => html.includes(x));
+  };
+  assert.deepEqual(await visible(page), []);
+  await exact(page, "Timeline").click();
+  await page.locator(".audit").waitFor();
+  assert.deepEqual(await visible(page), []);
+  await scan(page, "desk-hidden");
+  await exact(page, "Show details").focus();
+  await page.keyboard.press("Enter");
+  await page.locator(".audit").getByText(street).waitFor();
+  await page.getByText("Personal details shown").waitFor();
+  assert.deepEqual(await visible(page), secrets);
+  assert.equal(
+    await page.evaluate(() => document.activeElement.innerText),
+    "Hide",
+    "showing keeps the focus",
+  );
+  // A later message stays hidden until it is asked for.
+  await say(chat, "Sorry, House 9, Hill Road, 560001");
+  await exact(page, "Show new messages").click();
+  await page.locator(".audit").getByText(/House 9, Hill Road/).first().waitFor();
+  await exact(page, "Hide").click();
+  assert.deepEqual(await visible(page), []);
+  // So does everything after a refresh.
+  await exact(page, "Show details").click();
+  await page.getByRole("link", { name: /Open chat/ }).waitFor();
+  await page.reload();
+  await exact(page, "Show details").waitFor();
+  assert.deepEqual(await visible(page), []);
+  assert(sent.length > 3);
+  for (const secret of secrets)
+    assert(!sent.some((t) => t.includes(secret)), "sent early: " + secret);
+  const log = (await timeline("privacy")).events.filter(
+    (e) => e.role === "reveal",
+  );
+  assert.deepEqual(
+    log.map((e) => e.actor),
+    ["lee", "lee", "lee"],
+  );
+  for (const role of ["agent", "viewer"]) {
+    const other = await desk(role);
+    await find(other, "privacy");
+    await other.getByText(/A lead can show them/).waitFor();
+    assert.equal(await exact(other, "Show details").count(), 0);
+    assert.deepEqual(await visible(other), []);
+    const refused = await fetch(
+      `${server.origin}/api/ops/conversations/${ref}/reveal`,
+      {
+        method: "POST",
+        headers: { Authorization: "Bearer " + server.tokens[role] },
+      },
+    );
+    assert.equal(refused.status, 403);
+    await close(other);
+  }
+  for (const p of [page, chat]) await close(p);
+}
+
 async function keyboard() {
   const page = await open("desktop");
   const focused = () =>
@@ -1087,7 +1171,7 @@ async function keyboard() {
   await page.waitForFunction(
     () => document.querySelectorAll(".row").length === 1,
   );
-  await tab(new RegExp(server.cases.keyboard.awb));
+  await tab(new RegExp(hidden(server.cases.keyboard)));
   await page.keyboard.press("Enter");
   await page.locator(".thread article").first().waitFor();
   await tab(/Take over/);
@@ -1504,8 +1588,7 @@ async function contact() {
   const helped = await customer("waiting");
   await say(helped, "I want to talk to a person");
   const page = await desk("agent");
-  const row = (name) =>
-    page.locator(".row").filter({ hasText: server.cases[name].awb });
+  const row = (name) => line(page, name);
   const status = page.getByLabel("status", { exact: true });
   const badges = async (value, badge, name) => {
     await status.selectOption(value);
@@ -1529,7 +1612,7 @@ async function contact() {
   await badges("HANDOFF", "Needs help", "waiting");
   await exact(page, "Queue").click();
   const item = page.locator(".work li").filter({
-    hasText: server.cases.waiting.awb,
+    hasText: hidden(server.cases.waiting),
   });
   await item.getByText(/^Waiting \d+[sm]$/).waitFor();
   assert.equal(await page.getByText(/^Nobody is waiting, and/).count(), 0);
@@ -1651,6 +1734,10 @@ async function layouts() {
     await scan(ops, `desk-facts-${size}`);
     await ops.getByText("No change requested").click();
     await scan(ops, `desk-case-${size}`);
+    await exact(ops, "Show details").click();
+    await exact(ops, "Hide").waitFor();
+    await scan(ops, `desk-shown-${size}`);
+    await exact(ops, "Hide").click();
     await exact(ops, "Timeline").click();
     await scan(ops, `desk-timeline-${size}`);
     await exact(ops, "Queue").click();
@@ -1717,6 +1804,7 @@ async function main() {
       ["page fails to load", broken],
       ["times in India", indiaTime],
       ["filters, empty, paging, offline", filters],
+      ["personal details stay hidden", personal],
       ["keyboard only", keyboard],
       ["focus is never lost", focusKept],
       ["zoom, landscape and spacing", reflow],

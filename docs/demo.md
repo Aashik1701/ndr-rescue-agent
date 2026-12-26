@@ -8,9 +8,9 @@ Open <https://16-4-47-126.sslip.io> and use the judge token, which is shared pri
 
 **The customer side is open to everyone.** On the home page, choose why delivery failed and a language, then **Start a demo chat**. No link or token is needed.
 
-The desk can answer customers, so it needs the judge token (*agent* role). Give it privately with the submission. **Never put the token in this repository.**
+The desk can answer customers, so it needs the judge token. Personal details and the link to a customer's chat need the *lead* role ([how to change it](runbook.md#operators-and-tokens)). Give it privately with the submission. **Never put the token in this repository.**
 
-1. Give these steps: open the site, choose **Operations**, paste the token, pick a shipment, choose **Pilot inbox**, then **Open customer chat**.
+1. Give these steps: open the site, choose **Operations**, paste the token, pick a shipment, press **Show details**, choose **Pilot inbox**, then **Open customer chat**.
 
 2. If you want ready links too, run `uv run python -m scripts.demo_links https://16-4-47-126.sslip.io`. It prints six chats in four languages.
 
@@ -29,7 +29,7 @@ A link keeps working after the reminder. If the customer writes late, the assist
 | # | Do | Say |
 | --- | --- | --- |
 | 1 | Open the home page in a private window. Choose **Operations** and sign in | "40 people work from a spreadsheet and reach about 35% of customers. This contacts them in chat, in their language" |
-| 2 | Set the status to a case waiting for a day, in English. Choose **Pilot inbox**, then **Open customer chat** | "This inbox stands in for WhatsApp. Nothing is sent outside" |
+| 2 | Set the status to a case waiting for a day, in English. Press **Show details**, then **Pilot inbox** and **Open customer chat** | "Personal details are hidden until a lead asks, and the timeline records who did. This inbox stands in for WhatsApp. Nothing is sent outside" |
 | 3 | Pick tomorrow and **evening**, **Send**, then **Yes**, **Send** | "Nothing is written before the yes. *Accepted* appears only after the TMS accepts" |
 | 4 | As the customer, write "This is wrong, I wanted the morning". On the desk, open **Timeline** | "*What was agreed* shows what they asked, what we proposed, what they agreed to and the TMS answer. Here the booking matches the request, so the customer changed their mind" |
 | 5 | **Take over**, reply, then **Hand back** | "The assistant stays silent while a person has the case. It never books a second visit. The desk corrects the slot in the TMS" |

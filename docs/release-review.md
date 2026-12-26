@@ -80,6 +80,14 @@ Checked on this Mac: 650 unit tests, 224 database tests, 45 of 45 browser journe
 
 Safari was tried for the first time, in the iPhone 18 Pro simulator with iOS 27.3. The live chat and the keyboard work. After turning the phone with the keyboard open, the keyboard hid the reply box until the next letter. Fixed for upright phones. Sideways, Safari's own bars fill nearly all the room above the keyboard.
 
+**Added after those checks, and not yet through all of them:**
+
+- **Personal details are hidden on the desk.** Phone numbers, addresses, order numbers and the customer's chat link are masked on the server for every role. A lead can show one case, and the timeline records it. In 1,455 test messages, all 141 with a full PIN were hidden. Four harmless ones were hidden too.
+- **The address card shows the city of the new PIN**, not the city on the order.
+- **More ways to write an address are understood**, in Hindi first: the PIN at the start, "560 038", a house number in words, or a landmark without one. Of 20 new Hindi addresses, 19 were read on the first try. The last goes to a person, because its PIN is not in our city list. The same AI wrote the addresses and the rules.
+
+705 unit tests pass, and the 32 and 50-case evaluations score as before. 569 recorded chats were replayed through the old and new rules. Ten differ, all only in the corrected city. **The database and browser tests have not run on this change yet.**
+
 ## Still open
 
 | Issue | Effect | Who |
@@ -112,7 +120,7 @@ On <https://16-4-47-126.sslip.io>. Everything is sandbox data.
 **On a computer, with the judge token**
 
 - [ ] **Operations** opens the desk. A wrong token is refused.
-- [ ] Open a case marked *Not contacted yet*, then **Pilot inbox** and **Open customer chat**. Write "tomorrow evening". The assistant asks you to confirm.
+- [ ] Open a case marked *Not contacted yet*. Its details are hidden. Press **Show details** (lead only), check the timeline, then **Pilot inbox** and **Open customer chat**. Write "tomorrow evening". The assistant asks you to confirm.
 - [ ] Write "I want to talk to a person". The case appears under **Needs attention** and in **Queue**.
 - [ ] **Take over**, reply, and see it in the chat. Refresh. The case is still yours. **Hand back**.
 - [ ] **Queue** and the inbox show the same number for *Needs attention*, and no request failed or is uncertain.

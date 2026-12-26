@@ -8,6 +8,7 @@ from app.main import app
 from app.services.desk import Desk
 from app.services.intake import Intake
 from tests.integration.test_eval import KEY, start
+from tests.integration.test_operations import named
 
 ROOT = "/api/ops/conversations"
 AUTH = {"Authorization": "Bearer staff"}
@@ -334,9 +335,9 @@ async def test_remote_stop_rejection_remains_suppressed(desk):
     await intake.tick()
     listing = (await web.get(ROOT + "?status=OPT_OUT_REJECTED", headers=AUTH)).json()
     assert listing["count"] == 2
-    for item in listing["items"]:
+    for item, chat in zip(listing["items"], (a, b), strict=True):
         assert item["status"] == "OPTED_OUT" and item["remote_opt_out"] == "rejected"
-        assert await send(web, item["id"], "tomorrow morning") == []
+        assert await send(web, chat, "tomorrow morning") == []
         assert (
             await web.post(
                 ROOT + "/" + item["id"], headers=AUTH, json={"action": "take"}
@@ -811,6 +812,7 @@ async def test_urgent_cases_come_first(desk, engine, monkeypatch):
             await set_case(awb, operation=awb)
 
     listing = await inbox()
+    listing["items"] = await named(listing["items"])
     seen = [(i["awb"], i["attention"]) for i in listing["items"]]
     assert seen[:6] == [
         ("STOP", "stop_rejected"),
@@ -830,18 +832,22 @@ async def test_urgent_cases_come_first(desk, engine, monkeypatch):
 
     # Views, other filters and paging work together.
     urgent = await inbox(view="attention")
+    urgent["items"] = await named(urgent["items"])
     assert urgent["count"] == 5 and urgent["items"] == [
         {**i, "waiting_seconds": j["waiting_seconds"]}
         for i, j in zip(listing["items"], urgent["items"], strict=False)
     ]
     assert (await inbox(view="attention", q="LONG"))["count"] == 1
     assert (await inbox(view="attention", offset=40))["items"] == []
-    assert [i["awb"] for i in (await inbox(view="mine"))["items"]] == ["MINE"]
-    assert [i["awb"] for i in (await inbox("ravi", view="mine"))["items"]] == [
-        "ANSWERED"
+    assert [i["awb"] for i in await named((await inbox(view="mine"))["items"])] == [
+        "MINE"
     ]
+    assert [
+        i["awb"] for i in await named((await inbox("ravi", view="mine"))["items"])
+    ] == ["ANSWERED"]
     # A viewer sees the same order, but never the id that opens the customer's chat.
     viewer = await inbox("vera", view="attention")
+    viewer["items"] = await named(viewer["items"])
     assert [i["awb"] for i in viewer["items"]] == [awb for awb, _ in seen[:5]]
     assert not {i["id"] for i in viewer["items"]} & set(ids.values())
     assert viewer["views"]["mine"] == 0
@@ -861,11 +867,11 @@ async def test_urgent_cases_come_first(desk, engine, monkeypatch):
     await say(ids["ANSWERED"], "Where is it?")
     # The assistant answers a customer who comes back, so nobody has to.
     await say(ids["SILENT"], "Sorry, I was away")
-    (row,) = [i for i in (await inbox())["items"] if i["awb"] == "SILENT"]
+    (row,) = [i for i in await named((await inbox())["items"]) if i["awb"] == "SILENT"]
     assert row["attention"] is None and row["status"] == "AWAITING_INTENT"
     # Asking for a person does need one.
     await say(ids["SILENT"], "I want to talk to a person")
-    found = {i["awb"]: i for i in (await inbox(view="attention"))["items"]}
+    found = {i["awb"]: i for i in await named((await inbox(view="attention"))["items"])}
     assert found["ANSWERED"]["attention"] == "unanswered"
     assert found["SILENT"]["attention"] == "waiting"
     assert found["ANSWERED"]["waiting_seconds"] < 60
@@ -874,9 +880,13 @@ async def test_urgent_cases_come_first(desk, engine, monkeypatch):
     # A second request is timed from itself, not from the first one.
     await act(ids["LONG"], "take")
     await act(ids["LONG"], "release")
-    assert "LONG" not in {i["awb"] for i in (await inbox(view="attention"))["items"]}
+    assert "LONG" not in {
+        i["awb"] for i in await named((await inbox(view="attention"))["items"])
+    }
     await say(ids["LONG"], "Can I talk to a person?")
-    again = {i["awb"]: i for i in (await inbox(view="attention"))["items"]}["LONG"]
+    again = {
+        i["awb"]: i for i in await named((await inbox(view="attention"))["items"])
+    }["LONG"]
     assert again["attention"] == "waiting" and again["waiting_seconds"] < 60
 
 

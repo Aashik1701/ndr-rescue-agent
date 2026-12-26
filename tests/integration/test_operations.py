@@ -4,7 +4,7 @@ import asyncio
 import hashlib
 import logging
 from datetime import timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import func, select, update
@@ -91,6 +91,16 @@ async def make_due(engine):
         await conn.execute(update(table).values(due=func.now()))
 
 
+async def named(rows):
+    """The desk hides order numbers. Put them back to say which case is which."""
+    async with app.state.conversations.engine.connect() as conn:
+        awbs = dict((await conn.execute(select(chats.c.ref, chats.c.awb))).all())
+    return [
+        {**row, "awb": awbs[UUID(row.get("ref") or row["conversation"])]}
+        for row in rows
+    ]
+
+
 def posts(fake):
     return [r for r in fake.requests if r.method == "POST"]
 
@@ -101,7 +111,7 @@ async def test_every_ops_route_rejects_strangers_and_low_roles(ops):
     before = len(fake.requests)
     # Read from the app itself so a new route cannot be missed.
     routes = {p: v for p, v in app.openapi()["paths"].items() if "/api/ops" in p}
-    assert sum(map(len, routes.values())) == 6
+    assert sum(map(len, routes.values())) == 7
     for template, methods in routes.items():
         path = template.replace("{chat}", chat).replace("{identity}", "0" * 64)
         for method in map(str.upper, methods):
@@ -129,7 +139,7 @@ async def test_every_ops_route_rejects_strangers_and_low_roles(ops):
         assert await conn.scalar(select(chats.c.owner)) is None
 
 
-async def test_viewer_never_receives_the_customer_link(ops):
+async def test_the_desk_never_receives_the_customer_link_unasked(ops):
     web, _, _ = ops
     chat = (await start(web))["conversation_id"]
     page = await web.get(ROOT, headers=auth("vik"))
@@ -139,11 +149,13 @@ async def test_viewer_never_receives_the_customer_link(ops):
     assert detail.is_success and chat not in detail.text
     assert (await web.get("/api/chat/" + ref)).status_code == 404
     assert (await web.post("/api/chat/" + ref, json={"text": "yes"})).status_code == 404
-    # Agents get both. The desk's reference opens the same case, so links can be shared.
-    row = (await web.get(ROOT, headers=auth("asha"))).json()["items"][0]
-    assert (row["id"], row["ref"]) == (chat, ref)
-    detail = await web.get(f"{ROOT}/{ref}", headers=auth("asha"))
-    assert detail.json()["id"] == chat
+    # Nor does anybody else, until a lead asks for it and the case records that.
+    for who in ("asha", "lee"):
+        page = await web.get(ROOT, headers=auth(who))
+        detail = await web.get(f"{ROOT}/{ref}", headers=auth(who))
+        assert chat not in page.text + detail.text
+    shown = await web.post(f"{ROOT}/{ref}/reveal", headers=auth("lee"))
+    assert (shown.json()["id"], shown.json()["ref"]) == (chat, ref)
     # The customer's own page never learns the reference.
     assert ref not in (await web.get("/api/chat/" + chat)).text
 
@@ -355,7 +367,7 @@ async def test_queue_reports_age_failures_and_alerts(ops, engine):
         "blocked": 0,
         "failed": 1,
     }
-    assert [i["awb"] for i in report["items"]] == ["B", "A"]
+    assert [i["awb"] for i in await named(report["items"])] == ["B", "A"]
     assert 595 < report["oldest_seconds"] < 660
     assert report["handoffs"] == {"waiting": 1, "oldest_seconds": 3600}
     assert len(report["alerts"]) == 5

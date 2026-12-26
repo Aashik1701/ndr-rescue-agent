@@ -47,6 +47,7 @@ async function run(browser) {
   await button(ops, "Timeline").click();
   await ops.locator(".audit pre").waitFor();
   await button(ops, "Conversation").click();
+  await button(ops, "Show details").click();
   const [chat] = await Promise.all([
     ctx.waitForEvent("page"),
     ops.getByRole("link", { name: /Open chat/ }).click(),
@@ -123,6 +124,7 @@ async function run(browser) {
   await ops
     .getByText("Can you try tomorrow evening?", { exact: false })
     .waitFor();
+  await button(ops, "Show details").click();
   assert(
     (
       await ops.getByRole("link", { name: /Open chat/ }).getAttribute("href")
@@ -134,6 +136,7 @@ async function run(browser) {
   await ops
     .getByText("Can you try tomorrow evening?", { exact: false })
     .waitFor();
+  await button(ops, "Show details").click();
   assert(
     (
       await ops.getByRole("link", { name: /Open chat/ }).getAttribute("href")

@@ -148,7 +148,7 @@ AGENT_TOKEN=… VIEWER_TOKEN=… TMS_API_KEY=… WEBHOOK_TOKEN=… uv run python
 ```
 
 ```sh
-URL=https://HOSTNAME TOKEN=… node tests/walkthrough.cjs
+URL=https://HOSTNAME TOKEN=<lead token> node tests/walkthrough.cjs
 ```
 
 | Check | Evidence to record | Rehearsed locally | Public |

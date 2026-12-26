@@ -91,9 +91,7 @@ async def inbox(
 
 async def detail(request, chat, operator: Operator | None):
     try:
-        if operator is None:
-            return await request.app.state.desk.detail(chat, ops=False)
-        return await request.app.state.desk.detail(chat, ops=True, operator=operator)
+        return await request.app.state.desk.detail(chat, ops=operator is not None)
     except LookupError:
         raise HTTPException(404, "Conversation unavailable") from None
 
@@ -119,6 +117,15 @@ async def change(request: Request, chat: UUID, body: DeskAction, operator: Agent
     except Conflict as exc:
         raise HTTPException(409, str(exc)) from None
     return await detail(request, chat, operator)
+
+
+@ops.post("/conversations/{chat}/reveal")
+async def reveal(request: Request, chat: UUID, operator: Lead):
+    """Show one case without masking. The timeline records who asked and when."""
+    try:
+        return await request.app.state.desk.reveal(chat, operator)
+    except LookupError:
+        raise HTTPException(404, "Conversation unavailable") from None
 
 
 @ops.get("/queue")

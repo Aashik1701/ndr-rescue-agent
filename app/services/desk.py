@@ -12,6 +12,7 @@ from app.agent.templates import day_name, say
 from app.config.brands import policy_for
 from app.config.operators import SHARED, Operator
 from app.nlu.rules import FINANCE
+from app.services import privacy
 from app.services.channel import stage_metrics
 from app.services.conversations import Conversations, chats, events, operations
 from app.services.outbox import UNREAD, sent, state
@@ -128,12 +129,10 @@ inbox = chats.outerjoin(own, own.c.identity == chats.c.operation).outerjoin(
 )
 
 
-def visible(row, operator: Operator) -> dict:
-    """The case id opens the customer's own chat. Viewers get only the desk's reference."""
-    case = dict(row)
-    if not operator.can("agent"):
-        case["id"] = case["ref"]
-    return case
+def visible(row) -> dict:
+    """The case id opens the customer's own chat, where nothing is hidden. So the desk
+    gets only its own reference until a lead asks to see the details."""
+    return {**row, "id": row["ref"], "awb": privacy.reference(row["awb"])}
 
 
 # Each requested change, as far as our own records can tell.
@@ -177,9 +176,12 @@ class Desk:
         if view:
             conditions.append(mine if view == "mine" else urgent)
         if query:
+            # Matching any part of the number would let somebody guess the hidden rest.
+            whole, size = func.upper(chats.c.awb), func.length(chats.c.awb)
             conditions.append(
                 or_(
-                    chats.c.awb.icontains(query, autoescape=True),
+                    whole == query.upper(),
+                    (size >= 12) & (func.right(whole, 4) == query.upper()),
                     chats.c.brand.icontains(query, autoescape=True),
                 )
             )
@@ -290,7 +292,7 @@ class Desk:
             "brands": brands,
             "count": count,
             "views": dict(views),
-            "items": [visible(row, operator) for row in rows],
+            "items": [visible(row) for row in rows],
         }
 
     def scope(self, chat: UUID):
@@ -298,15 +300,18 @@ class Desk:
             chats.c.tenant == self.tenant
         )
 
-    async def detail(self, chat: UUID, *, ops: bool, operator: Operator = SHARED):
+    async def detail(self, chat: UUID, *, ops: bool, revealed: bool = False):
         condition = self.scope(chat) if ops else chats.c.id == chat
         async with self.svc.engine.connect() as conn:
             row = (
                 (
                     await conn.execute(
-                        select(*columns, shown.label("stage"), chats.c.sealed).where(
-                            condition
-                        )
+                        select(
+                            *columns,
+                            shown.label("stage"),
+                            chats.c.sealed,
+                            chats.c.ndr,
+                        ).where(condition)
                     )
                 )
                 .mappings()
@@ -327,11 +332,12 @@ class Desk:
                 await conn.execute(items.order_by(events.c.id.desc()).limit(500))
             ).all()
             changes = await self.changes(conn, row["id"]) if ops else []
-        case = (
-            visible({k: v for k, v in row.items() if k != "sealed"}, operator)
-            if ops
-            else {k: row[k] for k in ("awb", "brand", "status", "language")}
-        )
+        if ops:
+            case = {k: v for k, v in row.items() if k not in ("sealed", "ndr")}
+            if not revealed:
+                case = visible(case)
+        else:
+            case = {k: row[k] for k in ("awb", "brand", "status", "language")}
         if not ops and row["dispatched_at"] and row["status"] != State.OPTED_OUT:
             case["receipt_id"] = None if row["opened_at"] else row["opening_id"]
             case["receipt_delivered"] = row["chat_delivered_at"] is not None
@@ -347,10 +353,34 @@ class Desk:
                 "at": event.created,
                 "text": self.svc.cipher.decrypt(event.sealed).decode(),
                 **({"actor": event.actor} if ops else {}),
+                # Lets the desk see that its own reply arrived, even when hidden.
+                **(
+                    {"submission": event.submission}
+                    if ops and event.role == "desk"
+                    else {}
+                ),
             }
             for event in reversed(history)
         ]
+        if ops and not revealed:
+            known = (row["awb"], row["ndr"])
+            case["events"] = privacy.history(case["events"], known, row["reason"])
         return case
+
+    async def reveal(self, chat: UUID, operator: Operator) -> dict:
+        """Everything about one case, unmasked. The record is written first."""
+        async with self.svc.engine.begin() as conn:
+            found = await conn.scalar(select(chats.c.id).where(self.scope(chat)))
+            if not found:
+                raise LookupError
+            await self.svc.record(
+                conn,
+                found,
+                "reveal",
+                "Phone number, address and order numbers shown",
+                actor=operator.name,
+            )
+        return await self.detail(chat, ops=True, revealed=True)
 
     async def changes(self, conn, chat: UUID) -> list[dict]:
         """What was asked of the TMS, oldest first. This never calls the TMS."""

@@ -239,7 +239,7 @@ export function Desk({ token }: { token: string }) {
                 <input
                   type="search"
                   aria-label="Search shipments"
-                  placeholder="Search AWB or brand"
+                  placeholder="Full AWB, its last 4, or brand"
                   value={q}
                   maxLength={100}
                   onChange={(e) => {

@@ -51,6 +51,8 @@ class Session(BaseModel):
     action: str | None = None
     fields: dict[str, str] = Field(default_factory=dict, repr=False)
     failures: int = 0
+    # Messages in a row that added nothing to the address we asked for.
+    no_address: int = 0
     bad_pins: int = 0
     outcome: str | None = None
     identity: str | None = None
@@ -80,6 +82,7 @@ class Session(BaseModel):
     def select(self, action: str | None):
         if self.action != action:
             self.fields = {}
+            self.no_address = 0
         self.action = action
         self.failures = 0
 
@@ -186,6 +189,13 @@ class Session(BaseModel):
         self.select("address")
         self.state = State.AWAITING_ADDRESS
         parts = rules.address_parts(raw)
+        # Asking the same question again and again helps nobody.
+        if parts.items() <= self.fields.items():
+            self.no_address += 1
+            if self.no_address >= 3:
+                return self.handoff()
+        else:
+            self.no_address = 0
         if not parts:
             if re.fullmatch(r"\d+", raw):
                 return self.bad_pin()
@@ -211,7 +221,11 @@ class Session(BaseModel):
         result = await check(pin)
         if not result.valid or not result.serviceable:
             return self.bad_pin()
-        self.fields["city"] = result.city or self.fields.get("city") or self.city
+        city = result.city or rules.city_for(pin, self.fields.get("city"), self.city)
+        if not city:
+            # The TMS needs a city, and we would have to guess it. A person can ask.
+            return self.handoff()
+        self.fields["city"] = city
         return self.proposal()
 
     def apply_language_fallback(self) -> None:

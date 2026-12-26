@@ -7,6 +7,7 @@ from sqlalchemy import and_, func, or_, select, update
 
 from app.agent.machine import State
 from app.config.operators import SHARED, Operator
+from app.services import privacy
 from app.services.conversations import Conversations, chats
 from app.services.desk import Conflict
 from app.services.outbox import UNREAD, pending, sent, state
@@ -100,7 +101,7 @@ class Recovery:
             "counts": {name: counts.get(name, 0) for name in STATES},
             "total": sum(counts.values()),
             "oldest_seconds": float(oldest) if oldest is not None else None,
-            "items": [dict(row) for row in items],
+            "items": [{**row, "awb": privacy.reference(row["awb"])} for row in items],
             "handoffs": {
                 "waiting": waiting,
                 "oldest_seconds": (now - since).total_seconds() if since else None,

@@ -19,6 +19,7 @@ import { Logo } from "./Logo";
 import { Agreement, readable } from "./Agreement";
 import { Choices } from "./Choices";
 import { Facts } from "./Facts";
+import { Privacy, useDetails } from "./Privacy";
 import { reason } from "./Queue";
 import { current, load, save, type Draft } from "./drafts";
 import { Lines } from "./Lines";
@@ -46,6 +47,7 @@ const steps: Record<string, string> = {
   recovery: "Recovery",
   review: "Reviewed",
   retention: "Data deleted",
+  reveal: "Personal details shown",
   language: "Customer chose a language",
 };
 /** The answer at that moment. A later retry can still change it. */
@@ -229,7 +231,9 @@ export function Thread({
   operator?: Operator;
 }) {
   const url = token ? base + "/" + id : "/api/chat/" + id;
-  const { data: s, error, missing, refresh } = useFeed<Detail>(url, token);
+  const { data, error, missing, refresh } = useFeed<Detail>(url, token);
+  const details = useDetails(data, url, token);
+  const s = details.shown;
   useReceipt(
     url,
     token ? undefined : s?.receipt_id,
@@ -301,7 +305,9 @@ export function Thread({
         e.role === (token ? "desk" : "customer") &&
         (!token || e.actor === operator?.name) &&
         e.id > draft.after! &&
-        e.text.trim() === draft.text.trim(),
+        (token
+          ? e.submission === draft.submission
+          : e.text.trim() === draft.text.trim()),
     );
   const over = missing || s?.cleared || s?.purged || s?.status === "OPTED_OUT";
   useEffect(() => {
@@ -479,7 +485,7 @@ export function Thread({
         </div>
         {token ? (
           <>
-            {agent && !stopped && s.opening_id && (
+            {details.open && !stopped && s.opening_id && (
               <a
                 href={"/inbox/" + s.id}
                 target="_blank"
@@ -488,7 +494,7 @@ export function Thread({
                 Pilot inbox ↗
               </a>
             )}
-            {agent && (
+            {details.open && (
               <a
                 href={"/chat/" + s.id}
                 target="_blank"
@@ -554,6 +560,7 @@ export function Thread({
               }}
             />
           )}
+          <Privacy details={details} lead={lead} />
           <Facts s={s} />
           <div className="tabs">
             {["Conversation", "Timeline"].map((tab, i) => (

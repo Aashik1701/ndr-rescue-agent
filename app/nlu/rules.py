@@ -353,7 +353,7 @@ _ADDRESS_WORD = re.compile(
 
 def mentions_address(text: str, collecting: bool) -> bool:
     """Outside an address turn, 'house' or 'near' needs a number beside it."""
-    text = _IDIOM.sub(" ", text)
+    text = _IDIOM.sub(" ", _tidy(text))
     return bool(
         _ADDRESS_WORD.search(text)
         or (ADDRESS.search(text) and (collecting or re.search(r"\d", text)))
@@ -797,14 +797,102 @@ _CITY_NAMES = {
     "कोलकाता": "Kolkata",
     "जयपुर": "Jaipur",
     "लखनऊ": "Lucknow",
+    "पटना": "Patna",
+    "कोयंबटूर": "Coimbatore",
+    "नोएडा": "Noida",
+    "गुरुग्राम": "Gurugram",
+    "ठाणे": "Thane",
     "சென்னை": "Chennai",
     "கோயம்புத்தூர்": "Coimbatore",
     "மதுரை": "Madurai",
     "பெங்களூரு": "Bengaluru",
     "மும்பை": "Mumbai",
 }
-# The PIN check returns no city. Without this, a move to another city would keep the
-# old one. Only a well-known name at the end counts, so an area is never taken for it.
+# How PIN codes in each city begin. The PIN check returns no city, and the one on the
+# order is wrong once a customer moves. Checked against India Post in December 2026.
+# Outer areas are left out where the same first three digits serve another town.
+_CITY_PINS = {
+    "Mumbai": ("4000", "4001"),
+    "Thane": ("4006",),
+    "Navi Mumbai": ("4007",),
+    "Pune": ("4110",),
+    "Nagpur": ("4400",),
+    "Nashik": ("4220",),
+    "Delhi": ("1100",),
+    "New Delhi": ("1100",),
+    "Noida": ("2013",),
+    "Greater Noida": ("2013",),
+    "Ghaziabad": ("2010",),
+    "Gurugram": ("1220",),
+    "Gurgaon": ("1220",),
+    "Faridabad": ("1210",),
+    "Bengaluru": ("5600", "5601"),
+    "Bangalore": ("5600", "5601"),
+    "Mysuru": ("5700",),
+    "Mysore": ("5700",),
+    "Chennai": ("6000", "6001"),
+    "Coimbatore": ("6410",),
+    "Madurai": ("6250",),
+    "Salem": ("6360",),
+    "Tiruchirappalli": ("6200",),
+    "Trichy": ("6200",),
+    "Hyderabad": ("5000",),
+    "Secunderabad": ("5000",),
+    "Warangal": ("5060",),
+    "Visakhapatnam": ("5300",),
+    "Vijayawada": ("5200",),
+    "Kolkata": ("7000", "7001"),
+    "Howrah": ("7111",),
+    "Ahmedabad": ("3800",),
+    "Surat": ("3950",),
+    "Vadodara": ("3900",),
+    "Rajkot": ("3600",),
+    "Jaipur": ("3020",),
+    "Jodhpur": ("3420",),
+    "Udaipur": ("3130",),
+    "Lucknow": ("2260",),
+    "Kanpur": ("2080",),
+    "Agra": ("2820",),
+    "Varanasi": ("2210",),
+    "Prayagraj": ("2110",),
+    "Meerut": ("2500",),
+    "Indore": ("4520",),
+    "Bhopal": ("4620",),
+    "Patna": ("8000",),
+    "Ranchi": ("8340",),
+    "Bhubaneswar": ("7510",),
+    "Guwahati": ("7810",),
+    "Chandigarh": ("1600",),
+    "Ludhiana": ("1410",),
+    "Amritsar": ("1430",),
+    "Dehradun": ("2480",),
+    "Raipur": ("4920",),
+    "Kochi": ("6820",),
+    "Thiruvananthapuram": ("6950",),
+    "Kozhikode": ("6730",),
+}
+
+
+def city_for(pin: str, *names: str | None) -> str | None:
+    """The city for this PIN. `names` are what the customer and the order say, in order.
+
+    Returns None when every name belongs to another part of the country."""
+    known = [name for name in names if name]
+    pins = {name: _CITY_PINS.get(name.strip().title(), ()) for name in known}
+    # "Secunderabad" and "New Delhi" stay as the customer wrote them.
+    for name in known:
+        if pin.startswith(pins[name] or ("-",)):
+            return name
+    for name, starts in _CITY_PINS.items():
+        if pin.startswith(starts):
+            return name
+    for name in known:
+        if not pins[name] or any(start[:2] == pin[:2] for start in pins[name]):
+            return name
+    return None
+
+
+# Only a well-known name at the end counts, so an area is never taken for a city.
 _CITY = re.compile(
     r",\s*(mumbai|navi mumbai|thane|pune|nagpur|nashik|new delhi|delhi|noida|greater noida"
     r"|ghaziabad|gurgaon|gurugram|faridabad|bengaluru|bangalore|mysuru|mysore|chennai"
@@ -824,23 +912,90 @@ _CITY = re.compile(
 def named_city(raw: str) -> str | None:
     """The well-known city that ends the address, before any PIN."""
     raw = re.split(
-        r"[\s,\-–]*(?:\bpin(?:\s*code)?\b[\s:\-]*)?\d{5,}", raw, flags=re.IGNORECASE
+        r"[\s,\-–]*(?:\bpin(?:\s*code)?\b[\s:\-]*)?\d{5,}",
+        _tidy(raw),
+        flags=re.IGNORECASE,
     )[0]
     found = _CITY.search(raw.rstrip(" ,.-–"))
     return found and _CITY_NAMES.get(found[1], found[1].title())
 
 
+_DIGITS = str.maketrans("०१२३४५६७८९௦௧௨௩௪௫௬௭௮௯", "01234567890123456789")
+_PIN = r"(?:\bpin(?:\s*code)?|पिन(?:\s*कोड)?|பின்(?:கோடு)?|அஞ்சல் குறியீடு)"
+# "560 038" at the end or after its label. Elsewhere it may be a flat and a road number.
+_SPLIT_PIN = (
+    re.compile(r"(?<!\d)([1-9]\d{2})[ -](\d{3})(?=\s*(?:है|hai)?[\s.।]*$)"),
+    re.compile(
+        r"(" + _PIN + r"\s*[:\-]?\s*[1-9]\d{2})[ -](\d{3})(?!\d)", re.IGNORECASE
+    ),
+)
+_BUILDING = re.compile(
+    r"अपार्टमेंट|सोसा[इय]टी|टावर|टॉवर|भवन|निवास|बिल्डिंग|रेज़?िडेंसी|एन्क्लेव|हाइट्स"
+    r"|\b(?:apartments?|apts?|society|towers?|building|bhavan|residency|enclave|heights|complex)\b",
+    re.IGNORECASE,
+)
+_STREET = re.compile(
+    r"नगर|रोड|सड़क|सड़क|मार्ग|गली|मोहल्ला|कॉलोनी|सेक्टर|चौक|विहार|बाज़?ार|गाँव|गांव|मकान|फ्लैट|घर"
+    r"|நகர்|தெரு|சாலை|வீடு|வீட்டு|பிளாட்"
+    r"|\b(?:nagar|road|rd|street|st|marg|gali|colony|sector|chowk|vihar|bazaa?r|layout|cross|main"
+    r"|lane|house|flat|plot|door|makaa?n|ghar)\b",
+    re.IGNORECASE,
+)
+# "मकान नंबर पैंतालीस" and "house number forty five".
+_SPOKEN_UNIT = re.compile(
+    r"(?:\b(?:house|flat|plot|door|makaa?n|ghar)|फ्लैट|मकान|घर|வீட்டு)\s*"
+    r"(?:\b(?:number|no)\b|नंबर|नम्बर|எண்)\.?\s+"
+    r"(?!(?:is|not|was|wrong|hai|nahi\w*|galat|है|नहीं|नही|गलत|तो|भी|இல்லை|தவறு)(?!\w))[^\W\d]",
+    re.IGNORECASE,
+)
+
+
+def _tidy(raw: str) -> str:
+    raw = raw.translate(_DIGITS)
+    for split in _SPLIT_PIN:
+        raw = split.sub(r"\1\2", raw)
+    return raw
+
+
 def address_parts(raw: str) -> dict[str, str]:
-    raw = raw.translate(str.maketrans("०१२३४५६७८९௦௧௨௩௪௫௬௭௮௯", "01234567890123456789"))
-    parts = {}
+    raw = _tidy(raw)
     match = re.search(
-        r"(?:\bpin(?:\s*code)?|पिन(?:\s*कोड)?|பின்(?:கோடு)?|அஞ்சல் குறியீடு)\s*[:\-]?\s*(\d+)\b|\b(\d{5,})\b",
+        _PIN + r"\s*(?:है|hai|is)?\s*[:\-]?\s*(\d+)\b|\b(\d{5,})\b",
         raw,
         re.IGNORECASE,
     )
-    if match:
-        parts["pincode"] = match[1] or match[2]
-        raw = raw[: match.start()]
+    if not match:
+        return _place(raw)
+    parts = {"pincode": match[1] or match[2], **_place(raw[: match.start()])}
+    if "line1" not in parts:
+        # Some people begin with the PIN. A later time or phone number is not a street.
+        rest = re.sub(
+            r"^[\s,.।:;\-–]*(?:(?:है|hai|and|aur|और|மற்றும்)(?!\w)[\s,]*)*",
+            "",
+            raw[match.end() :],
+            flags=re.IGNORECASE,
+        )
+        if _STREET.search(rest) and not re.search(r"\d{5,}", rest):
+            parts = {**_place(rest), **parts}
+    if "line1" not in parts and "landmark" in parts:
+        # A named landmark, an area and a PIN are how many Indian addresses are written.
+        area = parts.pop("area", "")
+        if _STREET.search(area):
+            parts["line1"] = area
+    parts.pop("area", None)
+    return parts
+
+
+# "SBI ATM ke paas": the place comes before the word for near.
+_BEHIND = (
+    r"([^,]+?)\s+(?:ke (?:paas|pass|saamne|samne|bagal (?:mein|me)|peeche|piche|upar|neeche)|"
+    r"के (?:पास|सामने|बगल में|पीछे|ऊपर|नीचे)|அருகில்|அருகே|எதிரில்|எதிரே|பக்கத்தில்|பக்கத்துல|கிட்ட|பின்புறம்|பின்னால்|மேலே)"
+)
+
+
+def _place(raw: str) -> dict[str, str]:
+    """The street and landmark in text without its PIN."""
+    parts = {}
     # A pincode label left behind by an unlabelled match is not a place.
     raw = re.sub(
         r"[\s,\-–]*(?:\bpin(?:\s*code)?|पिन(?:\s*कोड)?|பின்(?:கோடு)?)?[\s,:\-–]*$",
@@ -848,9 +1003,9 @@ def address_parts(raw: str) -> dict[str, str]:
         raw,
         flags=re.IGNORECASE,
     )
-    raw = _CITY.sub("", raw)
+    raw = _CITY.sub("", re.sub(r"(?<=[\w\u0900-\u097f]) (?:है|hai)$", "", raw))
     line = re.sub(
-        r"^.*(?:(?<!\bno)[.।]\s+|full address\s*:\s*|address is\s+)",
+        r"^.*(?:(?<!\bno)(?<!नं)(?<!न)[.।]\s+|full address\s*:\s*|address is\s+)",
         "",
         raw,
         flags=re.IGNORECASE,
@@ -869,17 +1024,23 @@ def address_parts(raw: str) -> dict[str, str]:
     )
     # Drop conversational instructions only before an explicit numbered unit.
     unit = re.search(
-        r"(?:^|[ ,])((?:house|flat|plot|unit|door|shop|maka+n|kothi|फ्लैट|मकान|வீட்டு எண்|வீடு)"
-        r"(?: (?:number|no\.?|नंबर))?\s*#?\s*\d)",
+        r"(?:^|[ ,])((?:house|flat|plot|unit|door|shop|maka+n|kothi|फ्लैट|प्लॉट|मकान|दुकान|हाउस|வீட்டு எண்|வீடு)"
+        r"(?: (?:number|no\.?|नंबर|नम्बर|नं\.?|न\.))?\s*#?\s*\d)",
         line,
         re.IGNORECASE,
     )
     if unit and not re.search(r"\d", line[: unit.start()]):
-        line = line[unit.start(1) :]
+        # A building or a landmark in front belongs to the address. A greeting does not.
+        lead = line[: unit.start()].strip(" ,").rpartition(",")[2].strip()
+        behind = re.fullmatch(_BEHIND, lead, re.IGNORECASE)
+        if behind:
+            parts["landmark"] = behind[1].strip()
+        kept = lead + ", " if _BUILDING.search(lead) and not behind else ""
+        line = kept + line[unit.start(1) :]
     # "Address change karna hai: Door no 50" and "नया पता लिख लो फ्लैट 202".
     opener = re.match(
         r"(\D*?)((?:(?:door|house|flat|plot|h)\s*)?(?:no\.?|number)?\s*\d"
-        r"|(?:flat|plot|house|फ्लैट|मकान|घर|பிளாட்|கதவு எண்|வீட்டு எண்|எண்|நம்பர்)\s*(?:no\.?|number|नंबर|எண்)?\s*\d)",
+        r"|(?:flat|plot|house|फ्लैट|प्लॉट|दुकान|हाउस|मकान|घर|பிளாட்|கதவு எண்|வீட்டு எண்|எண்|நம்பர்)\s*(?:no\.?|number|नंबर|नम्बर|नं\.?|न\.|எண்)?\s*\d)",
         line,
         re.IGNORECASE,
     )
@@ -898,17 +1059,18 @@ def address_parts(raw: str) -> dict[str, str]:
         line,
         re.IGNORECASE,
     ) or re.fullmatch(
-        r"(.+),\s*([^,]+?)\s+(?:ke (?:paas|pass|saamne|samne|bagal (?:mein|me)|peeche|piche|upar|neeche)|"
-        r"के (?:पास|सामने|बगल में|पीछे|ऊपर|नीचे)|அருகில்|அருகே|எதிரில்|எதிரே|பக்கத்தில்|பக்கத்துல|கிட்ட|பின்புறம்|பின்னால்|மேலே)"
-        r"(?:,?\s*[^,\d]+)?",
+        r"(.+),\s*" + _BEHIND + r"(?:,?\s*[^,\d]+)?",
         line,
         re.IGNORECASE,
     )
     if near:
         line = near[1].strip(" ,")
         parts["landmark"] = near[2].strip(" ,.")
+    elif first := re.fullmatch(_BEHIND + r"\s*,\s*(\D+)", line, re.IGNORECASE):
+        # "Near the Shiva temple, Gandhi Chowk", without a house number.
+        parts["landmark"], parts["area"] = first[1].strip(), first[2].strip(" ,.")
     if (
-        re.search(r"\d", line)
+        (re.search(r"\d", line) or ("," in line and _SPOKEN_UNIT.search(line)))
         and any(ch.isalpha() for ch in line)
         and not re.match(r"^pin\b", line, re.IGNORECASE)
     ):

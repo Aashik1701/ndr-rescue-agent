@@ -1,5 +1,5 @@
 // The demo walkthrough on a running service, in a private browser window.
-//   URL=https://HOST TOKEN=<agent token> node tests/walkthrough.cjs
+//   URL=https://HOST TOKEN=<lead token> node tests/walkthrough.cjs
 // It uses one waiting English case of the service's own sandbox tenant and books one
 // re-attempt there. No customer, messaging channel or parcel is involved.
 // SCREEN_DIR saves screenshots. INSECURE=1 accepts a local rehearsal certificate.
@@ -54,12 +54,10 @@ const step = (text) => console.log("PASS", text);
     );
     const item = waiting.items[0];
     assert(item, "no English case is waiting for a date yet");
-    await ops.getByRole("searchbox").fill(item.awb);
-    await ops.waitForFunction(
-      () => document.querySelectorAll(".row").length === 1,
-    );
-    await ops.locator(".row").click();
+    await ops.goto(origin + "/ops?open=" + item.ref);
     await ops.locator(".thread article").first().waitFor();
+    // The customer's link is personal, so only a lead gets it, and that is recorded.
+    await button(ops, "Show details").click();
     const link = ops.getByRole("link", { name: /Pilot inbox/ });
     const inbox = await open(390, 844);
     await inbox.goto(origin + (await link.getAttribute("href")));

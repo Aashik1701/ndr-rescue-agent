@@ -15,6 +15,7 @@ from tests.integration.test_eval import send, start
 from tests.integration.test_operations import (  # noqa: F401
     act,
     auth,
+    named,
     ops,
     queue,
 )
@@ -136,7 +137,7 @@ async def test_silence_and_contact_never_contradict(ops):  # noqa: F811
     everything = await listing()
     assert everything["views"]["uncontacted"] == s["uncontacted"]
     assert everything["views"]["silent"] == s["silent"]
-    stages = {i["awb"]: i["stage"] for i in everything["items"]}
+    stages = {i["awb"]: i["stage"] for i in await named(everything["items"])}
     assert stages == {
         "UNSEEN": "NOT_CONTACTED",
         "FRESH": "NOT_CONTACTED",
@@ -148,16 +149,16 @@ async def test_silence_and_contact_never_contradict(ops):  # noqa: F811
     # Each filter holds exactly the cases with that badge.
     for stage in {*stages.values(), "HANDOFF"}:
         found = await listing(status=stage)
-        assert {i["awb"] for i in found["items"]} == {
+        assert {i["awb"] for i in await named(found["items"])} == {
             awb for awb, shown in stages.items() if shown == stage
         }
     # "Needs help" is only for customers who are waiting for a person.
     await send(web, ids["OPENED"], "I want to talk to a person")
     helped = await listing(status="HANDOFF")
     urgent = await listing(view="attention")
-    assert [i["awb"] for i in helped["items"]] == ["OPENED"]
-    assert [i["awb"] for i in urgent["items"]] == ["OPENED"]
-    for item in everything["items"]:
+    assert [i["awb"] for i in await named(helped["items"])] == ["OPENED"]
+    assert [i["awb"] for i in await named(urgent["items"])] == ["OPENED"]
+    for item in await named(everything["items"]):
         path = "/api/ops/conversations/" + item["ref"]
         detail = (await web.get(path, headers=auth("vik"))).json()
         if item["awb"] != "OPENED":

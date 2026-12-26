@@ -10,7 +10,7 @@ The desk sees every conversation, can explain every booking and can take over at
 
 1. **Customer side.** Choose **Try a demo chat**, pick a failure reason and a language, then press **Start a demo chat**. Reply as the customer: a new slot, a corrected address, paying online, a return, or STOP.
 2. **Operations.** Open the **Operations** tab on the same page and paste the desk token (the judge token, shared privately and never in this repository) to sign in.
-3. **What to look at.** Find the same parcel in the desk: its timeline, the confirmed action and the single write back to the TMS, then **Take over** and **Hand back** for human takeover, and **Metrics** for the figures.
+3. **What to look at.** Open any case. Phone numbers, addresses and order numbers are hidden. With a lead token, press **Show details**: it is recorded in the timeline, and it adds the links **Pilot inbox** and **Open chat** to follow the same parcel as its customer. Then try **Take over**, **Hand back** and **Metrics**.
 4. **One caveat.** The demo chat runs on its own throwaway parcel, so it never appears in the desk's 2,000-case sample. The filters, figures and takeover cases come from that sample.
 
 **Status, 25 December 2026:** both evaluation hooks passed against the hosted sandbox. **No real customers and no confirmed deliveries yet.** [What was checked](docs/deployment.md#public-checks)
@@ -87,7 +87,7 @@ See [local UI verification](docs/milestone-5.md) for browser test commands, evid
 
 ### Simulated private inbox
 
-Apply migration `0005_pilot_channel` with `alembic upgrade head` (automatic on Compose startup). In Operations select a shipment, choose **Pilot inbox**, then **Open customer chat** and reply. Expand **Simulated inbox** at the end of **Metrics** for timing. Treat both private URLs as bearer credentials.
+Apply migration `0005_pilot_channel` with `alembic upgrade head` (automatic on Compose startup). In Operations select a shipment, press **Show details**, choose **Pilot inbox**, then **Open customer chat** and reply. Expand **Simulated inbox** at the end of **Metrics** for timing. Treat both private URLs as bearer credentials.
 
 The scheduler publishes the stored greeting to `/inbox/{token}` every three seconds in batches of up to 100. A direct customer chat fetch can also trigger publication. The inbox reads `GET /api/chat/{token}/inbox`. The browser acknowledges the opening message via `POST /api/chat/{token}/receipt` with `opening_id` and stage `delivered` or `opened`. Opening requires the message to intersect a visible chat viewport in the pilot UI. A visible opening also confirms receipt. Only a customer chat POST counts as a web reply. Desk inspection alone and evaluation messages do not provide receipt evidence.
 

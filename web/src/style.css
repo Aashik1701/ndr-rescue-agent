@@ -282,6 +282,19 @@ aside footer {
 header {
   padding: 18px 24px;
 }
+.privacy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 6px 24px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.privacy button {
+  padding: 3px 9px;
+  font-size: 12px;
+}
 .meta,
 .tabs {
   padding: 0 24px;
@@ -670,6 +683,9 @@ nav small::before {
   }
   .meta {
     padding: 0 12px;
+  }
+  .privacy {
+    padding: 6px 12px 0;
   }
   .row {
     padding: 10px;

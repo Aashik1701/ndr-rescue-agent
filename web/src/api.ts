@@ -83,6 +83,8 @@ export type Message = {
   text: string;
   at: string;
   actor?: string | null;
+  // Only on the desk's own replies.
+  submission?: string | null;
 };
 /** One change we asked the TMS to make. */
 export type Change = {
