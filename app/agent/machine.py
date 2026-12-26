@@ -354,6 +354,11 @@ class Session(BaseModel):
             self.state = State.AWAITING_INTENT
             self.select(None)
             return self.text("finance")
+        spoken = rules.without_phone(t)
+        phone = spoken != t
+        # A mistyped PIN can be as long as a phone number, so say that it is wrong.
+        if phone and not (self.state == State.AWAITING_PINCODE and t.isdecimal()):
+            t, raw = spoken, rules.without_phone(raw)
         confirming = self.state == State.AWAITING_CONFIRM
         # Read what the customer still wants after ruling options out.
         wanted = rules.drop_rejected(t, confirming=confirming)
@@ -442,6 +447,14 @@ class Session(BaseModel):
             r"\d", t
         ):
             return await self.address(raw, check)
+        if phone:
+            if self.state == State.AWAITING_ADDRESS:
+                return await self.address(raw, check)
+            # Only a person can use the number. "Yes" beside it is asked once more.
+            self.failures += 1
+            if self.state == State.AWAITING_CONFIRM and self.failures < 2:
+                return self.proposal()
+            return self.handoff()
         if (
             model
             and self.state in (State.AWAITING_INTENT, State.AWAITING_DATE_SLOT)

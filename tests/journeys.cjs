@@ -295,7 +295,8 @@ async function correction() {
   await say(page, null);
   await exact(page, "Change day or time").click();
   await scan(page, "chat-correcting");
-  const { date } = await pickSlot(page, "en", 2);
+  // Late on some evenings only two days are open, so change to the other one.
+  const { date } = await pickSlot(page, "en", 0);
   await say(page, null);
   await page.waitForFunction(
     () => document.querySelectorAll("article").length === 5,
@@ -307,7 +308,7 @@ async function correction() {
   await exact(page, "New delivery time").waitFor();
   assert.equal((await writes("correct")).length, 0);
   await exact(page, "New delivery time").click();
-  const last = await pickSlot(page, "en", 2);
+  const last = await pickSlot(page, "en", 0);
   assert.equal(last.date, date);
   await say(page, null);
   await exact(page, "Yes").waitFor();

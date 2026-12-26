@@ -950,6 +950,34 @@ _SPOKEN_UNIT = re.compile(
 )
 
 
+# An Indian mobile number, or a landline with its area code. A PIN has six digits.
+_PHONE = re.compile(
+    r"(?<![\d+])(?:(?:\+|00)?91[ -]?|0)?(?:[6-9]\d{4}[ -]?\d{5}|[6-9]\d{2}[ -]\d{3}[ -]\d{4}"
+    r"|[6-9]\d{3}[ -]\d{3}[ -]\d{3})(?!\d)"
+    r"|(?<!\d)0(?:[1-9]\d[ -]?\d{4}[ -]?\d{4}|[1-9]\d{2}[ -]?\d{3}[ -]?\d{4})(?!\d)"
+)
+# "phone no. 98765 43210" in an address would otherwise leave "phone no." behind.
+_PHONE_LABEL = re.compile(
+    r"[\s,;(]*(?:\b(?:my|mera|ph|phone|mob|mobile|contact|call|number|num|no)\b[\s.:#-]*"
+    r"|(?:मेरा|फोन|फ़ोन|मोबाइल|नंबर|नम्बर|என்|போன்|மொபைல்|எண்|நம்பர்)[\s.:#-]*)+(?:is|hai|है)?[\s.:#-]*$",
+    re.IGNORECASE,
+)
+
+
+def without_phone(raw: str) -> str:
+    """The message without phone numbers, so one is never read as a PIN or a date.
+
+    A long number after the word "pincode" is a mistyped PIN and stays."""
+    text, out, end = raw.translate(_DIGITS), "", 0
+    for match in _PHONE.finditer(text):
+        before = text[end : match.start()]
+        if re.search(_PIN + r"\s*(?:is|hai|है)?\s*[:\-]?\s*$", before, re.IGNORECASE):
+            continue
+        out += _PHONE_LABEL.sub("", before) + " "
+        end = match.end()
+    return (out + text[end:]).strip() if end else raw
+
+
 def _tidy(raw: str) -> str:
     raw = raw.translate(_DIGITS)
     for split in _SPLIT_PIN:

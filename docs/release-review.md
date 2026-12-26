@@ -2,7 +2,7 @@
 
 25 December 2026, IST. Made by the same AI that wrote the code, so treat it as a careful self-check, not an independent review.
 
-**Verdict: released to the sandbox site, not ready for real customers.** The live site runs `c49820e`: the code reviewed here, `f418274`, and the fixes a reviewer asked for afterwards.
+**Verdict: released to the sandbox site, not ready for real customers.** The live site runs `85c382b`: the code reviewed here, `f418274`, the fixes a reviewer asked for afterwards, and the first fixes of [26 December](#26-december).
 
 ## On this Mac, before the release
 
@@ -68,9 +68,9 @@ The reviewer found two contradictions on the desk. [How they were fixed](feature
 
 After this release, the public checks passed again, 28 of 28, and so did the demo chat at phone size. GitHub's tests passed. The owner signed in and confirmed that the numbers now agree.
 
-## 26 December, not live yet
+## 26 December
 
-A check of every requirement found three gaps. They are fixed in the code, and the live site still has them until the next release.
+A check of every requirement found three gaps. They are fixed, and live since `85c382b`.
 
 - **Ordinary replies were misread.** [Scores before and after](evaluation-summary.md#everyday-wording-26-december-2026)
 - **The discovery note printed on 3 pages.** It now fits the 2 that were asked for.
@@ -80,13 +80,16 @@ Checked on this Mac: 650 unit tests, 224 database tests, 45 of 45 browser journe
 
 Safari was tried for the first time, in the iPhone 18 Pro simulator with iOS 27.3. The live chat and the keyboard work. After turning the phone with the keyboard open, the keyboard hid the reply box until the next letter. Fixed for upright phones. Sideways, Safari's own bars fill nearly all the room above the keyboard.
 
-**Added after those checks, and not yet through all of them:**
+After the release, 24 of 24 new chats in four languages ended in the right TMS state on the live site, each on a throwaway test company.
+
+**Added after that release, not live yet:**
 
 - **Personal details are hidden on the desk.** Phone numbers, addresses, order numbers and the customer's chat link are masked on the server for every role. A lead can show one case, and the timeline records it. In 1,455 test messages, all 141 with a full PIN were hidden. Four harmless ones were hidden too.
 - **The address card shows the city of the new PIN**, not the city on the order.
 - **More ways to write an address are understood**, in Hindi first: the PIN at the start, "560 038", a house number in words, or a landmark without one. Of 20 new Hindi addresses, 19 were read on the first try. The last goes to a person, because its PIN is not in our city list. The same AI wrote the addresses and the rules.
+- **A phone number is no longer taken for a PIN.** "Tomorrow evening please, call 98765 43210" used to get a question about the PIN. Now the day is kept. If the number is all we understand, a person takes over. The assistant does not pass the number to the driver.
 
-705 unit tests pass, and the 32 and 50-case evaluations score as before. 569 recorded chats were replayed through the old and new rules. Ten differ, all only in the corrected city. **The database and browser tests have not run on this change yet.**
+569 recorded chats were replayed through the old and new rules. Ten differ, all only in the corrected city. On this Mac, 725 unit tests, 233 database tests and 46 of 46 browser journeys with 63 clean accessibility scans passed, and every evaluation scores as before. One journey had expected three days to choose from late on a Saturday, when only two are open. The test was corrected.
 
 ## Still open
 

@@ -60,7 +60,7 @@ async def test_no_desk_response_holds_personal_details(ops):  # noqa: F811
     seen = (await web.get(path, headers=auth("asha"))).json()
     assert seen["awb"] == "••••1998"
     texts = [e["text"] for e in seen["events"]]
-    assert HIDDEN in texts
+    assert "Tomorrow evening please, call ••••10" in texts and HIDDEN in texts
     assert "yes" in texts, "what the customer agreed to stays readable"
     assert any(t.endswith(f"Update address · {HIDDEN}?") for t in texts)
     assert (await queue(web))["items"][0]["awb"] == "••••1998"

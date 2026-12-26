@@ -10,7 +10,7 @@ The desk sees every conversation, can explain every booking and can take over at
 
 1. **Customer side.** Choose **Try a demo chat**, pick a failure reason and a language, then press **Start a demo chat**. Reply as the customer: a new slot, a corrected address, paying online, a return, or STOP.
 2. **Operations.** Open the **Operations** tab on the same page and paste the desk token (the judge token, shared privately and never in this repository) to sign in.
-3. **What to look at.** Open any case. Phone numbers, addresses and order numbers are hidden. With a lead token, press **Show details**: it is recorded in the timeline, and it adds the links **Pilot inbox** and **Open chat** to follow the same parcel as its customer. Then try **Take over**, **Hand back** and **Metrics**.
+3. **What to look at.** Open any case in the desk. If its details are hidden, press **Show details**. Then use **Pilot inbox** and **Open customer chat** to follow one parcel from both sides: its timeline, the confirmed action and the single write back to the TMS. Then try **Take over** and **Hand back** for human takeover, and **Metrics** for the figures.
 4. **One caveat.** The demo chat runs on its own throwaway parcel, so it never appears in the desk's 2,000-case sample. The filters, figures and takeover cases come from that sample.
 
 **Status, 25 December 2026:** both evaluation hooks passed against the hosted sandbox. **No real customers and no confirmed deliveries yet.** [What was checked](docs/deployment.md#public-checks)
