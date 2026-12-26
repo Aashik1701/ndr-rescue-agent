@@ -2,7 +2,7 @@
 
 25 December 2026, IST. Made by the same AI that wrote the code, so treat it as a careful self-check, not an independent review.
 
-**Verdict: released to the sandbox site, not ready for real customers.** The live site runs `85c382b`: the code reviewed here, `f418274`, the fixes a reviewer asked for afterwards, and the first fixes of [26 December](#26-december).
+**Verdict: released to the sandbox site, not ready for real customers.** The live site runs `c44902d`: the code reviewed here, `f418274`, the fixes a reviewer asked for afterwards, and the fixes of [26 December](#26-december).
 
 ## On this Mac, before the release
 
@@ -82,7 +82,7 @@ Safari was tried for the first time, in the iPhone 18 Pro simulator with iOS 27.
 
 After the release, 24 of 24 new chats in four languages ended in the right TMS state on the live site, each on a throwaway test company.
 
-**Added after that release, not live yet:**
+**Added after that release, and live since `c44902d`:**
 
 - **Personal details are hidden on the desk.** Phone numbers, addresses, order numbers and the customer's chat link are masked on the server for every role. A lead can show one case, and the timeline records it. In 1,455 test messages, all 141 with a full PIN were hidden. Four harmless ones were hidden too.
 - **The address card shows the city of the new PIN**, not the city on the order.
@@ -90,6 +90,8 @@ After the release, 24 of 24 new chats in four languages ended in the right TMS s
 - **A phone number is no longer taken for a PIN.** "Tomorrow evening please, call 98765 43210" used to get a question about the PIN. Now the day is kept. If the number is all we understand, a person takes over. The assistant does not pass the number to the driver.
 
 569 recorded chats were replayed through the old and new rules. Ten differ, all only in the corrected city. On this Mac, 725 unit tests, 233 database tests and 46 of 46 browser journeys with 63 clean accessibility scans passed, and every evaluation scores as before. One journey had expected three days to choose from late on a Saturday, when only two are open. The test was corrected.
+
+After that release, 24 of 24 new chats ended in the right TMS state on the live site, now with the right city. So did a phone number beside a day, inside an address and alone. The judge token got the lead role. The owner then signed in to the live desk with it: the order number was hidden, **Show details** brought up the links, and the timeline recorded it.
 
 ## Still open
 
